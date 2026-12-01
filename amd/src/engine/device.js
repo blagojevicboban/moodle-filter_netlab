@@ -1,0 +1,1094 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Network device, interface, MAC table, ARP table, and routing table models.
+ *
+ * @module     filter_netlab/engine/device
+ * @copyright  2026 Boban Blagojevic
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {
+    generateMac,
+    maskToPrefix,
+    networkAddress,
+    normalizeMac,
+    parseIPv4,
+    prefixToMask,
+    subnetInfo,
+} from './ip.js';
+/* eslint-disable no-bitwise, complexity, quote-props, max-len */
+import {
+    formatIPv6,
+    ipv6PrefixMask,
+    macToEui64,
+    parseIPv6,
+    parseIPv6CIDR,
+} from './ipv6.js';
+
+export const DEVICE_TYPES = Object.freeze({
+    PC: 'pc',
+    LAPTOP: 'laptop',
+    SERVER: 'server',
+    HUB: 'hub',
+    SWITCH: 'switch',
+    L3SWITCH: 'l3switch',
+    ROUTER: 'router',
+    CLOUD: 'cloud',
+});
+
+export const CABLE_TYPES = Object.freeze({
+    STRAIGHT: 'straight',
+    CROSSOVER: 'crossover',
+    FIBER: 'fiber',
+    SERIAL: 'serial',
+    CONSOLE: 'console',
+});
+
+export const ADMIN_DISTANCE = Object.freeze({
+    CONNECTED: 0,
+    STATIC: 1,
+    OSPF: 110,
+});
+
+const DEFAULT_PORTS = {
+    pc: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
+    laptop: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
+    server: [{name: 'FastEthernet0', speed: 1000, media: 'copper'}],
+    hub: Array.from({length: 6}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper'})),
+    switch: [
+        ...Array.from({length: 24}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper', mode: 'access'})),
+        {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', mode: 'access'},
+        {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', mode: 'access'},
+    ],
+    l3switch: [
+        ...Array.from({length: 24}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper', mode: 'access'})),
+        {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', mode: 'access'},
+        {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', mode: 'access'},
+    ],
+    router: [
+        {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: false},
+        {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: false},
+        {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', adminUp: false},
+        {name: 'Serial0/0/0', speed: 1.544, media: 'serial', adminUp: false},
+        {name: 'Serial0/0/1', speed: 1.544, media: 'serial', adminUp: false},
+    ],
+    cloud: [
+        {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: true},
+        {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: true},
+    ],
+};
+
+let macSeedCounter = 1;
+
+/**
+ * Reset deterministic MAC generator counter (useful for tests).
+ */
+export function resetMacCounter() {
+    macSeedCounter = 1;
+}
+
+/**
+ * Normalize Cisco interface abbreviations (e.g. "g0/0", "gi0/0", "fa0/1", "eth0", "s0/0/0")
+ * into canonical interface names for lookup.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function canonicalInterfaceName(name) {
+    if (typeof name !== 'string') {
+        return '';
+    }
+    const trimmed = name.trim();
+    const match = trimmed.match(/^([a-zA-Z]+)\s*([\d/.]+)$/);
+    if (!match) {
+        return trimmed;
+    }
+    const prefix = match[1].toLowerCase();
+    const num = match[2];
+    if (prefix === 'fa' || prefix === 'fast' || prefix === 'fastethernet' || prefix === 'f') {
+        return `FastEthernet${num}`;
+    }
+    if (prefix === 'gi' || prefix === 'gig' || prefix === 'gigabitethernet' || prefix === 'g') {
+        return `GigabitEthernet${num}`;
+    }
+    if (prefix === 'eth' || prefix === 'e' || prefix === 'ethernet') {
+        return `FastEthernet${num}`;
+    }
+    if (prefix === 'se' || prefix === 'ser' || prefix === 'serial' || prefix === 's') {
+        return `Serial${num}`;
+    }
+    if (prefix === 'vl' || prefix === 'vlan') {
+        return `Vlan${num}`;
+    }
+    if (prefix === 'lo' || prefix === 'loopback') {
+        return `Loopback${num}`;
+    }
+    return trimmed;
+}
+
+/**
+ * Represents a physical or logical (subinterface / SVI) network interface.
+ */
+export class NetworkInterface {
+    /**
+     * @param {object} opts
+     */
+    constructor(opts) {
+        this.name = canonicalInterfaceName(opts.name);
+        this.mac = opts.mac ? normalizeMac(opts.mac) : generateMac(macSeedCounter++);
+        this.speed = opts.speed ?? 100;
+        this.duplex = opts.duplex ?? 'full';
+        this.media = opts.media ?? 'copper';
+        this.adminUp = opts.adminUp !== undefined ? Boolean(opts.adminUp) : true;
+        this.linkId = null;
+
+        // L3 IPv4 configuration.
+        this.ip = null;
+        this.prefix = null;
+        this.mask = null;
+        if (opts.ip) {
+            this.setIPv4(opts.ip, opts.mask ?? opts.prefix ?? 24);
+        }
+
+        // L2 Switchport configuration.
+        this.mode = opts.mode ?? 'routed'; // 'routed' | 'access' | 'trunk'
+        this.accessVlan = opts.accessVlan ?? 1;
+        this.nativeVlan = opts.nativeVlan ?? 1;
+        this.allowedVlans = opts.allowedVlans ?? 'all';
+        this.stpState = opts.stpState ?? 'forwarding';
+        this.stpRole = opts.stpRole ?? 'designated';
+        this.description = opts.description ?? '';
+
+        // Subinterface (Router-on-a-Stick) & SVI (L3 Switch) fields.
+        this.parentInterface = null;
+        this.encapsulationVlan = opts.encapsulationVlan ?? null;
+        this.isSvi = false;
+        this.sviVlan = null;
+
+        const subMatch = this.name.match(/^(.+)\.(\d+)$/);
+        if (subMatch) {
+            this.parentInterface = subMatch[1];
+            if (this.encapsulationVlan === null) {
+                this.encapsulationVlan = Number(subMatch[2]);
+            }
+        }
+        const sviMatch = this.name.match(/^Vlan(\d+)$/i);
+        if (sviMatch) {
+            this.isSvi = true;
+            this.sviVlan = Number(sviMatch[1]);
+            this.mode = 'routed';
+        }
+
+        // L3 CCNA features: ACL, NAT, DHCP Relay, OSPF cost, IPv6.
+        this.aclIn = opts.aclIn ? String(opts.aclIn) : null;
+        this.aclOut = opts.aclOut ? String(opts.aclOut) : null;
+        this.natDirection = opts.natDirection ?? null; // 'inside' | 'outside' | null
+        this.helperAddress = opts.helperAddress ?? null;
+        this.ospfCost = opts.ospfCost ?? null;
+
+        this.ipv6 = null;
+        this.ipv6Prefix = null;
+        this.ipv6LinkLocal = opts.ipv6LinkLocal
+            ? formatIPv6(parseIPv6(opts.ipv6LinkLocal))
+            : macToEui64(this.mac, 'fe80::');
+        if (opts.ipv6) {
+            this.setIPv6(opts.ipv6, opts.ipv6Prefix ?? 64);
+        }
+    }
+
+    /**
+     * Configure IPv6 global unicast address on this interface.
+     * Accepts either ("2001:db8::1/64") or ("2001:db8::1", 64).
+     *
+     * @param {string|null} ip6
+     * @param {number} [prefix=64]
+     */
+    setIPv6(ip6, prefix = 64) {
+        if (!ip6) {
+            this.ipv6 = null;
+            this.ipv6Prefix = null;
+            return;
+        }
+        const cidr = ip6.includes('/') ? parseIPv6CIDR(ip6) : parseIPv6CIDR(`${ip6}/${prefix}`);
+        if (!cidr) {
+            throw new Error(`Invalid IPv6 configuration: ${ip6} / ${prefix}`);
+        }
+        this.ipv6 = cidr.ip;
+        this.ipv6Prefix = cidr.prefix;
+    }
+
+    /**
+     * Configure IPv4 address and mask/prefix on this interface.
+     *
+     * @param {string|null} ip
+     * @param {string|number} [maskOrPrefix]
+     */
+    setIPv4(ip, maskOrPrefix) {
+        if (!ip) {
+            this.ip = null;
+            this.prefix = null;
+            this.mask = null;
+            return;
+        }
+        const info = subnetInfo(ip, maskOrPrefix);
+        if (!info) {
+            throw new Error(`Invalid IPv4 configuration: ${ip} / ${maskOrPrefix}`);
+        }
+        this.ip = info.ip;
+        this.prefix = info.prefix;
+        this.mask = info.mask;
+    }
+
+    /**
+     * Serialize interface configuration.
+     *
+     * @returns {object}
+     */
+    toJSON() {
+        const out = {
+            name: this.name,
+            mac: this.mac,
+            adminUp: this.adminUp,
+        };
+        if (this.ip) {
+            out.ip = this.ip;
+            out.mask = this.mask;
+        }
+        if (this.mode !== 'routed') {
+            out.mode = this.mode;
+            out.accessVlan = this.accessVlan;
+            if (this.mode === 'trunk') {
+                out.nativeVlan = this.nativeVlan;
+                out.allowedVlans = this.allowedVlans;
+            }
+        }
+        if (this.description) {
+            out.description = this.description;
+        }
+        if (this.encapsulationVlan !== null) {
+            out.encapsulationVlan = this.encapsulationVlan;
+        }
+        if (this.aclIn) {
+            out.aclIn = this.aclIn;
+        }
+        if (this.aclOut) {
+            out.aclOut = this.aclOut;
+        }
+        if (this.natDirection) {
+            out.natDirection = this.natDirection;
+        }
+        if (this.helperAddress) {
+            out.helperAddress = this.helperAddress;
+        }
+        if (this.ospfCost !== null) {
+            out.ospfCost = this.ospfCost;
+        }
+        if (this.ipv6) {
+            out.ipv6 = `${this.ipv6}/${this.ipv6Prefix}`;
+        }
+        return out;
+    }
+}
+
+/**
+ * Base network device (PC, Laptop, Server, Hub, Switch, L3Switch, Router, Cloud).
+ */
+export class Device {
+    /**
+     * @param {object} opts
+     */
+    constructor(opts) {
+        this.id = opts.id;
+        this.hostname = opts.hostname || opts.id;
+        this.type = opts.type || DEVICE_TYPES.PC;
+        this.x = opts.x ?? 0;
+        this.y = opts.y ?? 0;
+        this.locked = Boolean(opts.locked);
+        this.poweredOn = opts.poweredOn !== undefined ? Boolean(opts.poweredOn) : true;
+
+        // Device-level L3 settings.
+        this.defaultGateway = opts.defaultGateway || null;
+        this.dnsServer = opts.dnsServer || null;
+        this.ipRouting = opts.ipRouting !== undefined
+            ? Boolean(opts.ipRouting)
+            : (this.type === DEVICE_TYPES.ROUTER || this.type === DEVICE_TYPES.CLOUD);
+
+        // Interfaces.
+        this.interfaces = new Map();
+        const portDefs = opts.ports || DEFAULT_PORTS[this.type] || DEFAULT_PORTS.pc;
+        for (const def of portDefs) {
+            const iface = new NetworkInterface(def);
+            this.interfaces.set(iface.name, iface);
+        }
+
+        // Apply any explicit interface overrides from opts.interfaces.
+        if (opts.interfaces) {
+            const entries = Array.isArray(opts.interfaces)
+                ? opts.interfaces
+                : Object.entries(opts.interfaces).map(([name, cfg]) => ({name, ...cfg}));
+            for (const cfg of entries) {
+                const canon = canonicalInterfaceName(cfg.name);
+                const existing = this.interfaces.get(canon);
+                if (existing) {
+                    if (cfg.mac) {
+                        existing.mac = normalizeMac(cfg.mac);
+                    }
+                    if (cfg.adminUp !== undefined) {
+                        existing.adminUp = Boolean(cfg.adminUp);
+                    }
+                    if (cfg.ip) {
+                        existing.setIPv4(cfg.ip, cfg.mask ?? cfg.prefix ?? 24);
+                    }
+                    if (cfg.mode) {
+                        existing.mode = cfg.mode;
+                    }
+                    if (cfg.accessVlan !== undefined) {
+                        existing.accessVlan = cfg.accessVlan;
+                    }
+                    if (cfg.nativeVlan !== undefined) {
+                        existing.nativeVlan = cfg.nativeVlan;
+                    }
+                    if (cfg.allowedVlans !== undefined) {
+                        existing.allowedVlans = cfg.allowedVlans;
+                    }
+                    if (cfg.description !== undefined) {
+                        existing.description = cfg.description;
+                    }
+                    if (cfg.encapsulationVlan !== undefined) {
+                        existing.encapsulationVlan = cfg.encapsulationVlan;
+                    }
+                    if (cfg.aclIn !== undefined) {
+                        existing.aclIn = cfg.aclIn ? String(cfg.aclIn) : null;
+                    }
+                    if (cfg.aclOut !== undefined) {
+                        existing.aclOut = cfg.aclOut ? String(cfg.aclOut) : null;
+                    }
+                    if (cfg.natDirection !== undefined) {
+                        existing.natDirection = cfg.natDirection;
+                    }
+                    if (cfg.helperAddress !== undefined) {
+                        existing.helperAddress = cfg.helperAddress;
+                    }
+                    if (cfg.ospfCost !== undefined) {
+                        existing.ospfCost = cfg.ospfCost;
+                    }
+                    if (cfg.ipv6 !== undefined) {
+                        existing.setIPv6(cfg.ipv6, cfg.ipv6Prefix ?? 64);
+                    }
+                } else {
+                    const created = new NetworkInterface(cfg);
+                    this.interfaces.set(created.name, created);
+                }
+            }
+        }
+
+        // Runtime tables.
+        /** @type {Map<string, {mac: string, iface: string, expiresAt: number}>} */
+        this.arpTable = new Map();
+        /** @type {Map<string, {mac: string, iface: string, expiresAt: number}>} */
+        this.ndpTable = new Map();
+        /** @type {Map<string, {iface: string, vlan: number, expiresAt: number}>} */
+        this.macTable = new Map();
+        /** @type {Array<object>} Static routes configured by user/CLI. */
+        this.staticRoutes = [];
+        /** @type {Array<object>} Dynamic routes (OSPF etc.). */
+        this.dynamicRoutes = [];
+        /** @type {Map<string, Array<{frame: object, outIface: string}>>} Packets waiting for ARP resolution. */
+        this.arpQueue = new Map();
+        /** @type {Map<string, Array<{frame: object, outIface: string}>>} Packets waiting for NDP resolution. */
+        this.ndpQueue = new Map();
+
+        // VLAN database (switches & L3 switches).
+        this.vlans = new Map([[1, {id: 1, name: 'default'}]]);
+        if (Array.isArray(opts.vlans)) {
+            for (const v of opts.vlans) {
+                const vid = typeof v === 'number' ? v : Number(v.id);
+                const vname = typeof v === 'number' ? `VLAN${String(vid).padStart(4, '0')}` : (v.name || `VLAN${vid}`);
+                this.vlans.set(vid, {id: vid, name: vname});
+            }
+        }
+
+        // STP settings.
+        this.stpEnabled = opts.stpEnabled !== undefined ? Boolean(opts.stpEnabled) : true;
+        this.stpPriority = opts.stpPriority ?? 32768;
+        this.bridgeMac = opts.bridgeMac ? normalizeMac(opts.bridgeMac) : null;
+        this.stpStatus = null;
+
+        // OSPFv2 configuration & runtime neighbors.
+        this.ospf = opts.ospf ? {
+            processId: opts.ospf.processId ?? 1,
+            routerId: opts.ospf.routerId || null,
+            referenceBandwidth: opts.ospf.referenceBandwidth ?? 100,
+            networks: Array.isArray(opts.ospf.networks) ? opts.ospf.networks.map((n) => ({...n})) : [],
+            passiveInterfaces: Array.isArray(opts.ospf.passiveInterfaces) ? [...opts.ospf.passiveInterfaces] : [],
+        } : null;
+        this.ospfNeighbors = [];
+
+        // ACLs: Map<aclId, {id, type, rules}>.
+        this.acls = new Map();
+        if (opts.acls) {
+            const aclList = Array.isArray(opts.acls)
+                ? opts.acls
+                : Object.entries(opts.acls).map(([id, a]) => ({id, ...a}));
+            for (const a of aclList) {
+                const key = String(a.id);
+                this.acls.set(key, {
+                    id: key,
+                    type: a.type || (Number(key) >= 100 ? 'extended' : 'standard'),
+                    rules: Array.isArray(a.rules) ? a.rules.map((r) => ({hits: 0, ...r})) : [],
+                    implicitDenyHits: 0,
+                });
+            }
+        }
+
+        // NAT / PAT configuration & active translations.
+        this.nat = opts.nat ? {
+            staticRules: Array.isArray(opts.nat.staticRules) ? opts.nat.staticRules.map((r) => ({...r})) : [],
+            overloadRules: Array.isArray(opts.nat.overloadRules) ? opts.nat.overloadRules.map((r) => ({...r})) : [],
+        } : null;
+        this.natTable = [];
+
+        // Application Services (DHCP, DNS, HTTP).
+        this.dhcp = opts.dhcp ? {
+            enabled: opts.dhcp.enabled !== false,
+            excludedAddresses: Array.isArray(opts.dhcp.excludedAddresses) ? [...opts.dhcp.excludedAddresses] : [],
+            pools: Array.isArray(opts.dhcp.pools) ? opts.dhcp.pools.map((p) => ({leases: {}, ...p})) : [],
+        } : null;
+        this.dns = opts.dns ? {
+            enabled: opts.dns.enabled !== false,
+            records: Array.isArray(opts.dns.records) ? opts.dns.records.map((r) => ({...r})) : [],
+        } : null;
+        this.http = opts.http ? {
+            enabled: opts.http.enabled !== false,
+            pages: opts.http.pages ? {...opts.http.pages} : {'/': '<h1>NetLab Web Server</h1>'},
+        } : null;
+
+        // IPv6 routing settings.
+        this.ipv6Routing = opts.ipv6Routing !== undefined
+            ? Boolean(opts.ipv6Routing)
+            : (this.type === DEVICE_TYPES.ROUTER || this.type === DEVICE_TYPES.CLOUD);
+        this.ipv6DefaultGateway = opts.ipv6DefaultGateway || null;
+        this.ipv6StaticRoutes = [];
+        if (Array.isArray(opts.ipv6StaticRoutes)) {
+            for (const r of opts.ipv6StaticRoutes) {
+                this.addIPv6StaticRoute(r.network, r.prefix, r.nextHop ?? null, r.iface ?? null);
+            }
+        }
+
+        if (Array.isArray(opts.staticRoutes)) {
+            for (const r of opts.staticRoutes) {
+                this.addStaticRoute(r.network, r.mask ?? r.prefix, r.nextHop ?? null, r.iface ?? null, r.ad ?? ADMIN_DISTANCE.STATIC);
+            }
+        }
+    }
+
+    /**
+     * Look up an interface by canonical or abbreviated Cisco name.
+     *
+     * @param {string} name
+     * @returns {NetworkInterface|null}
+     */
+    getInterface(name) {
+        const canon = canonicalInterfaceName(name);
+        return this.interfaces.get(canon) || null;
+    }
+
+    /**
+     * Check if this device owns the given IPv4 address on any up interface.
+     *
+     * @param {string} ip
+     * @param {function} isLinkUpFn
+     * @returns {NetworkInterface|null}
+     */
+    findInterfaceByIp(ip, isLinkUpFn = null) {
+        for (const iface of this.interfaces.values()) {
+            if (iface.ip === ip && iface.adminUp && (!isLinkUpFn || isLinkUpFn(this, iface))) {
+                return iface;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Return true if this device is an end-host (PC, Laptop, Server).
+     *
+     * @returns {boolean}
+     */
+    isHost() {
+        return this.type === DEVICE_TYPES.PC
+            || this.type === DEVICE_TYPES.LAPTOP
+            || this.type === DEVICE_TYPES.SERVER;
+    }
+
+    /**
+     * Return true if this device acts as an L2 switch.
+     *
+     * @returns {boolean}
+     */
+    isSwitch() {
+        return this.type === DEVICE_TYPES.SWITCH || this.type === DEVICE_TYPES.L3SWITCH;
+    }
+
+    /**
+     * Add a static IPv4 route.
+     *
+     * @param {string} network
+     * @param {string|number} maskOrPrefix
+     * @param {string|null} nextHop
+     * @param {string|null} [iface=null]
+     * @param {number} [ad=1]
+     */
+    addStaticRoute(network, maskOrPrefix, nextHop = null, iface = null, ad = ADMIN_DISTANCE.STATIC) {
+        const prefix = typeof maskOrPrefix === 'number' ? maskOrPrefix : maskToPrefix(maskOrPrefix);
+        if (prefix === null) {
+            throw new Error(`Invalid route mask: ${maskOrPrefix}`);
+        }
+        const net = networkAddress(network, prefix);
+        if (net === null) {
+            throw new Error(`Invalid route network: ${network}`);
+        }
+        const canonIface = iface ? canonicalInterfaceName(iface) : null;
+        // Replace duplicate static route if same network/prefix/nextHop.
+        this.staticRoutes = this.staticRoutes.filter(
+            (r) => !(r.network === net && r.prefix === prefix && r.nextHop === nextHop && r.iface === canonIface)
+        );
+        this.staticRoutes.push({
+            type: 'S',
+            network: net,
+            prefix,
+            mask: prefixToMask(prefix),
+            nextHop,
+            iface: canonIface,
+            ad,
+            metric: 0,
+        });
+    }
+
+    /**
+     * Remove a static route.
+     *
+     * @param {string} network
+     * @param {string|number} maskOrPrefix
+     * @param {string|null} [nextHop=null]
+     */
+    removeStaticRoute(network, maskOrPrefix, nextHop = null) {
+        const prefix = typeof maskOrPrefix === 'number' ? maskOrPrefix : maskToPrefix(maskOrPrefix);
+        const net = networkAddress(network, prefix);
+        this.staticRoutes = this.staticRoutes.filter(
+            (r) => !(r.network === net && r.prefix === prefix && (nextHop === null || r.nextHop === nextHop))
+        );
+    }
+
+    /**
+     * Build the effective IPv4 routing table (Connected + Static + Dynamic).
+     *
+     * @param {function} [isLinkUpFn]
+     * @returns {Array<object>}
+     */
+    getRoutingTable(isLinkUpFn = null) {
+        const routes = [];
+
+        // 1. Directly connected routes from active interfaces with IPv4 configured.
+        for (const iface of this.interfaces.values()) {
+            if (!iface.ip || !iface.adminUp) {
+                continue;
+            }
+            if (isLinkUpFn && !isLinkUpFn(this, iface)) {
+                continue;
+            }
+            const info = subnetInfo(iface.ip, iface.prefix);
+            if (!info) {
+                continue;
+            }
+            routes.push({
+                type: 'C',
+                network: info.network,
+                prefix: info.prefix,
+                mask: info.mask,
+                nextHop: null,
+                iface: iface.name,
+                ad: ADMIN_DISTANCE.CONNECTED,
+                metric: 0,
+            });
+        }
+
+        // 2. Host default gateway acts as a 0.0.0.0/0 static route.
+        if (this.isHost() && this.defaultGateway) {
+            routes.push({
+                type: 'S*',
+                network: '0.0.0.0',
+                prefix: 0,
+                mask: '0.0.0.0',
+                nextHop: this.defaultGateway,
+                iface: null,
+                ad: ADMIN_DISTANCE.STATIC,
+                metric: 0,
+            });
+        }
+
+        // 3. Configured static routes.
+        for (const r of this.staticRoutes) {
+            routes.push({...r});
+        }
+
+        // 4. Dynamic routes (e.g. OSPF).
+        for (const r of this.dynamicRoutes) {
+            routes.push({...r});
+        }
+
+        return routes;
+    }
+
+    /**
+     * Perform Longest Prefix Match (LPM) lookup for a destination IPv4 address.
+     * Resolves recursive next-hop to an egress interface when needed.
+     *
+     * @param {string} dstIp
+     * @param {function} [isLinkUpFn]
+     * @param {number} [depth=0]
+     * @returns {{route: object, outIface: string, nextHopIp: string}|null}
+     */
+    lookupRoute(dstIp, isLinkUpFn = null, depth = 0) {
+        if (depth > 5) {
+            return null;
+        }
+        const dstInt = parseIPv4(dstIp);
+        if (dstInt === null) {
+            return null;
+        }
+
+        const routes = this.getRoutingTable(isLinkUpFn);
+        let best = null;
+
+        for (const route of routes) {
+            const info = subnetInfo(route.network, route.prefix);
+            if (!info) {
+                continue;
+            }
+            if (((dstInt & info.maskInt) >>> 0) !== info.networkInt) {
+                continue;
+            }
+            if (!best) {
+                best = route;
+            } else if (route.prefix > best.prefix) {
+                best = route;
+            } else if (route.prefix === best.prefix) {
+                if (route.ad < best.ad || (route.ad === best.ad && route.metric < best.metric)) {
+                    best = route;
+                }
+            }
+        }
+
+        if (!best) {
+            return null;
+        }
+
+        // Directly connected route: egress interface is known, nextHop is dstIp itself.
+        if (best.type === 'C') {
+            return {
+                route: best,
+                outIface: best.iface,
+                nextHopIp: dstIp,
+            };
+        }
+
+        // Route specifies egress interface directly.
+        if (best.iface) {
+            const ifaceObj = this.getInterface(best.iface);
+            if (!ifaceObj || !ifaceObj.adminUp || (isLinkUpFn && !isLinkUpFn(this, ifaceObj))) {
+                return null;
+            }
+            return {
+                route: best,
+                outIface: ifaceObj.name,
+                nextHopIp: best.nextHop || dstIp,
+            };
+        }
+
+        // Recursive lookup on nextHop to find egress interface.
+        if (best.nextHop) {
+            const resolved = this.lookupRoute(best.nextHop, isLinkUpFn, depth + 1);
+            if (!resolved) {
+                return null;
+            }
+            return {
+                route: best,
+                outIface: resolved.outIface,
+                nextHopIp: best.nextHop,
+            };
+        }
+
+        return null;
+    }
+
+    /**
+     * Learn or refresh an ARP entry.
+     *
+     * @param {string} ip
+     * @param {string} mac
+     * @param {string} ifaceName
+     * @param {number} now
+     * @param {number} [ttlMs=300000]
+     */
+    learnArp(ip, mac, ifaceName, now, ttlMs = 300000) {
+        this.arpTable.set(ip, {
+            mac: normalizeMac(mac),
+            iface: ifaceName,
+            expiresAt: now + ttlMs,
+        });
+    }
+
+    /**
+     * Look up a non-expired ARP entry.
+     *
+     * @param {string} ip
+     * @param {number} now
+     * @returns {{mac: string, iface: string, expiresAt: number}|null}
+     */
+    lookupArp(ip, now) {
+        const entry = this.arpTable.get(ip);
+        if (!entry) {
+            return null;
+        }
+        if (entry.expiresAt < now) {
+            this.arpTable.delete(ip);
+            return null;
+        }
+        return entry;
+    }
+
+    /**
+     * Learn or refresh a MAC address table (CAM) entry on a switch.
+     *
+     * @param {string} mac
+     * @param {string} ifaceName
+     * @param {number} vlan
+     * @param {number} now
+     * @param {number} [ttlMs=300000]
+     */
+    learnMac(mac, ifaceName, vlan, now, ttlMs = 300000) {
+        const key = `${vlan}:${normalizeMac(mac)}`;
+        this.macTable.set(key, {
+            mac: normalizeMac(mac),
+            iface: ifaceName,
+            vlan,
+            expiresAt: now + ttlMs,
+        });
+    }
+
+    /**
+     * Look up a MAC address table entry for a given VLAN.
+     *
+     * @param {string} mac
+     * @param {number} vlan
+     * @param {number} now
+     * @returns {{mac: string, iface: string, vlan: number, expiresAt: number}|null}
+     */
+    lookupMac(mac, vlan, now) {
+        const key = `${vlan}:${normalizeMac(mac)}`;
+        const entry = this.macTable.get(key);
+        if (!entry) {
+            return null;
+        }
+        if (entry.expiresAt < now) {
+            this.macTable.delete(key);
+            return null;
+        }
+        return entry;
+    }
+
+    /**
+     * Add or update an ACL rule on this device.
+     *
+     * @param {string|number} aclId
+     * @param {'standard'|'extended'} type
+     * @param {object} rule
+     */
+    addAclRule(aclId, type, rule) {
+        const key = String(aclId);
+        if (!this.acls.has(key)) {
+            this.acls.set(key, {id: key, type, rules: [], implicitDenyHits: 0});
+        }
+        this.acls.get(key).rules.push({hits: 0, ...rule});
+    }
+
+    /**
+     * Check whether a VLAN ID is allowed on a trunk interface.
+     *
+     * @param {NetworkInterface} iface
+     * @param {number} vlanId
+     * @returns {boolean}
+     */
+    isVlanAllowedOnTrunk(iface, vlanId) {
+        if (iface.allowedVlans === 'all' || !iface.allowedVlans) {
+            return true;
+        }
+        if (Array.isArray(iface.allowedVlans)) {
+            return iface.allowedVlans.includes(vlanId);
+        }
+        return true;
+    }
+
+    /**
+     * Add a static IPv6 route.
+     *
+     * @param {string} network
+     * @param {number} prefix
+     * @param {string|null} nextHop
+     * @param {string|null} [iface=null]
+     */
+    addIPv6StaticRoute(network, prefix, nextHop = null, iface = null) {
+        const parsed = network.includes('/') ? parseIPv6CIDR(network) : parseIPv6CIDR(`${network}/${prefix}`);
+        if (!parsed) {
+            throw new Error(`Invalid IPv6 route: ${network}/${prefix}`);
+        }
+        this.ipv6StaticRoutes.push({
+            type: 'S',
+            network: parsed.network,
+            prefix: parsed.prefix,
+            nextHop: nextHop ? formatIPv6(parseIPv6(nextHop)) : null,
+            iface: iface ? canonicalInterfaceName(iface) : null,
+            ad: ADMIN_DISTANCE.STATIC,
+        });
+    }
+
+    /**
+     * Find an active interface owning the given IPv6 (GUA or Link-Local) address.
+     *
+     * @param {string} ip6
+     * @param {function} [isLinkUpFn]
+     * @returns {NetworkInterface|null}
+     */
+    findInterfaceByIPv6(ip6, isLinkUpFn = null) {
+        const target = parseIPv6(ip6);
+        if (target === null) {
+            return null;
+        }
+        const norm = formatIPv6(target);
+        for (const iface of this.interfaces.values()) {
+            if (!iface.adminUp || (isLinkUpFn && !isLinkUpFn(this, iface))) {
+                continue;
+            }
+            if (iface.ipv6 === norm || iface.ipv6LinkLocal === norm) {
+                return iface;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Longest Prefix Match IPv6 routing table lookup.
+     *
+     * @param {string} dstIp6
+     * @param {function} [isLinkUpFn]
+     * @param {number} [depth=0]
+     * @returns {{route: object, outIface: string, nextHopIp: string}|null}
+     */
+    lookupIPv6Route(dstIp6, isLinkUpFn = null, depth = 0) {
+        if (depth > 5) {
+            return null;
+        }
+        const dstBig = parseIPv6(dstIp6);
+        if (dstBig === null) {
+            return null;
+        }
+        const normDst = formatIPv6(dstBig);
+        const routes = [];
+
+        for (const iface of this.interfaces.values()) {
+            if (!iface.adminUp || (isLinkUpFn && !isLinkUpFn(this, iface))) {
+                continue;
+            }
+            if (iface.ipv6) {
+                const cidr = parseIPv6CIDR(`${iface.ipv6}/${iface.ipv6Prefix}`);
+                if (cidr) {
+                    routes.push({
+                        type: 'C',
+                        network: cidr.network,
+                        networkBig: cidr.networkBig,
+                        prefix: cidr.prefix,
+                        nextHop: null,
+                        iface: iface.name,
+                        ad: ADMIN_DISTANCE.CONNECTED,
+                    });
+                }
+            }
+        }
+
+        if (this.isHost() && this.ipv6DefaultGateway) {
+            routes.push({
+                type: 'S*',
+                network: '::',
+                networkBig: 0n,
+                prefix: 0,
+                nextHop: formatIPv6(parseIPv6(this.ipv6DefaultGateway)),
+                iface: null,
+                ad: ADMIN_DISTANCE.STATIC,
+            });
+        }
+
+        for (const r of this.ipv6StaticRoutes) {
+            routes.push({
+                ...r,
+                networkBig: parseIPv6(r.network),
+            });
+        }
+
+        let best = null;
+        for (const r of routes) {
+            const mask = ipv6PrefixMask(r.prefix);
+            if ((dstBig & mask) !== r.networkBig) {
+                continue;
+            }
+            if (!best || r.prefix > best.prefix || (r.prefix === best.prefix && r.ad < best.ad)) {
+                best = r;
+            }
+        }
+
+        if (!best) {
+            return null;
+        }
+        if (best.type === 'C') {
+            return {route: best, outIface: best.iface, nextHopIp: normDst};
+        }
+        if (best.iface) {
+            return {route: best, outIface: best.iface, nextHopIp: best.nextHop || normDst};
+        }
+        if (best.nextHop) {
+            const resolved = this.lookupIPv6Route(best.nextHop, isLinkUpFn, depth + 1);
+            if (!resolved) {
+                return null;
+            }
+            return {route: best, outIface: resolved.outIface, nextHopIp: best.nextHop};
+        }
+        return null;
+    }
+
+    /**
+     * Learn an IPv6 Neighbor Discovery (NDP) entry.
+     *
+     * @param {string} ip6
+     * @param {string} mac
+     * @param {string} ifaceName
+     * @param {number} now
+     * @param {number} [ttlMs=300000]
+     */
+    learnNdp(ip6, mac, ifaceName, now, ttlMs = 300000) {
+        const parsed = parseIPv6(ip6);
+        if (parsed === null) {
+            return;
+        }
+        this.ndpTable.set(formatIPv6(parsed), {
+            mac: normalizeMac(mac),
+            iface: ifaceName,
+            expiresAt: now + ttlMs,
+        });
+    }
+
+    /**
+     * Look up a non-expired IPv6 NDP entry.
+     *
+     * @param {string} ip6
+     * @param {number} now
+     * @returns {{mac: string, iface: string, expiresAt: number}|null}
+     */
+    lookupNdp(ip6, now) {
+        const parsed = parseIPv6(ip6);
+        if (parsed === null) {
+            return null;
+        }
+        const key = formatIPv6(parsed);
+        const entry = this.ndpTable.get(key);
+        if (!entry) {
+            return null;
+        }
+        if (entry.expiresAt < now) {
+            this.ndpTable.delete(key);
+            return null;
+        }
+        return entry;
+    }
+
+    /**
+     * Serialize device state into netlab/v1 JSON format.
+     *
+     * @returns {object}
+     */
+    toJSON() {
+        const out = {
+            id: this.id,
+            hostname: this.hostname,
+            type: this.type,
+            x: this.x,
+            y: this.y,
+            locked: this.locked,
+            poweredOn: this.poweredOn,
+            interfaces: Array.from(this.interfaces.values()).map((i) => i.toJSON()),
+        };
+        if (this.defaultGateway) {
+            out.defaultGateway = this.defaultGateway;
+        }
+        if (this.dnsServer) {
+            out.dnsServer = this.dnsServer;
+        }
+        if (this.staticRoutes.length > 0) {
+            out.staticRoutes = this.staticRoutes.map((r) => ({
+                network: r.network,
+                mask: r.mask,
+                nextHop: r.nextHop,
+                iface: r.iface,
+                ad: r.ad,
+            }));
+        }
+        if (this.vlans.size > 1) {
+            out.vlans = Array.from(this.vlans.values());
+        }
+        if (this.stpPriority !== 32768) {
+            out.stpPriority = this.stpPriority;
+        }
+        if (this.ospf) {
+            out.ospf = {...this.ospf};
+        }
+        if (this.acls.size > 0) {
+            out.acls = Array.from(this.acls.values());
+        }
+        if (this.nat) {
+            out.nat = {...this.nat};
+        }
+        if (this.dhcp) {
+            out.dhcp = {...this.dhcp};
+        }
+        if (this.dns) {
+            out.dns = {...this.dns};
+        }
+        if (this.http) {
+            out.http = {...this.http};
+        }
+        if (this.ipv6DefaultGateway) {
+            out.ipv6DefaultGateway = this.ipv6DefaultGateway;
+        }
+        if (this.ipv6StaticRoutes.length > 0) {
+            out.ipv6StaticRoutes = this.ipv6StaticRoutes.map((r) => ({
+                network: r.network,
+                prefix: r.prefix,
+                nextHop: r.nextHop,
+                iface: r.iface,
+            }));
+        }
+        return out;
+    }
+}

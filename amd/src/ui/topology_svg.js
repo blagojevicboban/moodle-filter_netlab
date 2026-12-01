@@ -1,0 +1,357 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Interactive SVG Topology Canvas (devices, cables, live link LEDs, drag-and-drop,
+ * and animated PDU packet envelopes).
+ *
+ * @module     filter_netlab/ui/topology_svg
+ * @copyright  2026 Boban Blagojevic
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/* eslint-disable quote-props, max-len, no-nested-ternary, complexity */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Create an SVG element with attributes.
+ *
+ * @param {string} tag
+ * @param {object} [attrs]
+ * @returns {SVGElement}
+ */
+function svgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+        if (v !== null && v !== undefined) {
+            el.setAttribute(k, String(v));
+        }
+    }
+    return el;
+}
+
+/**
+ * Shorten Cisco interface name for crisp canvas labels (e.g. "GigabitEthernet0/0" -> "Gi0/0").
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function shortPortLabel(name) {
+    return name
+        .replace('GigabitEthernet', 'Gi')
+        .replace('FastEthernet', 'Fa')
+        .replace('Serial', 'Se');
+}
+
+/**
+ * Draw vector icon shapes inside a device `<g>` node centered at (0, 0).
+ *
+ * @param {string} type
+ * @returns {SVGElement}
+ */
+function buildDeviceIcon(type) {
+    const g = svgEl('g', {class: `netlab-icon netlab-icon-${type}`});
+
+    if (type === 'router' || type === 'cloud') {
+        g.appendChild(svgEl('circle', {cx: 0, cy: 0, r: 22, fill: '#1d4ed8', stroke: '#1e3a8a', 'stroke-width': 2}));
+        // Crossing routing arrows.
+        g.appendChild(svgEl('path', {
+            d: 'M -11 -6 L 11 6 M 11 -6 L -11 6 M 0 -13 L 0 13 M -13 0 L 13 0',
+            stroke: '#ffffff', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: '0.9',
+        }));
+        return g;
+    }
+
+    if (type === 'switch' || type === 'l3switch' || type === 'hub') {
+        const fill = type === 'l3switch' ? '#0f766e' : (type === 'hub' ? '#64748b' : '#0284c7');
+        g.appendChild(svgEl('rect', {x: -26, y: -15, width: 52, height: 30, rx: 5, fill, stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('path', {
+            d: 'M -16 -5 L 14 -5 M 10 -9 L 15 -5 L 10 -1 M 16 5 L -14 5 M -10 1 L -15 5 L -10 9',
+            stroke: '#ffffff', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        }));
+        return g;
+    }
+
+    if (type === 'server') {
+        g.appendChild(svgEl('rect', {x: -16, y: -22, width: 32, height: 44, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('rect', {x: -11, y: -15, width: 22, height: 6, rx: 1, fill: '#94a3b8'}));
+        g.appendChild(svgEl('rect', {x: -11, y: -5, width: 22, height: 6, rx: 1, fill: '#94a3b8'}));
+        g.appendChild(svgEl('circle', {cx: 8, cy: 12, r: 2.5, fill: '#22c55e'}));
+        return g;
+    }
+
+    // PC / Laptop monitor icon.
+    g.appendChild(svgEl('rect', {x: -21, y: -18, width: 42, height: 28, rx: 3, fill: '#475569', stroke: '#0f172a', 'stroke-width': 1.8}));
+    g.appendChild(svgEl('rect', {x: -17, y: -14, width: 34, height: 20, rx: 1, fill: '#38bdf8'}));
+    g.appendChild(svgEl('path', {d: 'M -8 10 L 8 10 L 12 17 L -12 17 Z', fill: '#334155'}));
+    return g;
+}
+
+/**
+ * Interactive SVG Topology Renderer.
+ */
+export class TopologyCanvas {
+    /**
+     * @param {SVGSVGElement} svg
+     * @param {object} callbacks `{onSelectDevice, onDeviceMoved, onClickLink, onCanvasClick}`
+     */
+    constructor(svg, callbacks = {}) {
+        this.svg = svg;
+        this.callbacks = callbacks;
+        this.sim = null;
+        this.selectedDeviceId = null;
+        this.pendingSourceId = null;
+        this.dragging = null;
+
+        this.zonesLayer = svgEl('g', {class: 'netlab-layer-zones'});
+        this.linksLayer = svgEl('g', {class: 'netlab-layer-links'});
+        this.devicesLayer = svgEl('g', {class: 'netlab-layer-devices'});
+        this.animLayer = svgEl('g', {class: 'netlab-layer-anim'});
+
+        this.svg.textContent = '';
+        this.svg.appendChild(this.zonesLayer);
+        this.svg.appendChild(this.linksLayer);
+        this.svg.appendChild(this.devicesLayer);
+        this.svg.appendChild(this.animLayer);
+
+        this.bindPointerEvents();
+    }
+
+    /**
+     * Bind drag-and-drop pointer listeners on the SVG root.
+     */
+    bindPointerEvents() {
+        const toSvgCoords = (evt) => {
+            const rect = this.svg.getBoundingClientRect();
+            const vb = this.svg.viewBox.baseVal;
+            const scaleX = (vb && vb.width ? vb.width : rect.width) / (rect.width || 1);
+            const scaleY = (vb && vb.height ? vb.height : rect.height) / (rect.height || 1);
+            return {
+                x: (evt.clientX - rect.left) * scaleX,
+                y: (evt.clientY - rect.top) * scaleY,
+            };
+        };
+
+        this.svg.addEventListener('pointermove', (evt) => {
+            if (!this.dragging || !this.sim) {
+                return;
+            }
+            const pt = toSvgCoords(evt);
+            const dev = this.sim.getDevice(this.dragging.deviceId);
+            if (!dev || dev.locked) {
+                return;
+            }
+            dev.x = Math.max(40, Math.min(720, Math.round(pt.x - this.dragging.dx)));
+            dev.y = Math.max(40, Math.min(370, Math.round(pt.y - this.dragging.dy)));
+            this.dragging.moved = true;
+            this.render(this.sim);
+        });
+
+        this.svg.addEventListener('pointerup', () => {
+            if (this.dragging) {
+                const {deviceId, moved} = this.dragging;
+                this.dragging = null;
+                if (moved && this.callbacks.onDeviceMoved) {
+                    this.callbacks.onDeviceMoved(deviceId);
+                }
+            }
+        });
+
+        this.svg.addEventListener('click', (evt) => {
+            if (evt.target === this.svg && this.callbacks.onCanvasClick) {
+                const pt = toSvgCoords(evt);
+                this.callbacks.onCanvasClick(pt);
+            }
+        });
+    }
+
+    /**
+     * Render the full simulator topology (zones, links with LEDs, devices).
+     *
+     * @param {object} sim NetworkSimulator instance
+     */
+    render(sim) {
+        this.sim = sim;
+        this.zonesLayer.textContent = '';
+        this.linksLayer.textContent = '';
+        this.devicesLayer.textContent = '';
+
+        // 1. Zones.
+        for (const z of (sim.zones || [])) {
+            const g = svgEl('g', {class: 'netlab-zone'});
+            g.appendChild(svgEl('rect', {
+                x: z.x, y: z.y, width: z.w, height: z.h, rx: 10,
+                fill: z.color || '#f1f5f9', 'fill-opacity': '0.65',
+                stroke: '#94a3b8', 'stroke-dasharray': '5,4', 'stroke-width': 1.2,
+            }));
+            const lbl = svgEl('text', {x: z.x + 10, y: z.y + 18, class: 'netlab-zone-label'});
+            lbl.textContent = z.label || '';
+            g.appendChild(lbl);
+            this.zonesLayer.appendChild(g);
+        }
+
+        // 2. Links + live LEDs.
+        for (const link of sim.links.values()) {
+            const devA = sim.getDevice(link.a.deviceId);
+            const devB = sim.getDevice(link.b.deviceId);
+            if (!devA || !devB) {
+                continue;
+            }
+            const ifA = devA.getInterface(link.a.iface);
+            const ifB = devB.getInterface(link.b.iface);
+            const up = ifA && ifB && sim.isLinkUp(devA, ifA);
+
+            const g = svgEl('g', {class: 'netlab-link', 'data-link-id': link.id});
+            const strokeColor = link.cable === 'serial' ? '#dc2626' : (up ? '#334155' : '#94a3b8');
+            const dash = link.cable === 'crossover' ? '6,4' : (link.cable === 'serial' ? '10,3' : null);
+
+            const line = svgEl('line', {
+                x1: devA.x, y1: devA.y, x2: devB.x, y2: devB.y,
+                stroke: strokeColor, 'stroke-width': 2.6, 'stroke-dasharray': dash,
+                class: 'netlab-link-line',
+            });
+            line.addEventListener('click', (evt) => {
+                evt.stopPropagation();
+                if (this.callbacks.onClickLink) {
+                    this.callbacks.onClickLink(link.id);
+                }
+            });
+            g.appendChild(line);
+
+            // Draw endpoint LEDs and short port labels at 22% and 78% along the wire.
+            const drawEndpoint = (fromDev, toDev, iface, t) => {
+                const lx = fromDev.x + (toDev.x - fromDev.x) * t;
+                const ly = fromDev.y + (toDev.y - fromDev.y) * t;
+                let ledColor = '#ef4444'; // Red = down.
+                if (up) {
+                    ledColor = iface.stpState === 'blocking' ? '#f59e0b' : '#22c55e';
+                }
+                g.appendChild(svgEl('circle', {cx: lx, cy: ly, r: 4.5, fill: ledColor, stroke: '#ffffff', 'stroke-width': 1.2}));
+                const txt = svgEl('text', {x: lx + 6, y: ly - 6, class: 'netlab-port-label'});
+                txt.textContent = shortPortLabel(iface.name);
+                g.appendChild(txt);
+            };
+
+            drawEndpoint(devA, devB, ifA, 0.24);
+            drawEndpoint(devB, devA, ifB, 0.24);
+            this.linksLayer.appendChild(g);
+        }
+
+        // 3. Devices.
+        for (const dev of sim.devices.values()) {
+            const isSelected = dev.id === this.selectedDeviceId;
+            const isPending = dev.id === this.pendingSourceId;
+            const g = svgEl('g', {
+                class: `netlab-device${isSelected ? ' is-selected' : ''}${isPending ? ' is-pending' : ''}`,
+                transform: `translate(${dev.x}, ${dev.y})`,
+                'data-device-id': dev.id,
+            });
+
+            if (isSelected || isPending) {
+                g.appendChild(svgEl('circle', {
+                    cx: 0, cy: 0, r: 30, fill: 'none',
+                    stroke: isPending ? '#f59e0b' : '#2563eb',
+                    'stroke-width': 2.5, 'stroke-dasharray': isPending ? '4,3' : null,
+                }));
+            }
+
+            g.appendChild(buildDeviceIcon(dev.type));
+
+            const label = svgEl('text', {x: 0, y: 34, 'text-anchor': 'middle', class: 'netlab-device-label'});
+            label.textContent = dev.hostname;
+            g.appendChild(label);
+
+            // Show primary IP underneath host/server devices for quick readability.
+            const firstIp = Array.from(dev.interfaces.values()).find((i) => i.ip)?.ip;
+            if (firstIp && dev.isHost()) {
+                const ipTxt = svgEl('text', {x: 0, y: 47, 'text-anchor': 'middle', class: 'netlab-device-ip'});
+                ipTxt.textContent = firstIp;
+                g.appendChild(ipTxt);
+            }
+
+            g.addEventListener('pointerdown', (evt) => {
+                evt.stopPropagation();
+                if (dev.locked) {
+                    return;
+                }
+                const rect = this.svg.getBoundingClientRect();
+                const vb = this.svg.viewBox.baseVal;
+                const scaleX = (vb && vb.width ? vb.width : rect.width) / (rect.width || 1);
+                const scaleY = (vb && vb.height ? vb.height : rect.height) / (rect.height || 1);
+                const px = (evt.clientX - rect.left) * scaleX;
+                const py = (evt.clientY - rect.top) * scaleY;
+                this.dragging = {deviceId: dev.id, dx: px - dev.x, dy: py - dev.y, moved: false};
+            });
+
+            g.addEventListener('click', (evt) => {
+                evt.stopPropagation();
+                if (this.callbacks.onSelectDevice) {
+                    this.callbacks.onSelectDevice(dev.id);
+                }
+            });
+
+            this.devicesLayer.appendChild(g);
+        }
+    }
+
+    /**
+     * Animate a colored PDU envelope travelling from `fromDeviceId` to `toDeviceId`.
+     *
+     * @param {string} fromDeviceId
+     * @param {string} toDeviceId
+     * @param {string} protocol
+     * @param {number} [durationMs=450]
+     */
+    animatePacket(fromDeviceId, toDeviceId, protocol = 'ICMP', durationMs = 450) {
+        if (!this.sim) {
+            return;
+        }
+        const a = this.sim.getDevice(fromDeviceId);
+        const b = this.sim.getDevice(toDeviceId);
+        if (!a || !b) {
+            return;
+        }
+        const colors = {
+            ARP: '#eab308',
+            ICMP: '#22c55e',
+            ICMPv6: '#14b8a6',
+            TCP: '#3b82f6',
+            HTTP: '#8b5cf6',
+            DNS: '#ec4899',
+            DHCP: '#f97316',
+        };
+        const fill = colors[protocol] || '#0ea5e9';
+        const g = svgEl('g', {class: 'netlab-pdu-envelope'});
+        g.appendChild(svgEl('rect', {x: -14, y: -9, width: 28, height: 18, rx: 3, fill, stroke: '#ffffff', 'stroke-width': 1.5}));
+        const lbl = svgEl('text', {x: 0, y: 3, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 8, 'font-weight': 'bold'});
+        lbl.textContent = String(protocol).slice(0, 4);
+        g.appendChild(lbl);
+        this.animLayer.appendChild(g);
+
+        const start = performance.now();
+        const tick = (now) => {
+            const t = Math.min(1, (now - start) / durationMs);
+            const x = a.x + (b.x - a.x) * t;
+            const y = a.y + (b.y - a.y) * t;
+            g.setAttribute('transform', `translate(${x}, ${y})`);
+            if (t < 1) {
+                requestAnimationFrame(tick);
+            } else {
+                g.remove();
+            }
+        };
+        requestAnimationFrame(tick);
+    }
+}

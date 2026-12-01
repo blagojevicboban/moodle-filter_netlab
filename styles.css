@@ -1,0 +1,403 @@
+/* NetLab Network Simulator styles — strictly scoped to .netlab-workspace */
+.netlab-workspace {
+    --nl-bg: #f8fafc;
+    --nl-surface: #ffffff;
+    --nl-border: #cbd5e1;
+    --nl-text: #0f172a;
+    --nl-muted: #475569;
+    --nl-primary: #1d4ed8;
+    --nl-primary-bg: #dbeafe;
+    --nl-term-bg: #0f172a;
+    --nl-term-fg: #e2e8f0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--nl-bg);
+    color: var(--nl-text);
+    border: 1px solid var(--nl-border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+.netlab-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--nl-surface);
+    border-bottom: 1px solid var(--nl-border);
+}
+
+.netlab-select,
+.netlab-select-sm,
+.netlab-input {
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+    background: var(--nl-surface);
+    color: var(--nl-text);
+}
+
+.netlab-btn,
+.netlab-btn-sm {
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
+    background: var(--nl-surface);
+    color: var(--nl-text);
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.netlab-btn-sm {
+    padding: 3px 8px;
+    font-size: 12px;
+}
+
+.netlab-btn:hover,
+.netlab-btn-sm:hover {
+    background: #f1f5f9;
+}
+
+.netlab-btn.is-active {
+    background: var(--nl-primary);
+    color: #ffffff;
+    border-color: var(--nl-primary);
+}
+
+.netlab-btn-mode.is-sim {
+    background: #7c3aed;
+    color: #ffffff;
+    border-color: #6d28d9;
+}
+
+.netlab-status-bar {
+    padding: 6px 12px;
+    font-size: 12.5px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border-bottom: 1px solid var(--nl-border);
+}
+
+.netlab-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+    min-height: 410px;
+}
+
+@media (max-width: 900px) {
+    .netlab-main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.netlab-canvas-wrap {
+    background: radial-gradient(#cbd5e1 1px, transparent 1px) 0 0 / 20px 20px, #ffffff;
+    border-right: 1px solid var(--nl-border);
+    position: relative;
+}
+
+.netlab-svg {
+    width: 100%;
+    height: 100%;
+    min-height: 400px;
+    display: block;
+    user-select: none;
+}
+
+.netlab-device {
+    cursor: pointer;
+}
+
+.netlab-device-label {
+    font-size: 12px;
+    font-weight: 600;
+    fill: #0f172a;
+}
+
+.netlab-device-ip {
+    font-size: 10.5px;
+    fill: #475569;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.netlab-port-label {
+    font-size: 9.5px;
+    fill: #334155;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.netlab-zone-label {
+    font-size: 11px;
+    font-weight: 600;
+    fill: #334155;
+}
+
+.netlab-link-line {
+    cursor: pointer;
+}
+
+.netlab-inspector {
+    display: flex;
+    flex-direction: column;
+    background: var(--nl-surface);
+    max-height: 460px;
+    overflow: hidden;
+}
+
+.netlab-empty-inspector {
+    padding: 24px 16px;
+    color: var(--nl-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.netlab-inspector-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--nl-border);
+    background: #f8fafc;
+}
+
+.netlab-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--nl-border);
+}
+
+.netlab-tab {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--nl-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+
+.netlab-tab.is-active {
+    color: var(--nl-primary);
+    border-bottom-color: var(--nl-primary);
+    background: #f8fafc;
+}
+
+.netlab-inspector-body {
+    padding: 10px 12px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.netlab-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--nl-muted);
+}
+
+.netlab-section-title {
+    margin: 6px 0 2px;
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--nl-muted);
+}
+
+.netlab-iface-card {
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #f8fafc;
+}
+
+.netlab-iface-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+}
+
+.netlab-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.netlab-badge.is-up {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.netlab-badge.is-down {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.netlab-check-row {
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.netlab-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.netlab-row-flex {
+    display: flex;
+    gap: 6px;
+}
+
+.netlab-row-flex .netlab-input {
+    flex: 1;
+}
+
+.netlab-quick-cmds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.netlab-terminal {
+    background: var(--nl-term-bg);
+    color: var(--nl-term-fg);
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 230px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+}
+
+.netlab-terminal-out {
+    margin: 0;
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 240px;
+    color: #e2e8f0;
+}
+
+.netlab-terminal-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    border-top: 1px solid #334155;
+    padding-top: 6px;
+}
+
+.netlab-terminal-prompt {
+    color: #38bdf8;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.netlab-terminal-input {
+    flex: 1;
+    background: transparent;
+    border: 0;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+}
+
+.netlab-web-preview {
+    border: 1px solid #93c5fd;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 12.5px;
+}
+
+.netlab-sim-panel {
+    border-top: 1px solid var(--nl-border);
+    background: var(--nl-surface);
+    padding: 8px 12px;
+}
+
+.netlab-sim-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.netlab-sim-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 10px;
+}
+
+@media (max-width: 800px) {
+    .netlab-sim-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.netlab-event-list {
+    max-height: 150px;
+    overflow-y: auto;
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+}
+
+.netlab-event-row {
+    padding: 4px 8px;
+    border-bottom: 1px solid #f1f5f9;
+    cursor: pointer;
+}
+
+.netlab-event-row:hover {
+    background: #f8fafc;
+}
+
+.netlab-event-row.is-current {
+    background: #dbeafe;
+    font-weight: 600;
+}
+
+.netlab-event-row.is-drop {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+.netlab-pdu-detail {
+    margin: 0;
+    padding: 8px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 6px;
+    font-size: 11.5px;
+    max-height: 150px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+.is-hidden {
+    display: none !important;
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetLab — Interaktivni simulator računarskih mreža (Demo)</title>
+    <link rel="stylesheet" href="../styles.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f1f5f9;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            color: #0f172a;
+        }
+        .demo-shell {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .demo-header {
+            margin-bottom: 14px;
+        }
+        .demo-header h1 {
+            margin: 0 0 4px;
+            font-size: 22px;
+        }
+        .demo-header p {
+            margin: 0;
+            font-size: 14px;
+            color: #475569;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-shell">
+        <header class="demo-header">
+            <h1>NetLab — Simulator računarskih mreža za Moodle</h1>
+            <p>Izaberite šablon iz menija, kliknite na uređaj za Config / IOS CLI / Desktop ili prebacite na <strong>Simulation Mode</strong> i pošaljite <strong>✉ Send PDU</strong>.</p>
+        </header>
+        <div id="netlab-demo" data-netlab="1" data-preset="router_on_a_stick"></div>
+    </div>
+
+    <script type="module">
+        import {init} from '../amd/src/viewer.js';
+        init();
+    </script>
+</body>
+</html>
