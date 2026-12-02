@@ -1493,7 +1493,11 @@ export class NetworkSimulator {
         }
 
         const queue = dev.arpQueue.get(routeRes.nextHopIp) || [];
-        const needArp = queue.length === 0;
+        const lastQueued = queue[queue.length - 1];
+        const needArp = queue.length === 0 || lastQueued.frame.meta?.flowId !== frame.meta?.flowId;
+        if (needArp) {
+            queue.length = 0;
+        }
         queue.push({frame, outIface: outIface.name});
         dev.arpQueue.set(routeRes.nextHopIp, queue);
 

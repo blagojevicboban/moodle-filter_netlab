@@ -42,4 +42,44 @@ describe('Built-in CCNA Topology Presets', () => {
         ts.getDevice('PC2').defaultGateway = '192.168.20.1';
         assert.equal(ts.ping('PC1', '192.168.20.10', {count: 1}).success, true);
     });
+
+    it('loads and verifies presets 7 through 14 (static, VLSM, VLAN trunk, L3 SVI, NAT/PAT, ACL, IPv6, troubleshooting 2)', () => {
+        // 7. static_routing
+        const sr = NetworkSimulator.fromJSON(NETLAB_PRESETS.static_routing.topology);
+        assert.equal(sr.traceroute('PC1', '10.0.2.10').reached, true);
+
+        // 8. vlsm_three_subnets
+        const vlsm = NetworkSimulator.fromJSON(NETLAB_PRESETS.vlsm_three_subnets.topology);
+        assert.equal(vlsm.ping('PC1', '192.168.10.70', {count: 1}).success, true);
+
+        // 9. vlan_trunk_two_switches
+        const vt = NetworkSimulator.fromJSON(NETLAB_PRESETS.vlan_trunk_two_switches.topology);
+        assert.equal(vt.ping('PC1', '10.0.10.2', {count: 1}).success, true);
+        assert.equal(vt.ping('PC1', '10.0.10.3', {count: 1}).success, false);
+
+        // 10. l3_switch_svi
+        const l3 = NetworkSimulator.fromJSON(NETLAB_PRESETS.l3_switch_svi.topology);
+        assert.equal(l3.ping('PC1', '192.168.20.10', {count: 1}).success, true);
+
+        // 11. nat_pat_isp
+        const nat = NetworkSimulator.fromJSON(NETLAB_PRESETS.nat_pat_isp.topology);
+        assert.equal(nat.ping('PC1', '203.0.113.2', {count: 1}).success, true);
+        assert.equal(nat.getDevice('R1').natTable.length, 1);
+
+        // 12. extended_acl_http
+        const acl = NetworkSimulator.fromJSON(NETLAB_PRESETS.extended_acl_http.topology);
+        assert.equal(acl.ping('PC1', '10.0.2.50', {count: 1}).success, true);
+        assert.equal(acl.httpGet('PC1', '10.0.2.50').success, false);
+
+        // 13. ipv6_dual_stack
+        const v6 = NetworkSimulator.fromJSON(NETLAB_PRESETS.ipv6_dual_stack.topology);
+        assert.equal(v6.ping6('PC1', '2001:db8:2::10', {count: 1}).success, true);
+
+        // 14. troubleshooting_vlan (broken initially, works after fixing SW2 trunk & VLAN!)
+        const tv = NetworkSimulator.fromJSON(NETLAB_PRESETS.troubleshooting_vlan.topology);
+        assert.equal(tv.ping('PC1', '10.10.0.2', {count: 1}).success, false);
+        tv.getDevice('SW2').getInterface('g0/1').adminUp = true;
+        tv.getDevice('SW2').getInterface('fa0/1').accessVlan = 10;
+        assert.equal(tv.ping('PC1', '10.10.0.2', {count: 1}).success, true);
+    });
 });

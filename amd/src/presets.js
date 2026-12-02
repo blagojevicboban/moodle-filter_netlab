@@ -245,4 +245,292 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+
+    static_routing: {
+        title: '7. Statičko rutiranje (2 rutera, 3 mreže)',
+        description: 'PC1 i PC2 komuniciraju preko dva rutera (R1 i R2) pomoću statičkih ruta. Probaj tracert 10.0.2.10!',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'z1', label: 'LAN 1 (10.0.1.0/24)', x: 30, y: 120, w: 190, h: 170, color: '#e0f2fe'},
+                {id: 'z2', label: 'WAN (172.16.0.0/30)', x: 245, y: 120, w: 270, h: 170, color: '#fef9c3'},
+                {id: 'z3', label: 'LAN 2 (10.0.2.0/24)', x: 540, y: 120, w: 190, h: 170, color: '#dcfce7'},
+            ],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 110, y: 215, defaultGateway: '10.0.1.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.1.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'R1', type: 'router', x: 295, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.0.1.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '172.16.0.1', mask: '255.255.255.252', adminUp: true},
+                    ],
+                    staticRoutes: [{network: '10.0.2.0', mask: '255.255.255.0', nextHop: '172.16.0.2'}],
+                },
+                {
+                    id: 'R2', hostname: 'R2', type: 'router', x: 465, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '172.16.0.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.0.2.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                    staticRoutes: [{network: '10.0.1.0', mask: '255.255.255.0', nextHop: '172.16.0.1'}],
+                },
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 645, y: 215, defaultGateway: '10.0.2.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.2.10', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'R2:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L3', from: 'R2:GigabitEthernet0/1', to: 'PC2:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    vlsm_three_subnets: {
+        title: '8. VLSM podmrežavanje (192.168.10.0/24 → /26, /27, /30)',
+        description: 'Tri podmreže bez preklapanja iz bloka 192.168.10.0/24: 60 hostova (/26), 25 hostova (/27) i P2P link (/30).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'zA', label: 'Mreža A: 192.168.10.0/26 (62 hosta)', x: 30, y: 185, w: 245, h: 175, color: '#dbeafe'},
+                {id: 'zW', label: 'WAN: 192.168.10.96/30', x: 280, y: 40, w: 200, h: 120, color: '#fef3c7'},
+                {id: 'zB', label: 'Mreža B: 192.168.10.64/27 (30 hostova)', x: 485, y: 185, w: 245, h: 175, color: '#dcfce7'},
+            ],
+            devices: [
+                {id: 'PC1', hostname: 'PC-A', type: 'pc', x: 145, y: 290, defaultGateway: '192.168.10.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.10.10', mask: '255.255.255.192'}]},
+                {
+                    id: 'R1', hostname: 'R1', type: 'router', x: 315, y: 110,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.10.1', mask: '255.255.255.192', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '192.168.10.97', mask: '255.255.255.252', adminUp: true},
+                    ],
+                    staticRoutes: [{network: '192.168.10.64', mask: '255.255.255.224', nextHop: '192.168.10.98'}],
+                },
+                {
+                    id: 'R2', hostname: 'R2', type: 'router', x: 445, y: 110,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.10.98', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '192.168.10.65', mask: '255.255.255.224', adminUp: true},
+                    ],
+                    staticRoutes: [{network: '192.168.10.0', mask: '255.255.255.192', nextHop: '192.168.10.97'}],
+                },
+                {id: 'PC2', hostname: 'PC-B', type: 'pc', x: 615, y: 290, defaultGateway: '192.168.10.65', interfaces: [{name: 'FastEthernet0', ip: '192.168.10.70', mask: '255.255.255.224'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'R2:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L3', from: 'R2:GigabitEthernet0/1', to: 'PC2:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    vlan_trunk_two_switches: {
+        title: '9. VLAN + 802.1Q Trunk (2 sviča, izolacija)',
+        description: 'PC1 (VLAN 10) pinguje PC2 (VLAN 10) preko 802.1Q trunka, ali ne može da pinguje PC3 (VLAN 20).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'z1', label: 'Zgrada A (SW1)', x: 40, y: 50, w: 280, h: 300, color: '#e0f2fe'},
+                {id: 'z2', label: 'Zgrada B (SW2)', x: 440, y: 50, w: 280, h: 300, color: '#f3e8ff'},
+            ],
+            devices: [
+                {
+                    id: 'SW1', hostname: 'SW1', type: 'switch', x: 220, y: 130,
+                    vlans: [{id: 10, name: 'RACUNOVODSTVO'}, {id: 20, name: 'RAZVOJ'}],
+                    interfaces: [
+                        {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
+                        {name: 'GigabitEthernet0/1', mode: 'trunk', nativeVlan: 1, allowedVlans: 'all'},
+                    ],
+                },
+                {
+                    id: 'SW2', hostname: 'SW2', type: 'switch', x: 540, y: 130,
+                    vlans: [{id: 10, name: 'RACUNOVODSTVO'}, {id: 20, name: 'RAZVOJ'}],
+                    interfaces: [
+                        {name: 'GigabitEthernet0/1', mode: 'trunk', nativeVlan: 1, allowedVlans: 'all'},
+                        {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
+                        {name: 'FastEthernet0/2', mode: 'access', accessVlan: 20},
+                    ],
+                },
+                {id: 'PC1', hostname: 'PC1-V10', type: 'pc', x: 150, y: 275, interfaces: [{name: 'FastEthernet0', ip: '10.0.10.1', mask: '255.255.255.0'}]},
+                {id: 'PC2', hostname: 'PC2-V10', type: 'pc', x: 500, y: 275, interfaces: [{name: 'FastEthernet0', ip: '10.0.10.2', mask: '255.255.255.0'}]},
+                {id: 'PC3', hostname: 'PC3-V20', type: 'pc', x: 645, y: 275, interfaces: [{name: 'FastEthernet0', ip: '10.0.10.3', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'SW1:GigabitEthernet0/1', to: 'SW2:GigabitEthernet0/1', cable: 'crossover'},
+                {id: 'L2', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L3', from: 'PC2:FastEthernet0', to: 'SW2:FastEthernet0/1', cable: 'straight'},
+                {id: 'L4', from: 'PC3:FastEthernet0', to: 'SW2:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+
+    l3_switch_svi: {
+        title: '10. L3 Switch — Inter-VLAN rutiranje (SVI)',
+        description: 'Višeslojni svič (L3SW) rutira direktno između VLAN 10 i VLAN 20 preko Vlan10 i Vlan20 SVI interfejsa.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'z10', label: 'VLAN 10 (192.168.10.0/24)', x: 50, y: 200, w: 270, h: 155, color: '#dcfce7'},
+                {id: 'z20', label: 'VLAN 20 (192.168.20.0/24)', x: 440, y: 200, w: 270, h: 155, color: '#fef3c7'},
+            ],
+            devices: [
+                {
+                    id: 'L3SW', hostname: 'L3SW-Core', type: 'l3switch', x: 380, y: 105,
+                    ipRouting: true,
+                    vlans: [{id: 10, name: 'OFFICE'}, {id: 20, name: 'SERVERS'}],
+                    interfaces: [
+                        {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
+                        {name: 'FastEthernet0/2', mode: 'access', accessVlan: 20},
+                        {name: 'Vlan10', ip: '192.168.10.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'Vlan20', ip: '192.168.20.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                },
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 185, y: 290, defaultGateway: '192.168.10.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.10.10', mask: '255.255.255.0'}]},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 575, y: 290, defaultGateway: '192.168.20.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.20.10', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'L3SW:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'L3SW:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+
+    nat_pat_isp: {
+        title: '11. NAT / PAT Overload ka ISP ruteru',
+        description: 'Privatni PC1 (192.168.1.10) izlazi ka ISP-u (203.0.113.2) preko PAT translacije na R1. Proveri: show ip nat translations.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'zIn', label: 'NAT Inside (Privatna mreža)', x: 40, y: 110, w: 250, h: 200, color: '#dcfce7'},
+                {id: 'zOut', label: 'NAT Outside (Javni Internet / ISP)', x: 470, y: 110, w: 250, h: 200, color: '#fee2e2'},
+            ],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 155, y: 215, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'R1-NAT', type: 'router', x: 380, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.1.1', mask: '255.255.255.0', adminUp: true, natDirection: 'inside'},
+                        {name: 'GigabitEthernet0/1', ip: '203.0.113.1', mask: '255.255.255.252', adminUp: true, natDirection: 'outside'},
+                    ],
+                    staticRoutes: [{network: '0.0.0.0', mask: '0.0.0.0', nextHop: '203.0.113.2'}],
+                    acls: [{id: '1', type: 'standard', rules: [{action: 'permit', src: {ip: '192.168.1.0', wildcard: '0.0.0.255'}}]}],
+                    nat: {overloadRules: [{aclId: '1', 'interface': 'GigabitEthernet0/1', overload: true}]},
+                },
+                {
+                    id: 'ISP', hostname: 'ISP-Router', type: 'cloud', x: 600, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '203.0.113.2', mask: '255.255.255.252', adminUp: true},
+                    ],
+                },
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'ISP:GigabitEthernet0/0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    extended_acl_http: {
+        title: '12. Proširena ACL — Blokada HTTP-a, dozvola Ping-a',
+        description: 'ACL 100 na R1 Gi0/0 blokira TCP/80 ka Web serveru (10.0.2.50), ali dozvoljava ICMP. Proveri: show access-lists.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 130, y: 205, defaultGateway: '10.0.1.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.1.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'R1-FW', type: 'router', x: 380, y: 205,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.0.1.1', mask: '255.255.255.0', adminUp: true, aclIn: '100'},
+                        {name: 'GigabitEthernet0/1', ip: '10.0.2.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                    acls: [{
+                        id: '100',
+                        type: 'extended',
+                        rules: [
+                            {action: 'deny', protocol: 'tcp', src: 'any', dst: '10.0.2.50', dstPort: {op: 'eq', port: 80}},
+                            {action: 'permit', protocol: 'ip', src: 'any', dst: 'any'},
+                        ],
+                    }],
+                },
+                {
+                    id: 'SRV', hostname: 'WebServer', type: 'server', x: 630, y: 205,
+                    defaultGateway: '10.0.2.1',
+                    interfaces: [{name: 'FastEthernet0', ip: '10.0.2.50', mask: '255.255.255.0'}],
+                    http: {enabled: true, pages: {'/': '<h2>Tajni intranet portal</h2>'}},
+                },
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'SRV:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    ipv6_dual_stack: {
+        title: '13. IPv6 Dual-Stack + NDP + EUI-64',
+        description: 'IPv6 mreže 2001:db8:1::/64 i 2001:db8:2::/64 preko rutera R1. Probaj u PC1 Desktopu: ping 2001:db8:2::10.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'z1', label: '2001:db8:1::/64', x: 45, y: 120, w: 230, h: 175, color: '#e0e7ff'},
+                {id: 'z2', label: '2001:db8:2::/64', x: 485, y: 120, w: 230, h: 175, color: '#fce7f3'},
+            ],
+            devices: [
+                {id: 'PC1', hostname: 'PC1-v6', type: 'pc', x: 155, y: 215, ipv6DefaultGateway: '2001:db8:1::1', interfaces: [{name: 'FastEthernet0', ipv6: '2001:db8:1::10/64'}]},
+                {
+                    id: 'R1', hostname: 'R1-v6', type: 'router', x: 380, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ipv6: '2001:db8:1::1/64', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ipv6: '2001:db8:2::1/64', adminUp: true},
+                    ],
+                },
+                {id: 'PC2', hostname: 'PC2-v6', type: 'pc', x: 605, y: 215, ipv6DefaultGateway: '2001:db8:2::1', interfaces: [{name: 'FastEthernet0', ipv6: '2001:db8:2::10/64'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'PC2:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    troubleshooting_vlan: {
+        title: '14. Troubleshooting 2: Pogrešan VLAN i ugašen trunk',
+        description: 'PC1 i PC2 treba da budu u VLAN 10, ali ping ne prolazi. Proveri VLAN na SW2 Fa0/1 i status trunka SW2 Gi0/1!',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {
+                    id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 140,
+                    vlans: [{id: 10, name: 'LAB'}, {id: 20, name: 'GUEST'}],
+                    interfaces: [
+                        {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
+                        {name: 'GigabitEthernet0/1', mode: 'trunk'},
+                    ],
+                },
+                {
+                    id: 'SW2', hostname: 'SW2', type: 'switch', x: 510, y: 140,
+                    vlans: [{id: 10, name: 'LAB'}, {id: 20, name: 'GUEST'}],
+                    interfaces: [
+                        {name: 'GigabitEthernet0/1', mode: 'trunk', adminUp: false},
+                        {name: 'FastEthernet0/1', mode: 'access', accessVlan: 20},
+                    ],
+                },
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 160, y: 280, interfaces: [{name: 'FastEthernet0', ip: '10.10.0.1', mask: '255.255.255.0'}]},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 600, y: 280, interfaces: [{name: 'FastEthernet0', ip: '10.10.0.2', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'SW1:GigabitEthernet0/1', to: 'SW2:GigabitEthernet0/1', cable: 'crossover'},
+                {id: 'L2', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L3', from: 'PC2:FastEthernet0', to: 'SW2:FastEthernet0/1', cable: 'straight'},
+            ],
+        },
+    },
 };
