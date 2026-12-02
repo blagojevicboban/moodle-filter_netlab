@@ -36,14 +36,16 @@
     <div class="demo-shell">
         <header class="demo-header">
             <h1>NetLab — Simulator računarskih mreža za Moodle</h1>
-            <p>Izaberite šablon iz menija, kliknite na uređaj za Config / CLI / Desktop ili prebacite na <strong>Simulation Mode</strong> i pošaljite <strong>✉ Send PDU</strong>.</p>
+            <p>Izaberite šablon iz menija, kliknite na uređaj za Config / CLI / Desktop ili prebacite na <strong>Simulation Mode</strong> i pošaljite <strong>Ping PDU</strong>.</p>
         </header>
         <div id="netlab-demo" data-netlab="1" data-preset="router_on_a_stick"></div>
     </div>
 
     <script type="module">
-        import {init} from '../amd/src/viewer.js';
-        init();
+        // The standalone page mounts the workspace itself: viewer.js loads its texts through Moodle's AMD loader.
+        import {NetLabWorkspace} from '../amd/src/ui/workspace.js';
+        const node = document.getElementById('netlab-demo');
+        new NetLabWorkspace(node, {preset: node.dataset.preset, readOnly: false, showPresets: true});
     </script>
 </body>
 </html>
