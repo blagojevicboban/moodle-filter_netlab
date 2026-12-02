@@ -116,18 +116,44 @@
     font-size: 12px;
     font-weight: 600;
     fill: #0f172a;
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
 }
 
 .netlab-device-ip {
     font-size: 10.5px;
     fill: #475569;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 2.5px;
 }
 
 .netlab-port-label {
     font-size: 9.5px;
     fill: #334155;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 3px;
+}
+
+.netlab-tooltip {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    padding: 7px 10px;
+    border-radius: 7px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+    white-space: pre;
+    max-width: 260px;
 }
 
 .netlab-zone-label {

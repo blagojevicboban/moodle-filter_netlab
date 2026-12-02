@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/* eslint-disable max-len, quote-props */
+/* eslint-disable max-len, quote-props, complexity */
 import {CABLE_TYPES} from '../engine/device.js';
 import {NetworkSimulator} from '../engine/simulator.js';
 import {IosSession} from '../cli/ios.js';
@@ -251,8 +251,12 @@ export class NetLabWorkspace {
                             this.canvas.render(this.sim);
                         }
                         this.renderToolbar();
-                        if (toolId === 'pdu') {
-                            this.setStatus('Simple PDU (Ping): Click source device, then destination device.');
+                        if (toolId === 'pdu:icmp') {
+                            this.setStatus('Ping PDU (ICMP/IPv6): Click source device, then destination device.');
+                        } else if (toolId === 'pdu:http') {
+                            this.setStatus('HTTP PDU (TCP/80): Click client PC, then Web Server.');
+                        } else if (toolId === 'pdu:dhcp') {
+                            this.setStatus('DHCP Request: Click any client PC to request an IP lease.');
                         } else if (toolId.startsWith('cable:')) {
                             this.setStatus('Cable tool: Click first device, then second device to connect.');
                         } else if (toolId.startsWith('add:')) {
@@ -269,7 +273,9 @@ export class NetLabWorkspace {
         };
 
         addToolBtn('select', 'Select', 'Select and inspect devices');
-        addToolBtn('pdu', '✉ Send PDU', 'Send Ping (ICMP) between two devices');
+        addToolBtn('pdu:icmp', '✉ Ping PDU', 'Send ICMP / ICMPv6 Ping between two devices');
+        addToolBtn('pdu:http', '🌐 HTTP PDU', 'Send TCP/HTTP GET from PC to Web Server');
+        addToolBtn('pdu:dhcp', '⚙ DHCP', 'Click a PC to request a DHCP lease');
 
         if (!this.options.readOnly) {
             addToolBtn('add:pc', '+ PC', 'Add PC to canvas');
@@ -425,19 +431,37 @@ export class NetLabWorkspace {
             return;
         }
 
-        if (this.activeTool === 'pdu') {
+        if (this.activeTool === 'pdu:dhcp') {
+            this.sim.clearTrace();
+            const dhcpRes = this.sim.requestDhcp(deviceId);
+            this.playbackEvents = [...this.sim.trace];
+            this.playbackIndex = 0;
+            this.canvas.render(this.sim);
+            this.notifyChange();
+            this.setStatus(dhcpRes.success
+                ? `✓ DHCP Lease on ${dev.hostname}: ${dhcpRes.lease.ip}/${dhcpRes.lease.prefix} (GW ${dhcpRes.lease.defaultRouter || '-'})`
+                : `✕ DHCP failed on ${dev.hostname} (no DHCP server or relay reachable).`);
+            if (this.simMode === 'simulation') {
+                this.renderSimPanel();
+                this.playSimulation();
+            }
+            return;
+        }
+
+        if (this.activeTool === 'pdu:icmp' || this.activeTool === 'pdu:http') {
+            const proto = this.activeTool.split(':')[1];
             if (!this.pendingSourceId) {
                 this.pendingSourceId = deviceId;
                 this.canvas.pendingSourceId = deviceId;
                 this.canvas.render(this.sim);
-                this.setStatus(`PDU source: ${dev.hostname}. Now click destination device.`);
+                this.setStatus(`${proto.toUpperCase()} source: ${dev.hostname}. Now click destination device.`);
                 return;
             }
             const srcId = this.pendingSourceId;
             this.pendingSourceId = null;
             this.canvas.pendingSourceId = null;
             this.canvas.render(this.sim);
-            this.sendSimplePdu(srcId, deviceId);
+            this.sendSimplePdu(srcId, deviceId, proto);
             return;
         }
 
@@ -454,41 +478,65 @@ export class NetLabWorkspace {
     }
 
     /**
-     * Send a Simple PDU (ICMP Ping) from `srcId` to `dstId`'s primary IP.
+     * Send a PDU (ICMP, IPv6 ICMPv6, or HTTP over TCP) from `srcId` to `dstId`.
      *
      * @param {string} srcId
      * @param {string} dstId
+     * @param {string} [proto='icmp']
      */
-    sendSimplePdu(srcId, dstId) {
+    sendSimplePdu(srcId, dstId, proto = 'icmp') {
         const src = this.sim.getDevice(srcId);
         const dst = this.sim.getDevice(dstId);
         if (!src || !dst) {
             return;
         }
-        const dstIface = Array.from(dst.interfaces.values()).find((i) => i.ip);
-        if (!dstIface) {
-            this.setStatus(`Destination ${dst.hostname} has no IPv4 address configured.`);
-            return;
-        }
+        const dstIfaces = Array.from(dst.interfaces.values());
+        const dstV4 = dstIfaces.find((i) => i.ip);
+        const dstV6 = dstIfaces.find((i) => i.ipv6);
 
         this.sim.clearTrace();
-        const res = this.sim.ping(srcId, dstIface.ip, {count: 1});
-        this.playbackEvents = [...this.sim.trace];
-        this.playbackIndex = 0;
 
-        if (res.success) {
-            this.setStatus(`✓ Successful: ${src.hostname} → ${dst.hostname} (${dstIface.ip}), RTT=${res.replies[0].rttMs}ms, TTL=${res.replies[0].ttl}`);
+        if (proto === 'http') {
+            if (!dstV4) {
+                this.setStatus(`Destination ${dst.hostname} has no IPv4 address for HTTP.`);
+                return;
+            }
+            const httpRes = this.sim.httpGet(srcId, dstV4.ip, '/');
+            this.playbackEvents = [...this.sim.trace];
+            this.playbackIndex = 0;
+            if (httpRes.success) {
+                this.setStatus(`✓ HTTP ${httpRes.status} OK: ${src.hostname} → ${dst.hostname} (${dstV4.ip})`);
+            } else {
+                const lastDrop = [...this.sim.trace].reverse().find((t) => t.action === 'drop');
+                this.setStatus(`✕ HTTP Failed: ${src.hostname} → ${dst.hostname} (${lastDrop?.reason || httpRes.error || httpRes.status})`);
+            }
+        } else if (!dstV4 && dstV6) {
+            const res6 = this.sim.ping6(srcId, dstV6.ipv6, {count: 1});
+            this.playbackEvents = [...this.sim.trace];
+            this.playbackIndex = 0;
+            this.setStatus(res6.success
+                ? `✓ IPv6 Successful: ${src.hostname} → ${dst.hostname} (${dstV6.ipv6}), RTT=${res6.replies[0].rttMs}ms, HopLimit=${res6.replies[0].ttl}`
+                : `✕ IPv6 Failed: ${src.hostname} → ${dst.hostname} (${dstV6.ipv6})`);
+        } else if (dstV4) {
+            const res = this.sim.ping(srcId, dstV4.ip, {count: 1});
+            this.playbackEvents = [...this.sim.trace];
+            this.playbackIndex = 0;
+            if (res.success) {
+                this.setStatus(`✓ Successful: ${src.hostname} → ${dst.hostname} (${dstV4.ip}), RTT=${res.replies[0].rttMs}ms, TTL=${res.replies[0].ttl}`);
+            } else {
+                const lastDrop = [...this.sim.trace].reverse().find((t) => t.action === 'drop');
+                const reason = lastDrop?.reason ? ` (${lastDrop.reason})` : '';
+                this.setStatus(`✕ Failed: ${src.hostname} → ${dst.hostname} (${dstV4.ip})${reason}`);
+            }
         } else {
-            const lastDrop = [...this.sim.trace].reverse().find((t) => t.action === 'drop');
-            const reason = lastDrop?.reason ? ` (${lastDrop.reason})` : '';
-            this.setStatus(`✕ Failed: ${src.hostname} → ${dst.hostname} (${dstIface.ip})${reason}`);
+            this.setStatus(`Destination ${dst.hostname} has no IPv4 or IPv6 address configured.`);
+            return;
         }
 
         if (this.simMode === 'simulation') {
             this.renderSimPanel();
             this.playSimulation();
         } else {
-            // Even in Realtime mode, briefly animate the first hop so the user sees live feedback.
             const firstTx = this.playbackEvents.find((e) => e.action === 'transmit');
             if (firstTx) {
                 this.canvas.animatePacket(firstTx.deviceId, firstTx.toDeviceId, firstTx.protocol, 350);

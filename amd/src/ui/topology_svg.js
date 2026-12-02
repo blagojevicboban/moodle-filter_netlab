@@ -126,7 +126,65 @@ export class TopologyCanvas {
         this.svg.appendChild(this.devicesLayer);
         this.svg.appendChild(this.animLayer);
 
+        this.tooltipEl = null;
+        if (this.svg.parentElement) {
+            this.tooltipEl = document.createElement('div');
+            this.tooltipEl.className = 'netlab-tooltip is-hidden';
+            this.svg.parentElement.appendChild(this.tooltipEl);
+        }
+
         this.bindPointerEvents();
+    }
+
+    /**
+     * Show floating hover tooltip with device interfaces, IPs, VLANs, and STP state.
+     *
+     * @param {object} dev
+     * @param {PointerEvent|MouseEvent} evt
+     */
+    showTooltip(dev, evt) {
+        if (!this.tooltipEl || !this.sim || !this.svg.parentElement) {
+            return;
+        }
+        const lines = [`${dev.hostname} (${dev.type.toUpperCase()})`];
+        if (dev.defaultGateway) {
+            lines.push(`GW: ${dev.defaultGateway}`);
+        }
+        if (dev.ipv6DefaultGateway) {
+            lines.push(`GW6: ${dev.ipv6DefaultGateway}`);
+        }
+        if (dev.stpStatus?.isRoot) {
+            lines.push(`STP: Root Bridge (prio ${dev.stpPriority})`);
+        }
+        for (const iface of dev.interfaces.values()) {
+            if (dev.isSwitch() && !iface.linkId && !iface.isSvi) {
+                continue;
+            }
+            const up = this.sim.isLinkUp(dev, iface);
+            const st = !iface.adminUp ? 'ADMIN-DOWN' : (up ? (iface.stpState === 'blocking' ? 'BLK' : 'UP') : 'DOWN');
+            const addr = iface.ip ? `${iface.ip}/${iface.prefix}` : (iface.ipv6 ? `${iface.ipv6}/${iface.ipv6Prefix}` : '');
+            const l2 = dev.isSwitch() && !iface.isSvi
+                ? (iface.mode === 'trunk' ? ' [trunk]' : ` [V${iface.accessVlan}]`)
+                : '';
+            lines.push(`${shortPortLabel(iface.name)}: ${st}${addr ? ` ${addr}` : ''}${l2}`);
+        }
+
+        this.tooltipEl.textContent = lines.join('\n');
+        this.tooltipEl.classList.remove('is-hidden');
+        const wrapRect = this.svg.parentElement.getBoundingClientRect();
+        const left = Math.min(wrapRect.width - 230, Math.max(8, evt.clientX - wrapRect.left + 14));
+        const top = Math.min(wrapRect.height - 120, Math.max(8, evt.clientY - wrapRect.top + 14));
+        this.tooltipEl.style.left = `${left}px`;
+        this.tooltipEl.style.top = `${top}px`;
+    }
+
+    /**
+     * Hide floating hover tooltip.
+     */
+    hideTooltip() {
+        if (this.tooltipEl) {
+            this.tooltipEl.classList.add('is-hidden');
+        }
     }
 
     /**
@@ -230,7 +288,7 @@ export class TopologyCanvas {
             });
             g.appendChild(line);
 
-            // Draw endpoint LEDs and short port labels at 22% and 78% along the wire.
+            // Draw endpoint LEDs and short port labels with offset to avoid overlapping device icons/labels.
             const drawEndpoint = (fromDev, toDev, iface, t) => {
                 const lx = fromDev.x + (toDev.x - fromDev.x) * t;
                 const ly = fromDev.y + (toDev.y - fromDev.y) * t;
@@ -239,13 +297,13 @@ export class TopologyCanvas {
                     ledColor = iface.stpState === 'blocking' ? '#f59e0b' : '#22c55e';
                 }
                 g.appendChild(svgEl('circle', {cx: lx, cy: ly, r: 4.5, fill: ledColor, stroke: '#ffffff', 'stroke-width': 1.2}));
-                const txt = svgEl('text', {x: lx + 6, y: ly - 6, class: 'netlab-port-label'});
+                const txt = svgEl('text', {x: lx + 8, y: ly - 5, class: 'netlab-port-label'});
                 txt.textContent = shortPortLabel(iface.name);
                 g.appendChild(txt);
             };
 
-            drawEndpoint(devA, devB, ifA, 0.24);
-            drawEndpoint(devB, devA, ifB, 0.24);
+            drawEndpoint(devA, devB, ifA, 0.30);
+            drawEndpoint(devB, devA, ifB, 0.30);
             this.linksLayer.appendChild(g);
         }
 
@@ -281,8 +339,17 @@ export class TopologyCanvas {
                 g.appendChild(ipTxt);
             }
 
+            g.addEventListener('pointerenter', (evt) => {
+                if (!this.dragging) {
+                    this.showTooltip(dev, evt);
+                }
+            });
+            g.addEventListener('pointerleave', () => {
+                this.hideTooltip();
+            });
             g.addEventListener('pointerdown', (evt) => {
                 evt.stopPropagation();
+                this.hideTooltip();
                 if (dev.locked) {
                     return;
                 }
