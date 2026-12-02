@@ -1,7 +1,7 @@
 /* NetLab Network Simulator styles — strictly scoped to .netlab-workspace */
 .netlab-workspace {
     --nl-bg: #f8fafc;
-    --nl-surface: #ffffff;
+    --nl-surface: #fff;
     --nl-border: #cbd5e1;
     --nl-text: #0f172a;
     --nl-muted: #475569;
@@ -64,13 +64,13 @@
 
 .netlab-btn.is-active {
     background: var(--nl-primary);
-    color: #ffffff;
+    color: #fff;
     border-color: var(--nl-primary);
 }
 
 .netlab-btn-mode.is-sim {
     background: #7c3aed;
-    color: #ffffff;
+    color: #fff;
     border-color: #6d28d9;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .netlab-canvas-wrap {
-    background: radial-gradient(#cbd5e1 1px, transparent 1px) 0 0 / 20px 20px, #ffffff;
+    background: radial-gradient(#cbd5e1 1px, transparent 1px) 0 0 / 20px 20px, #fff;
     border-right: 1px solid var(--nl-border);
     position: relative;
 }
@@ -117,7 +117,7 @@
     font-weight: 600;
     fill: #0f172a;
     paint-order: stroke;
-    stroke: #ffffff;
+    stroke: #fff;
     stroke-width: 3px;
     stroke-linejoin: round;
 }
@@ -127,7 +127,7 @@
     fill: #475569;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     paint-order: stroke;
-    stroke: #ffffff;
+    stroke: #fff;
     stroke-width: 2.5px;
 }
 
@@ -136,7 +136,7 @@
     fill: #334155;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     paint-order: stroke;
-    stroke: #ffffff;
+    stroke: #fff;
     stroke-width: 3px;
 }
 
@@ -342,7 +342,7 @@
     flex: 1;
     background: transparent;
     border: 0;
-    color: #ffffff;
+    color: #fff;
     font-family: inherit;
     font-size: 12px;
     outline: none;
@@ -424,6 +424,6 @@
     white-space: pre-wrap;
 }
 
-.is-hidden {
-    display: none !important;
+.netlab-workspace .is-hidden {
+    display: none;
 }
