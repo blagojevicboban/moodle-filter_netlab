@@ -309,12 +309,35 @@ export class TopologyCanvas {
             }
         });
 
+        this.svg.addEventListener('contextmenu', (evt) => {
+            if (evt.target === this.svg) {
+                this.fireContext(evt, 'canvas', '', toSvgCoords(evt));
+            }
+        });
+
         this.svg.addEventListener('click', (evt) => {
             if (evt.target === this.svg && this.callbacks.onCanvasClick) {
                 const pt = toSvgCoords(evt);
                 this.callbacks.onCanvasClick(pt);
             }
         });
+    }
+
+    /**
+     * Report a right click to the workspace, which shows its context menu.
+     *
+     * @param {MouseEvent} evt
+     * @param {string} kind 'device' | 'link' | 'note' | 'canvas'
+     * @param {string} id
+     * @param {{x: number, y: number}} [pt] canvas coordinates
+     */
+    fireContext(evt, kind, id, pt) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        this.hideTooltip();
+        if (this.callbacks.onContextMenu) {
+            this.callbacks.onContextMenu({kind, id, pt, clientX: evt.clientX, clientY: evt.clientY});
+        }
     }
 
     /**
@@ -372,6 +395,7 @@ export class TopologyCanvas {
                 stroke: strokeColor, 'stroke-width': 2.6, 'stroke-dasharray': dash,
                 class: 'netlab-link-line',
             });
+            line.addEventListener('contextmenu', (evt) => this.fireContext(evt, 'link', link.id));
             line.addEventListener('click', (evt) => {
                 evt.stopPropagation();
                 if (this.callbacks.onClickLink) {
@@ -455,6 +479,7 @@ export class TopologyCanvas {
                 this.dragging = {deviceId: dev.id, dx: px - dev.x, dy: py - dev.y, moved: false};
             });
 
+            g.addEventListener('contextmenu', (evt) => this.fireContext(evt, 'device', dev.id));
             g.addEventListener('click', (evt) => {
                 evt.stopPropagation();
                 if (this.callbacks.onSelectDevice) {
@@ -481,6 +506,7 @@ export class TopologyCanvas {
             const nt = svgEl('text', {x: 8, y: 17, fill: '#713f12', 'font-size': 12});
             nt.textContent = textStr;
             ng.appendChild(nt);
+            ng.addEventListener('contextmenu', (evt) => this.fireContext(evt, 'note', note.id));
             ng.addEventListener('click', (evt) => {
                 evt.stopPropagation();
                 if (this.callbacks.onNoteClick) {

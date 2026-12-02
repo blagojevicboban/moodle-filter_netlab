@@ -9,6 +9,7 @@
     --nl-primary-bg: #dbeafe;
     --nl-term-bg: #0f172a;
     --nl-term-fg: #e2e8f0;
+    position: relative;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: var(--nl-bg);
     color: var(--nl-text);
@@ -426,4 +427,39 @@
 
 .netlab-workspace .is-hidden {
     display: none;
+}
+
+.netlab-workspace .netlab-context-menu {
+    position: absolute;
+    z-index: 30;
+    min-width: 11rem;
+    padding: 0.25rem;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+}
+
+.netlab-workspace .netlab-context-item {
+    display: block;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    color: #0f172a;
+}
+
+.netlab-workspace .netlab-context-item:hover,
+.netlab-workspace .netlab-context-item:focus {
+    background: #e2e8f0;
+    outline: none;
+}
+
+.netlab-workspace .netlab-context-item.is-danger {
+    color: #b91c1c;
 }

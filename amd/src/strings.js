@@ -30,6 +30,16 @@
 
 /* eslint-disable max-len */
 export const STR = {
+    'ui_ctx_config': 'Settings (Config)',
+    'ui_ctx_cli': 'Open CLI',
+    'ui_ctx_desktop': 'Open Desktop',
+    'ui_ctx_physical': 'Physical (modules)',
+    'ui_ctx_power_on': 'Power on',
+    'ui_ctx_power_off': 'Power off',
+    'ui_ctx_delete_device': 'Delete device',
+    'ui_ctx_delete_cable': 'Delete cable',
+    'ui_ctx_delete_note': 'Delete note',
+    'ui_ctx_add_note': 'Add note here',
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',
     'ui_interfaces': 'Interfaces',
     'ui_go': 'Go',

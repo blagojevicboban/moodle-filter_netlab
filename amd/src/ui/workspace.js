@@ -150,6 +150,7 @@ export class NetLabWorkspace {
             onClickLink: (linkId) => this.handleLinkClick(linkId),
             onCanvasClick: (pt) => this.handleCanvasClick(pt),
             onNoteClick: (noteId) => this.handleNoteClick(noteId),
+            onContextMenu: (ctx) => this.showContextMenu(ctx),
         });
 
         this.undoStack = [];
@@ -605,6 +606,177 @@ export class NetLabWorkspace {
         this.renderInspector();
         this.notifyChange();
         this.setStatus(str('ui_added', {id, type}));
+    }
+
+    /**
+     * Close the right-click menu.
+     */
+    hideContextMenu() {
+        if (this.contextMenuEl) {
+            this.contextMenuEl.remove();
+            this.contextMenuEl = null;
+        }
+    }
+
+    /**
+     * Build the entries of the right-click menu of a device.
+     *
+     * @param {object} dev
+     * @param {Function} done re-render after a change
+     * @returns {Array<{label: string, run: Function, danger: ?boolean}>}
+     */
+    deviceContextItems(dev, done) {
+        const open = (tab) => {
+            this.selectedDeviceId = dev.id;
+            this.canvas.selectedDeviceId = dev.id;
+            this.inspectorTab = tab;
+            this.canvas.render(this.sim);
+            this.renderInspector();
+        };
+        const items = [{label: str('ui_ctx_config'), run: () => open('config')}];
+        items.push(dev.isHost()
+            ? {label: str('ui_ctx_desktop'), run: () => open('desktop')}
+            : {label: str('ui_ctx_cli'), run: () => open('cli')});
+        if (DEVICE_MODELS[dev.type]) {
+            items.push({label: str('ui_ctx_physical'), run: () => open('physical')});
+        }
+        if (this.options.readOnly) {
+            return items;
+        }
+        items.push({
+            label: dev.poweredOn ? str('ui_ctx_power_off') : str('ui_ctx_power_on'),
+            run: () => {
+                dev.poweredOn = !dev.poweredOn;
+                this.sim.converge();
+                done();
+                this.setStatus(str('ui_powered_converged_stp_ospf_hsrp', {hostname: dev.hostname, state: dev.poweredOn ? 'ON' : 'OFF'}));
+            },
+        });
+        if (!dev.locked) {
+            items.push({
+                label: str('ui_ctx_delete_device'),
+                danger: true,
+                run: () => {
+                    this.pushUndo();
+                    this.sim.removeDevice(dev.id);
+                    this.sim.converge();
+                    if (this.selectedDeviceId === dev.id) {
+                        this.selectedDeviceId = null;
+                        this.canvas.selectedDeviceId = null;
+                    }
+                    done();
+                    this.setStatus(str('ui_removed', {hostname: dev.hostname}));
+                },
+            });
+        }
+        return items;
+    }
+
+    /**
+     * Build the entries of the right-click menu for a cable, a note or the empty canvas.
+     *
+     * @param {{kind: string, id: string, pt: ?{x: number, y: number}}} ctx
+     * @param {Function} done re-render after a change
+     * @returns {Array<{label: string, run: Function, danger: ?boolean}>}
+     */
+    otherContextItems(ctx, done) {
+        if (this.options.readOnly) {
+            return [];
+        }
+        if (ctx.kind === 'link') {
+            const link = this.sim.links.get(ctx.id);
+            if (!link || link.locked) {
+                return [];
+            }
+            return [{
+                label: str('ui_ctx_delete_cable'),
+                danger: true,
+                run: () => {
+                    this.pushUndo();
+                    this.sim.disconnect(ctx.id);
+                    this.sim.converge();
+                    done();
+                    this.setStatus(str('ui_disconnected_cable', {linkId: ctx.id}));
+                },
+            }];
+        }
+        if (ctx.kind === 'note') {
+            return [{
+                label: str('ui_ctx_delete_note'),
+                danger: true,
+                run: () => {
+                    this.pushUndo();
+                    this.sim.notes = this.sim.notes.filter((n) => n.id !== ctx.id);
+                    done();
+                    this.setStatus(str('ui_removed_canvas_note'));
+                },
+            }];
+        }
+        if (ctx.kind === 'canvas' && ctx.pt) {
+            return [{
+                label: str('ui_ctx_add_note'),
+                run: () => {
+                    this.activeTool = 'add:note';
+                    this.handleCanvasClick(ctx.pt);
+                },
+            }];
+        }
+        return [];
+    }
+
+    /**
+     * Show the right-click menu of a device, cable, note or the empty canvas.
+     *
+     * @param {{kind: string, id: string, pt: ?{x: number, y: number}, clientX: number, clientY: number}} ctx
+     */
+    showContextMenu(ctx) {
+        this.hideContextMenu();
+        const done = () => {
+            this.canvas.render(this.sim);
+            this.renderInspector();
+            this.notifyChange();
+        };
+        let items = [];
+        if (ctx.kind === 'device') {
+            const dev = this.sim.getDevice(ctx.id);
+            items = dev ? this.deviceContextItems(dev, done) : [];
+        } else {
+            items = this.otherContextItems(ctx, done);
+        }
+        if (items.length === 0) {
+            return;
+        }
+        const menu = el('div', {className: 'netlab-context-menu', attrs: {role: 'menu'}},
+            items.map((it) => el('button', {
+                className: `netlab-context-item${it.danger ? ' is-danger' : ''}`,
+                text: it.label,
+                attrs: {type: 'button', role: 'menuitem'},
+                on: {
+                    click: () => {
+                        this.hideContextMenu();
+                        it.run();
+                    },
+                },
+            })));
+        const rect = this.root.getBoundingClientRect();
+        menu.style.left = `${Math.max(0, ctx.clientX - rect.left)}px`;
+        menu.style.top = `${Math.max(0, ctx.clientY - rect.top)}px`;
+        this.root.appendChild(menu);
+        this.contextMenuEl = menu;
+        menu.querySelector('button')?.focus();
+        const close = (evt) => {
+            if (evt.type === 'keydown' && evt.key !== 'Escape') {
+                return;
+            }
+            if (evt.type === 'pointerdown' && menu.contains(evt.target)) {
+                return;
+            }
+            this.hideContextMenu();
+            document.removeEventListener('pointerdown', close, true);
+            document.removeEventListener('keydown', close, true);
+        };
+        document.addEventListener('pointerdown', close, true);
+        document.addEventListener('keydown', close, true);
     }
 
     /**
