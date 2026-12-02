@@ -51,6 +51,19 @@ import {evaluateAcl} from './protocols/acl';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat';
 import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services';
 
+/**
+ * The first hop redundancy entry (HSRP Active or VRRP Master) that owns the virtual gateway on an interface.
+ *
+ * @param {object} iface
+ * @returns {?object}
+ */
+function activeGateway(iface) {
+    if (iface.hsrp?.state === 'Active') {
+        return iface.hsrp;
+    }
+    return iface.vrrp?.state === 'Master' ? iface.vrrp : null;
+}
+
 const HOST_OR_ROUTER_TYPES = new Set([
     DEVICE_TYPES.PC,
     DEVICE_TYPES.LAPTOP,
@@ -429,8 +442,9 @@ export class NetworkSimulator {
      * @param {Device} fromDev
      * @param {object} fromIface
      * @param {object} frame
+     * @param {boolean} [keepTag] keep the 802.1Q tag (set by a subinterface sending out of its parent port)
      */
-    transmit(fromDev, fromIface, frame) {
+    transmit(fromDev, fromIface, frame, keepTag = false) {
         // Subinterface (Router-on-a-Stick): tag frame with 802.1Q VLAN and send out parent physical port.
         if (fromIface.parentInterface) {
             const parent = fromDev.getInterface(fromIface.parentInterface);
@@ -448,7 +462,7 @@ export class NetworkSimulator {
             }
             const tagged = cloneFrame(frame);
             tagged.l2.vlanId = fromIface.encapsulationVlan;
-            this.transmit(fromDev, parent, tagged);
+            this.transmit(fromDev, parent, tagged, true);
             return;
         }
 
@@ -468,6 +482,12 @@ export class NetworkSimulator {
             }
             this.switchForwardFrame(fromDev, null, frame, fromIface.sviVlan);
             return;
+        }
+
+        // A router that routes a frame out of an untagged port sends it without the 802.1Q tag of the ingress subinterface.
+        if (!keepTag && !fromDev.isSwitch() && frame.l2?.vlanId !== null && frame.l2?.vlanId !== undefined) {
+            frame = cloneFrame(frame);
+            frame.l2.vlanId = null;
         }
 
         if (!this.isLinkUp(fromDev, fromIface)) {
@@ -819,7 +839,8 @@ export class NetworkSimulator {
      */
     processL3Device(dev, inIface, frame) {
         const dstMac = frame.l2.dstMac;
-        const isHsrpActiveMac = inIface.hsrp?.state === 'Active' && inIface.hsrp.virtualMac === dstMac;
+        const fhrp = activeGateway(inIface);
+        const isHsrpActiveMac = Boolean(fhrp) && fhrp.virtualMac === dstMac;
         if (dstMac !== BROADCAST_MAC && dstMac !== inIface.mac && !isHsrpActiveMac) {
             this.recordTrace({
                 action: 'drop',
@@ -864,10 +885,11 @@ export class NetworkSimulator {
         }
 
         if (arp.op === 'request') {
-            const isHsrpVip = inIface.hsrp?.state === 'Active' && arp.targetIp === inIface.hsrp.virtualIp;
+            const fhrp = activeGateway(inIface);
+            const isHsrpVip = Boolean(fhrp) && arp.targetIp === fhrp.virtualIp;
             if ((inIface.ip && arp.targetIp === inIface.ip) || isHsrpVip) {
-                const replyMac = isHsrpVip ? inIface.hsrp.virtualMac : inIface.mac;
-                const replyIp = isHsrpVip ? inIface.hsrp.virtualIp : inIface.ip;
+                const replyMac = isHsrpVip ? fhrp.virtualMac : inIface.mac;
+                const replyIp = isHsrpVip ? fhrp.virtualIp : inIface.ip;
                 const reply = createArpFrame({
                     op: 'reply',
                     senderMac: replyMac,

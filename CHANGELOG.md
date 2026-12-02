@@ -1,5 +1,12 @@
 # Changelog — filter_netlab
 
+## 0.4.4 - 2026-12-02 (stable)
+- Eight new presets: EIGRP, standard ACL, static NAT with an outside host, CDP and LLDP discovery, IPv6 routing with OSPFv3 and SLAAC, traditional inter-VLAN routing, VRRP, and a small school project (VLAN, DHCP, PAT and an ACL). 30 presets in all, with English titles and descriptions.
+- Right-click menu on devices (settings, CLI or Desktop, physical, power, delete), cables, notes and the empty canvas.
+- Fixed: the HSRP and VRRP virtual IP now answers ARP, so a PC can use it as its gateway; a frame routed out of an untagged port no longer keeps the 802.1Q tag of the subinterface it arrived on; static NAT no longer rewrites TCP ports with the ICMP id of an earlier ping.
+- Added `show ipv6 route`.
+- The HSRP lab has a redundant gateway on the server side too, so the failover test works.
+
 ## 0.4.3 - 2026-12-02 (stable)
 - Fixed: the preset list no longer jumps back to the first preset after the Simulation toggle.
 - The last English leftovers of the workspace (status line, Interfaces, Go, Play, Pause, Step, Reset) are language strings; the preset descriptions are available in English too.

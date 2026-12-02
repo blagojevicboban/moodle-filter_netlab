@@ -131,6 +131,10 @@ export function translateOutsideToInside(dev, inIface, frame) {
     );
     if (active) {
         frame.l3.dstIp = active.insideLocal;
+        if (active.type === 'static') {
+            // Static NAT maps addresses only; the ports (and the ICMP id) of this packet stay as they are.
+            return active;
+        }
         if (frame.l4 && frame.l4.dstPort !== undefined) {
             frame.l4.dstPort = active.localPort;
         } else if (frame.payload?.protocol === 'ICMP' && frame.payload.icmpId !== undefined) {

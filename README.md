@@ -5,7 +5,7 @@
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4)
 ![License GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue)
 
-Interactive, zero-install, 100% client-side computer networking simulator for Moodle (CCNA 1/2 sandbox). Turns any `.netlab-embed` container or NetLab quiz question into a live workspace with L1–L7 simulation, Cisco-like IOS CLI, hardware expansion modules, and 22 built-in lab presets.
+Interactive, zero-install, 100% client-side computer networking simulator for Moodle (CCNA 1/2 sandbox). Turns any `.netlab-embed` container or NetLab quiz question into a live workspace with L1–L7 simulation, Cisco-like IOS CLI, hardware expansion modules, and 30 built-in lab presets.
 
 **Live demo:** https://demo.codelabedu.com
 
@@ -21,7 +21,7 @@ Interactive, zero-install, 100% client-side computer networking simulator for Mo
 | IPv6 | Dual-Stack, EUI-64, NDP, SLAAC/RA autoconfiguration, OSPFv3, ICMPv6 |
 | IOS CLI | Modes (`>`, `#`, `(config)#`, `(config-if)#`, `(config-router)#`, `(config-line)#`, `(config-vlan)#`, `(dhcp-config)#`), contextual `?` help, full-line `Tab` completion, `show interfaces`, `show ip interface brief`, `reload`, `erase startup-config`, `banner motd`, `service password-encryption`, persistent `startup-config`, complete `running-config` |
 | Simulation Mode | Complex PDU launcher, PDU Pass/Fail scenario list, playback speed (`0.5x`–`4x`), structured OSI Layer 1–7 inspector, protocol & device filters |
-| Workspace | Undo/Redo, Zoom/Pan, canvas notes, JSON import/export, SVG export, keyboard navigation & ARIA, 22 localized CCNA presets |
+| Workspace | Undo/Redo, Zoom/Pan, canvas notes, JSON import/export, SVG export, keyboard navigation & ARIA, 30 localized CCNA presets |
 | Grading Engine | 28 deterministic assertion types (connectivity, VLSM, VLAN, routing, ACL, NAT, GRE, EtherChannel, Port Security, `config_line`, device/link counts) |
 
 ## Requirements & Installation

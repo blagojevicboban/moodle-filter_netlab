@@ -1445,6 +1445,25 @@ export class IosSession {
             return `NetLab NOS (Network OS), Device ${this.device.hostname} (${this.device.type.toUpperCase()}), Version 1.0`;
         }
 
+        if (sub === 'ipv6' && isPrefix(args[1], 'route')) {
+            const dev = this.device;
+            const lines = ['IPv6 Routing Table', 'Codes: C - Connected, S - Static, O - OSPF', ''];
+            for (const iface of dev.interfaces.values()) {
+                if (iface.ipv6 && iface.ipv6Prefix && this.sim.isLinkUp(dev, iface)) {
+                    lines.push(`C   ${iface.ipv6}/${iface.ipv6Prefix} is directly connected, ${iface.name}`);
+                }
+            }
+            for (const r of dev.ipv6StaticRoutes || []) {
+                lines.push(`S   ${r.network}/${r.prefix} [${r.ad ?? 1}/0] via ${r.nextHop || r.iface}`);
+            }
+            for (const r of dev.ipv6DynamicRoutes || []) {
+                if (r.type !== 'C6') {
+                    lines.push(`${(r.type || 'O').padEnd(4)}${r.network}/${r.prefix} [${r.ad}/${r.metric}] via ${r.nextHop}, ${r.iface}`);
+                }
+            }
+            return lines.join('\n');
+        }
+
         if (sub === 'ip') {
             const sub2 = matchKeyword(args[1], ['interface', 'route', 'ospf', 'eigrp', 'bgp', 'nat', 'arp']);
             if (sub2 === 'eigrp') {

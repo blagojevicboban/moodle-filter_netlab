@@ -21,7 +21,7 @@ import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
 import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {NETLAB_PRESETS} from '../../amd/src/presets.js';
+import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../../amd/src/presets.js';
 
 describe('Built-in CCNA Topology Presets', () => {
     it('loads and verifies basic_lan, router_on_a_stick, stp_triangle, ospf_triangle, dhcp_dns_http_acl, and troubleshooting_lab', () => {
@@ -100,5 +100,64 @@ describe('Built-in CCNA Topology Presets', () => {
         tv.getDevice('SW2').getInterface('g0/1').adminUp = true;
         tv.getDevice('SW2').getInterface('fa0/1').accessVlan = 10;
         assert.equal(tv.ping('PC1', '10.10.0.2', {count: 1}).success, true);
+    });
+
+    it('loads and verifies presets 23 through 30 (EIGRP, standard ACL, static NAT, CDP, OSPFv3, inter-VLAN, VRRP, school project)', () => {
+        const load = (key) => {
+            const sim = NetworkSimulator.fromJSON(NETLAB_PRESETS[key].topology);
+            sim.converge();
+            return sim;
+        };
+        const ip = (sim, id) => sim.getDevice(id).getInterface('FastEthernet0').ip;
+
+        const eigrp = load('eigrp_triangle');
+        assert.equal(eigrp.getDevice('R1').eigrpNeighbors.length, 2);
+        assert.equal(eigrp.ping('PC1', '10.0.3.10', {count: 1}).success, true);
+
+        const std = load('standard_acl');
+        assert.equal(std.ping('PC1', '10.0.2.50', {count: 1}).success, true);
+        assert.equal(std.ping('PC2', '10.0.2.50', {count: 1}).success, false);
+
+        const snat = load('static_nat_dmz');
+        assert.equal(snat.ping('EXT', '203.0.113.10', {count: 1}).success, true);
+        assert.equal(snat.httpGet('EXT', '203.0.113.10').status, 200);
+
+        const cdp = load('cdp_lldp_discovery');
+        assert.equal(cdp.getDevice('SW1').cdpNeighbors.length, 3);
+        assert.equal(cdp.getDevice('SW1').lldpNeighbors.length, 3);
+
+        const v3 = load('ospfv3_ipv6');
+        assert.equal(v3.ping6('PC1', '2001:db8:2::10', {count: 1}).success, true);
+
+        const ivl = load('inter_vlan_traditional');
+        assert.equal(ivl.ping('PC1', '10.10.20.10', {count: 1}).success, true);
+
+        const vrrp = load('vrrp_failover');
+        assert.equal(vrrp.ping('PC1', '10.0.100.50', {count: 1}).success, true);
+        vrrp.getDevice('R1').poweredOn = false;
+        vrrp.converge();
+        assert.equal(vrrp.ping('PC1', '10.0.100.50', {count: 1}).success, true);
+
+        const hsrp = load('hsrp_failover');
+        hsrp.getDevice('R1').poweredOn = false;
+        hsrp.converge();
+        assert.equal(hsrp.ping('PC1', '10.0.100.50', {count: 1}).success, true);
+
+        const school = load('capstone_school');
+        assert.equal(school.requestDhcp('STU1').success, true);
+        assert.equal(school.requestDhcp('TEA1').success, true);
+        assert.equal(school.ping('STU1', '10.0.30.50', {count: 1}).success, true);
+        assert.equal(school.ping('TEA1', '10.0.30.50', {count: 1}).success, true);
+        assert.equal(school.ping('STU1', ip(school, 'TEA1'), {count: 1}).success, false);
+        assert.equal(school.ping('TEA1', '203.0.113.2', {count: 1}).success, true);
+        assert.equal(school.ping('STU1', '203.0.113.2', {count: 1}).success, true);
+        assert.equal(school.httpGet('TEA1', '10.0.30.50').status, 200);
+    });
+
+    it('has an English title and description for every preset', () => {
+        for (const key of Object.keys(NETLAB_PRESETS)) {
+            assert.notEqual(getPresetTitle(key, 'en'), NETLAB_PRESETS[key].title, `title ${key}`);
+            assert.notEqual(getPresetDescription(key, 'en'), NETLAB_PRESETS[key].description, `description ${key}`);
+        }
     });
 });
