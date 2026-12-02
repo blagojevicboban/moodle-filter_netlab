@@ -29,7 +29,7 @@ import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device';
 import {NetworkSimulator} from '../engine/simulator';
 import {IosSession} from '../cli/ios';
 import {HostPromptSession} from '../cli/host_prompt';
-import {NETLAB_PRESETS, getPresetTitle} from '../presets';
+import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
 import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
 
@@ -125,7 +125,7 @@ export class NetLabWorkspace {
 
         // Top Toolbar.
         this.toolbarEl = el('div', {className: 'netlab-toolbar'});
-        this.statusBannerEl = el('div', {className: 'netlab-status-bar', text: 'Ready — click any device to configure or use Send PDU to test connectivity.'});
+        this.statusBannerEl = el('div', {className: 'netlab-status-bar', text: str('ui_ready_status')});
 
         // Main Split: SVG Canvas + Right Inspector Drawer.
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -340,8 +340,9 @@ export class NetLabWorkspace {
                     change: (evt) => {
                         const key = evt.target.value;
                         if (NETLAB_PRESETS[key]) {
+                            this.options.preset = key;
                             this.loadTopology(NETLAB_PRESETS[key].topology);
-                            this.setStatus(NETLAB_PRESETS[key].description);
+                            this.setStatus(getPresetDescription(key));
                             this.notifyChange();
                         }
                     },
@@ -1147,7 +1148,7 @@ export class NetLabWorkspace {
             }
         }
 
-        container.appendChild(el('h4', {className: 'netlab-section-title', text: 'Interfaces'}));
+        container.appendChild(el('h4', {className: 'netlab-section-title', text: str('ui_interfaces')}));
 
         for (const iface of dev.interfaces.values()) {
             // For switches with 26 ports, only show connected or non-default ports to keep GUI clean.
@@ -1340,7 +1341,7 @@ export class NetLabWorkspace {
 
         const browseBtn = el('button', {
             className: 'netlab-btn-sm',
-            text: 'Go',
+            text: str('ui_go'),
             attrs: {type: 'button'},
             on: {
                 click: () => {
@@ -1495,10 +1496,10 @@ export class NetLabWorkspace {
 
         const controls = el('div', {className: 'netlab-sim-controls'}, [
             el('strong', {text: str('ui_simulation_event_list')}),
-            el('button', {className: 'netlab-btn-sm', text: 'Play', attrs: {type: 'button'}, on: {click: () => this.playSimulation()}}),
-            el('button', {className: 'netlab-btn-sm', text: 'Pause', attrs: {type: 'button'}, on: {click: () => this.stopPlayback()}}),
-            el('button', {className: 'netlab-btn-sm', text: 'Step', attrs: {type: 'button'}, on: {click: () => this.stepSimulation()}}),
-            el('button', {className: 'netlab-btn-sm', text: 'Reset', attrs: {type: 'button'}, on: {click: () => {
+            el('button', {className: 'netlab-btn-sm', text: str('ui_play'), attrs: {type: 'button'}, on: {click: () => this.playSimulation()}}),
+            el('button', {className: 'netlab-btn-sm', text: str('ui_pause'), attrs: {type: 'button'}, on: {click: () => this.stopPlayback()}}),
+            el('button', {className: 'netlab-btn-sm', text: str('ui_step'), attrs: {type: 'button'}, on: {click: () => this.stepSimulation()}}),
+            el('button', {className: 'netlab-btn-sm', text: str('ui_reset'), attrs: {type: 'button'}, on: {click: () => {
                 this.stopPlayback();
                 this.playbackIndex = 0;
                 this.renderSimPanel();

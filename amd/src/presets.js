@@ -855,6 +855,31 @@ const PRESET_TITLES_EN = {
     syslog_tftp_mail_sniffer: 'Packet Sniffer + Syslog + TFTP + Email',
 };
 
+const PRESET_DESCRIPTIONS_EN = {
+    basic_lan: 'Learn MAC addresses, ARP broadcast and unicast forwarding on an L2 switch.',
+    router_on_a_stick: 'VLAN 10 (Students) and VLAN 20 (Teachers) over an 802.1Q trunk to router R1.',
+    stp_triangle: 'Three switches in a triangle: SW1 is the Root Bridge (priority 4096) and one redundant port is blocked (orange LED).',
+    ospf_triangle: 'OSPF picks the faster Gigabit path R1→R2→R3 instead of the slow Serial link R1→R3.',
+    dhcp_dns_http_acl: 'PC1 gets its IP through DHCP Relay, then opens http://www.tsp.edu.rs in the Web Browser.',
+    troubleshooting_lab: 'PC1 cannot ping PC2. Find two faults (a shut down interface on R1 and a wrong gateway on PC2).',
+    static_routing: 'PC1 and PC2 communicate through two routers (R1 and R2) using static routes. Try tracert 10.0.2.10!',
+    vlsm_three_subnets: 'Three non-overlapping subnets from the 192.168.10.0/24 block: 60 hosts (/26), 25 hosts (/27) and a P2P link (/30).',
+    vlan_trunk_two_switches: 'PC1 (VLAN 10) pings PC2 (VLAN 10) over an 802.1Q trunk, but cannot ping PC3 (VLAN 20).',
+    l3_switch_svi: 'The multilayer switch (L3SW) routes directly between VLAN 10 and VLAN 20 through the Vlan10 and Vlan20 SVI interfaces.',
+    nat_pat_isp: 'Private PC1 (192.168.1.10) reaches the ISP (203.0.113.2) through PAT translation on R1. Check: show ip nat translations.',
+    extended_acl_http: 'ACL 100 on R1 Gi0/0 blocks TCP/80 to the Web server (10.0.2.50) but allows ICMP. Check: show access-lists.',
+    ipv6_dual_stack: 'IPv6 networks 2001:db8:1::/64 and 2001:db8:2::/64 through router R1. Try in the PC1 Desktop: ping 2001:db8:2::10.',
+    troubleshooting_vlan: 'PC1 and PC2 should be in VLAN 10, but ping fails. Check the VLAN on SW2 Fa0/1 and the trunk status on SW2 Gi0/1!',
+    wifi_wpa2_dhcp: 'A laptop and a smartphone connect to the AP (SSID: School-WiFi, WPA2: netlab123), get an IP through DHCP and reach the server.',
+    hsrp_failover: 'R1 (priority 120, Active) and R2 (priority 100, Standby) share the virtual gateway 192.168.1.254. Power off R1 (⏻ OFF) and try a ping!',
+    etherchannel_lacp: 'Two Gigabit links between SW1 and SW2 are bundled into Port-channel 1 (both LEDs are green, STP does not block the second cable).',
+    port_security_ssh: 'SW1 Fa0/1 has Port Security (max 1, sticky) and R1 has SSH enabled (admin / netlab2026). Try in the PC1 Desktop: ssh admin@10.99.0.1 netlab2026.',
+    ripv2_chain: 'Three routers exchange routes using RIPv2 (AD 120, metric = hop count). Check: show ip route.',
+    ebgp_two_as: 'Border routers R1 (AS 65001) and ISP (AS 65002) exchange prefixes over eBGP. Check: show ip bgp.',
+    gre_tunnel_isp: 'Private networks 10.1.0.0/24 and 10.2.0.0/24 communicate through GRE Tunnel0 over an ISP that has no routes for 10.x.x.x at all!',
+    syslog_tftp_mail_sniffer: 'An inline Sniffer captures every packet on the link! On R1 try copy run tftp 10.50.0.50 r1.cfg, and on PC1 mail send/inbox.',
+};
+
 /**
  * Return a localized preset title (Serbian for `sr*` pages, English otherwise).
  *
@@ -872,4 +897,23 @@ export function getPresetTitle(key, lang) {
         return preset.title;
     }
     return PRESET_TITLES_EN[key] || preset.title;
+}
+
+/**
+ * Return a localized preset description (Serbian for `sr*` pages, English otherwise).
+ *
+ * @param {string} key
+ * @param {string} [lang]
+ * @returns {string}
+ */
+export function getPresetDescription(key, lang) {
+    const activeLang = (lang || (typeof document !== 'undefined' ? document.documentElement?.lang : '') || 'en').toLowerCase();
+    const preset = NETLAB_PRESETS[key];
+    if (!preset) {
+        return '';
+    }
+    if (activeLang.startsWith('sr')) {
+        return preset.description;
+    }
+    return PRESET_DESCRIPTIONS_EN[key] || preset.description;
 }

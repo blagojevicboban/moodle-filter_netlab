@@ -30,6 +30,13 @@
 
 /* eslint-disable max-len */
 export const STR = {
+    'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',
+    'ui_interfaces': 'Interfaces',
+    'ui_go': 'Go',
+    'ui_play': 'Play',
+    'ui_pause': 'Pause',
+    'ui_step': 'Step',
+    'ui_reset': 'Reset',
     'ui_undo_applied': 'Undo applied.',
     'ui_redo_applied': 'Redo applied.',
     'ui_removed': 'Removed {$a->hostname}.',

@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.4.3 - 2026-12-02 (stable)
+- Fixed: the preset list no longer jumps back to the first preset after the Simulation toggle.
+- The last English leftovers of the workspace (status line, Interfaces, Go, Play, Pause, Step, Reset) are language strings; the preset descriptions are available in English too.
+
 ## 0.4.2 - 2026-12-02 (stable)
 - Fixed: the workspace did not start in Moodle. The relative imports in `amd/src` ended in `.js`, which RequireJS reads as a URL (404 for `filter_netlab/ui/workspace.js`); they are extension-less now, as in the other plugins.
 - Node tests resolve extension-less imports through `tests/register.mjs`; CI runs them with it.
