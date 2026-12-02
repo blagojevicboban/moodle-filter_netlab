@@ -504,7 +504,7 @@ export class NetLabWorkspace {
         if (!this.selectedDeviceId || !this.sim) {
             this.inspectorEl.appendChild(el('div', {
                 className: 'netlab-empty-inspector',
-                text: 'Click a device on the topology to inspect its interfaces, IOS CLI, or Desktop tools.',
+                text: 'Click a device on the topology to inspect its interfaces, CLI terminal, or Desktop tools.',
             }));
             return;
         }
@@ -534,7 +534,7 @@ export class NetLabWorkspace {
         // Tabs.
         const tabs = [
             {id: 'config', label: 'Config'},
-            ...(dev.isHost() ? [{id: 'desktop', label: 'Desktop'}] : [{id: 'cli', label: 'CLI (IOS)'}]),
+            ...(dev.isHost() ? [{id: 'desktop', label: 'Desktop'}] : [{id: 'cli', label: 'CLI'}]),
         ];
         const tabBar = el('div', {className: 'netlab-tabs'}, tabs.map((t) => el('button', {
             className: `netlab-tab${this.inspectorTab === t.id ? ' is-active' : ''}`,
@@ -700,7 +700,7 @@ export class NetLabWorkspace {
     renderCliTab(container, dev) {
         if (!this.iosSessions.has(dev.id)) {
             this.iosSessions.set(dev.id, new IosSession(this.sim, dev));
-            this.terminalLogs.set(dev.id, [`NetLab IOS — ${dev.hostname}. Type '?' for help or 'enable' to begin.`]);
+            this.terminalLogs.set(dev.id, [`NetLab CLI — ${dev.hostname}. Type '?' for help or 'enable' to begin.`]);
         }
         const session = this.iosSessions.get(dev.id);
         const log = this.terminalLogs.get(dev.id);
@@ -725,7 +725,7 @@ export class NetLabWorkspace {
         const promptSpan = el('span', {className: 'netlab-terminal-prompt', text: session.getPrompt()});
         const cmdInput = el('input', {
             className: 'netlab-terminal-input',
-            attrs: {type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'Enter IOS command...'},
+            attrs: {type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: 'Enter CLI command...'},
         });
 
         let histIdx = session.history.length;

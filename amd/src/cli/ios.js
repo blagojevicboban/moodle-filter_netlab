@@ -890,7 +890,7 @@ export class IosSession {
         }
 
         if (sub === 'version') {
-            return `NetLab IOS Software, Device ${this.device.hostname} (${this.device.type.toUpperCase()}), Version 1.0`;
+            return `NetLab NOS (Network OS), Device ${this.device.hostname} (${this.device.type.toUpperCase()}), Version 1.0`;
         }
 
         if (sub === 'ip') {
