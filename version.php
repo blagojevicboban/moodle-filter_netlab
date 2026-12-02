@@ -32,3 +32,4 @@ $plugin->maturity  = MATURITY_ALPHA;
 $plugin->release   = '0.1.0';
 $plugin->source    = 'https://github.com/blagojevicboban/moodle-filter_netlab';
 $plugin->tracker   = 'https://github.com/blagojevicboban/moodle-filter_netlab/issues';
+$plugin->documentation = 'https://github.com/blagojevicboban/moodle-filter_netlab/blob/main/docs/TEACHER_GUIDE.md';
