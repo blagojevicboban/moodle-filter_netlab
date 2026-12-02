@@ -9,6 +9,8 @@ Interactive, zero-install, 100% client-side computer networking simulator for Mo
 
 **Live demo:** https://demo.codelabedu.com
 
+![NetLab for Moodle interactive demo](docs/screenshots/hero.gif)
+
 ## Features
 
 | Area | Capabilities |
