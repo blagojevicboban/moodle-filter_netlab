@@ -25,13 +25,13 @@
  */
 
 /* eslint-disable max-len, quote-props, complexity */
-import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device.js';
-import {NetworkSimulator} from '../engine/simulator.js';
-import {IosSession} from '../cli/ios.js';
-import {HostPromptSession} from '../cli/host_prompt.js';
-import {NETLAB_PRESETS, getPresetTitle} from '../presets.js';
-import {TopologyCanvas, shortPortLabel} from './topology_svg.js';
-import {str} from '../strings.js';
+import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device';
+import {NetworkSimulator} from '../engine/simulator';
+import {IosSession} from '../cli/ios';
+import {HostPromptSession} from '../cli/host_prompt';
+import {NETLAB_PRESETS, getPresetTitle} from '../presets';
+import {TopologyCanvas, shortPortLabel} from './topology_svg';
+import {str} from '../strings';
 
 /**
  * Create a DOM element safely without innerHTML.

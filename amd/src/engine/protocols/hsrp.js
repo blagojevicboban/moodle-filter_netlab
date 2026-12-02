@@ -25,7 +25,7 @@
  */
 
 /* eslint-disable no-bitwise, no-nested-ternary */
-import {parseIPv4} from '../ip.js';
+import {parseIPv4} from '../ip';
 
 /**
  * Compute deterministic HSRP virtual MAC for a group number (0..255).

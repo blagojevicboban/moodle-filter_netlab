@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable no-bitwise, complexity */
-import {formatIPv4, parseIPv4, sameSubnet, subnetInfo} from '../ip.js';
+import {formatIPv4, parseIPv4, sameSubnet, subnetInfo} from '../ip';
 
 /**
  * Allocate or return an existing DHCPv4 lease from a server/router's DHCP pools.

@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run NetLab simulator & grader unit tests
-        run: node --test tests/js/*.test.mjs
+        run: node --import ./tests/register.mjs --test tests/js/*.test.mjs
 
   test:
     runs-on: ubuntu-24.04

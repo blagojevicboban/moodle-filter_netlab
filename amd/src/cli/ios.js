@@ -23,10 +23,10 @@
  */
 
 /* eslint-disable complexity, max-len, quote-props, no-nested-ternary */
-import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip.js';
-import {parseIPv6} from '../engine/ipv6.js';
-import {NetworkInterface, canonicalInterfaceName} from '../engine/device.js';
-import {generateRunningConfig} from './running_config.js';
+import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
+import {parseIPv6} from '../engine/ipv6';
+import {NetworkInterface, canonicalInterfaceName} from '../engine/device';
+import {generateRunningConfig} from './running_config';
 
 const MODE_HELP = {
     user: [

@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.4.2 - 2026-12-02 (stable)
+- Fixed: the workspace did not start in Moodle. The relative imports in `amd/src` ended in `.js`, which RequireJS reads as a URL (404 for `filter_netlab/ui/workspace.js`); they are extension-less now, as in the other plugins.
+- Node tests resolve extension-less imports through `tests/register.mjs`; CI runs them with it.
+
 ## 0.4.1 - 2026-12-02 (stable)
 - All texts of the workspace (toolbar, tool hints, status messages, inspector, simulation panel, dialogs) are language strings in `lang/en`, `lang/sr_lt` and `lang/sr_cr`; the English text is also the fallback of the standalone demo.
 - The new `filter_netlab/langload` module loads them; `tiny_netlab` and `qtype_netlab` use it before they build a workspace.

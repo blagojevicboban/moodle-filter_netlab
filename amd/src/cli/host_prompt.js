@@ -22,8 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {parseIPv4} from '../engine/ip.js';
-import {parseIPv6} from '../engine/ipv6.js';
+import {parseIPv4} from '../engine/ip';
+import {parseIPv6} from '../engine/ipv6';
 
 /**
  * Interactive Command Prompt session for PC, Laptop, or Server devices.

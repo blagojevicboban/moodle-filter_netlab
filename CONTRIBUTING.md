@@ -24,7 +24,7 @@ If you work with Claude Code, the skill in `.claude/skills/netlab-contributing/`
   texts in `filter_netlab` are `str('ui_<name>')` from `amd/src/strings.js` plus the same key in the three lang files
   (`tests/js/strings.test.mjs` checks it); the output of the simulated devices stays English.
 - No larger HTML built in JavaScript (use Mustache templates or `createElement` with `textContent`).
-- No dynamic `import('./...')` inside `amd/src/`.
+- No dynamic `import('./...')` inside `amd/src/`, and no `.js` at the end of a relative import (RequireJS would request it as a URL).
 - Simulator engine and CLI changes must include unit tests in `tests/js/*.test.mjs`.
 - Changes to the `netlab/v1` topology format must remain backward compatible.
 - Privacy API and capability checks as expected by the Moodle Plugins directory reviewers.
@@ -43,7 +43,7 @@ moodle-plugin-ci grunt --max-lint-warnings 0
 moodle-plugin-ci phpunit --fail-on-warning
 ```
 
-Node tests: `node --test tests/js/*.test.mjs`.
+Node tests: `node --import ./tests/register.mjs --test tests/js/*.test.mjs`.
 
 Commit `amd/build` together with `amd/src` (`npx grunt amd` in the Moodle root).
 

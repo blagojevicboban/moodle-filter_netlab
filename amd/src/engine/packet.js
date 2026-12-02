@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable jsdoc/check-param-names, jsdoc/require-param */
-import {BROADCAST_MAC} from './ip.js';
+import {BROADCAST_MAC} from './ip';
 
 let packetSeq = 0;
 

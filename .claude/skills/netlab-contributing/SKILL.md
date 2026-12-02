@@ -63,6 +63,8 @@ Every item was reported on an earlier plugin of this author; do not repeat them.
 7. Repository names follow `moodle-{type}_{name}`; do not rename.
 8. A hosted or paid service has to be named on the listing (NetLab has none: everything runs in the browser).
 
+A release is tested in a real Moodle page (the demo or the dev Moodle): the CI does not start the browser code.
+
 Run `node devtools/check-review.mjs moodle-filter_netlab moodle-tiny_netlab moodle-qtype_netlab` from the `C:\tsp`
 workspace (maintainer tool) before a release; it must print OK for each.
 
@@ -80,10 +82,12 @@ workspace (maintainer tool) before a release; it must print OK for each.
   the guides when you release.
 - **Topology format `netlab/v1`:** changes stay backward compatible with saved topologies, embeds and question attempts.
 - **Embeds:** `tiny_netlab` escapes `& < > " '` in `data-topology` and limits a topology to 512 KB; keep both.
-- **Standalone demo:** `filter_netlab/demo/index.html` mounts `NetLabWorkspace` directly (viewer.js uses AMD names that
-  a browser cannot resolve); keep the English fallback working without Moodle.
-- **Modules:** relative imports with `.js` inside one plugin (`../strings.js`); other plugins by component name
-  (`filter_netlab/ui/workspace`). Never `import('./x')` inside `amd/src`.
+- **Standalone demo:** `filter_netlab/demo/index.html` mounts `NetLabWorkspace` directly; serve the plugin folder with a
+  server that adds `.js` to extension-less paths (`devtools/netlab-screenshots.mjs` has one). Keep the English fallback working.
+- **Modules:** relative imports **without** `.js` inside one plugin (`../strings`, `./topology_svg`); other plugins by
+  component name (`filter_netlab/ui/workspace`). RequireJS reads an id that ends in `.js` as a URL, so `../x.js` is a 404
+  in Moodle (filter_netlab 0.4.0 and 0.4.1 did not start for this reason). Node resolves the extension-less imports
+  through `tests/register.mjs`. Never `import('./x')` inside `amd/src`.
 
 ## Checks before a pull request (the same as CI)
 
@@ -98,7 +102,7 @@ moodle-plugin-ci grunt --max-lint-warnings 0
 moodle-plugin-ci phpunit --fail-on-warning
 ```
 
-- Node tests: `node --test tests/js/*.test.mjs` (filter_netlab), `node --test tests/*.test.mjs` (tiny_netlab).
+- Node tests: `node --import ./tests/register.mjs --test tests/js/*.test.mjs` (filter_netlab), `node --test tests/*.test.mjs` (tiny_netlab).
 - JavaScript: edit `amd/src`, build with `npx grunt amd` in the Moodle root and commit `amd/build` too. ESLint: lines up
   to 132 characters, complexity up to 20, no nested ternaries, `--max-lint-warnings 0`.
 - CSS: stylelint with zero warnings (no `!important`).

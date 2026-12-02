@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable no-bitwise */
-import {normalizeMac} from './ip.js';
+import {normalizeMac} from './ip';
 
 const FULL_MASK_128 = (1n << 128n) - 1n;
 

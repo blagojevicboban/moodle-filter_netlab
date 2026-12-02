@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable no-bitwise */
-import {parseIPv4} from '../ip.js';
+import {parseIPv4} from '../ip';
 
 /**
  * Check if an IPv4 address matches an ACL address specification:

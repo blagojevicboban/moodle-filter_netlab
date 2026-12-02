@@ -29,7 +29,7 @@ import {
     parseIPv4,
     prefixToMask,
     subnetInfo,
-} from './ip.js';
+} from './ip';
 /* eslint-disable no-bitwise, complexity, quote-props, max-len */
 import {
     formatIPv6,
@@ -37,7 +37,7 @@ import {
     macToEui64,
     parseIPv6,
     parseIPv6CIDR,
-} from './ipv6.js';
+} from './ipv6';
 
 export const DEVICE_TYPES = Object.freeze({
     PC: 'pc',

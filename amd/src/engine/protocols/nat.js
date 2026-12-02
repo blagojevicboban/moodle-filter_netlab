@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable complexity */
-import {evaluateAcl} from './acl.js';
+import {evaluateAcl} from './acl';
 
 /**
  * Translate a packet travelling from an inside interface to an outside interface.

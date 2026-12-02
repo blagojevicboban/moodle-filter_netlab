@@ -25,9 +25,9 @@
  */
 
 /* eslint-disable complexity, max-len */
-import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip.js';
-import {NetworkSimulator} from './engine/simulator.js';
-import {generateRunningConfig} from './cli/running_config.js';
+import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
+import {NetworkSimulator} from './engine/simulator';
+import {generateRunningConfig} from './cli/running_config';
 
 /**
  * Evaluate a single grading assertion against a converged NetworkSimulator.

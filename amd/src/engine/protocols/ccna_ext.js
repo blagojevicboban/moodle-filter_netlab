@@ -28,8 +28,8 @@
  */
 
 /* eslint-disable complexity, max-depth */
-import {sameSubnet, subnetInfo} from '../ip.js';
-import {macToEui64, parseIPv6, parseIPv6CIDR} from '../ipv6.js';
+import {sameSubnet, subnetInfo} from '../ip';
+import {macToEui64, parseIPv6, parseIPv6CIDR} from '../ipv6';
 
 export const AD_EIGRP = 90;
 export const AD_OSPFV3 = 110;

@@ -23,7 +23,7 @@
  */
 
 /* eslint-disable complexity, max-depth */
-import {sameSubnet, subnetInfo} from '../ip.js';
+import {sameSubnet, subnetInfo} from '../ip';
 
 export const AD_RIP = 120;
 export const AD_EBGP = 20;

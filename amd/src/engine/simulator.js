@@ -23,8 +23,8 @@
  */
 
 /* eslint-disable complexity */
-import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip.js';
-import {formatIPv6, parseIPv6} from './ipv6.js';
+import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip';
+import {formatIPv6, parseIPv6} from './ipv6';
 import {
     cloneFrame,
     createArpFrame,
@@ -33,12 +33,12 @@ import {
     createIcmpv6Frame,
     createTcpFrame,
     createUdpFrame,
-} from './packet.js';
-import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device.js';
-import {convergeStp} from './protocols/stp.js';
-import {convergeOspf} from './protocols/ospf.js';
-import {convergeHsrp} from './protocols/hsrp.js';
-import {convergeBgp, convergeRip} from './protocols/rip_bgp.js';
+} from './packet';
+import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
+import {convergeStp} from './protocols/stp';
+import {convergeOspf} from './protocols/ospf';
+import {convergeHsrp} from './protocols/hsrp';
+import {convergeBgp, convergeRip} from './protocols/rip_bgp';
 import {
     convergeBpduGuard,
     convergeCdpLldp,
@@ -46,10 +46,10 @@ import {
     convergeIPv6Ext,
     convergeOspfExt,
     convergeVrrp,
-} from './protocols/ccna_ext.js';
-import {evaluateAcl} from './protocols/acl.js';
-import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat.js';
-import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services.js';
+} from './protocols/ccna_ext';
+import {evaluateAcl} from './protocols/acl';
+import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat';
+import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services';
 
 const HOST_OR_ROUTER_TYPES = new Set([
     DEVICE_TYPES.PC,

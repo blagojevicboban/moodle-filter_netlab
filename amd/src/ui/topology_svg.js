@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {str} from '../strings.js';
+import {str} from '../strings';
 
 /* eslint-disable quote-props, max-len, no-nested-ternary, complexity */
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -22,8 +22,8 @@
  */
 
 /* eslint-disable no-bitwise, complexity, capitalized-comments */
-import {parseIPv4, subnetInfo} from '../ip.js';
-import {ADMIN_DISTANCE} from '../device.js';
+import {parseIPv4, subnetInfo} from '../ip';
+import {ADMIN_DISTANCE} from '../device';
 
 /**
  * Check whether an IPv4 address matches an OSPF network + wildcard statement.
