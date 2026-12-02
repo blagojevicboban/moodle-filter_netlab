@@ -200,6 +200,29 @@ function evaluateSingleTest(sim, test) {
             };
         }
 
+        case 'hsrp_active': {
+            const dev = sim.getDevice(test.device);
+            const iface = dev?.getInterface(test.iface);
+            const state = iface?.hsrp?.state || 'none';
+            const expectState = test.expectState || 'Active';
+            const passed = state === expectState;
+            return {passed, detail: `${test.device}:${test.iface} HSRP state=${state} (expected ${expectState})`};
+        }
+
+        case 'wifi_associated': {
+            const dev = sim.getDevice(test.device);
+            const ap = dev?.wireless?.associatedAp || null;
+            const passed = test.expectAp ? ap === test.expectAp : Boolean(ap);
+            return {passed, detail: `${test.device} Wi-Fi associated AP=${ap || 'none'}`};
+        }
+
+        case 'ssh': {
+            const res = sim.sshConnect(test.src, test.dst, test.username, test.password);
+            const expect = test.expectSuccess !== false;
+            const passed = res.success === expect;
+            return {passed, detail: passed ? `SSH ${test.src} -> ${test.dst}: OK` : `SSH ${test.src} -> ${test.dst}: ${res.error || 'mismatch'}`};
+        }
+
         case 'vlsm': {
             const parent = parseCIDR(test.parentCidr);
             if (!parent) {

@@ -36,6 +36,7 @@ import {
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device.js';
 import {convergeStp} from './protocols/stp.js';
 import {convergeOspf} from './protocols/ospf.js';
+import {convergeHsrp} from './protocols/hsrp.js';
 import {evaluateAcl} from './protocols/acl.js';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat.js';
 import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services.js';
@@ -242,14 +243,81 @@ export class NetworkSimulator {
     }
 
     /**
-     * Run control-plane convergence for STP and OSPFv2.
+     * Run control-plane convergence for Wireless associations, STP, OSPFv2, and HSRP.
      *
-     * @returns {{stp: object}}
+     * @returns {{stp: object, hsrp: Array<object>}}
      */
     converge() {
+        this.convergeWireless();
         const stp = convergeStp(this);
         convergeOspf(this);
-        return {stp};
+        const hsrp = convergeHsrp(this);
+        return {stp, hsrp};
+    }
+
+    /**
+     * Automatically associate wireless clients (Laptop/Smartphone) with powered-on APs
+     * when SSID and security/passphrase match, managing dynamic wireless links.
+     */
+    convergeWireless() {
+        // Remove previous dynamic wireless links.
+        for (const [linkId, link] of Array.from(this.links.entries())) {
+            if (link.cable === CABLE_TYPES.WIRELESS) {
+                this.disconnect(linkId);
+            }
+        }
+        const aps = Array.from(this.devices.values()).filter(
+            (d) => d.type === DEVICE_TYPES.AP && d.poweredOn && d.wireless?.ssid
+        );
+        for (const dev of this.devices.values()) {
+            if (!dev.isHost() || !dev.poweredOn || !dev.wireless?.ssid) {
+                if (dev.wireless) {
+                    dev.wireless.associatedAp = null;
+                }
+                continue;
+            }
+            const wifiIf = dev.getInterface('Wireless0');
+            if (!wifiIf || !wifiIf.adminUp) {
+                dev.wireless.associatedAp = null;
+                continue;
+            }
+            const matchAp = aps.find((ap) => {
+                if (ap.wireless.ssid !== dev.wireless.ssid) {
+                    return false;
+                }
+                if (ap.wireless.security === 'wpa2') {
+                    return dev.wireless.security === 'wpa2' && dev.wireless.passphrase === ap.wireless.passphrase;
+                }
+                return true;
+            });
+            if (!matchAp) {
+                dev.wireless.associatedAp = null;
+                continue;
+            }
+            // Dynamically allocate a virtual wireless port on the AP for this client.
+            const apPortName = `Wireless0/${dev.id}`;
+            if (!matchAp.getInterface(apPortName)) {
+                const base = matchAp.getInterface('Wireless0');
+                matchAp.interfaces.set(apPortName, {
+                    name: apPortName,
+                    mac: base?.mac || '02:00:5e:ff:00:01',
+                    speed: 54,
+                    duplex: 'half',
+                    media: 'wireless',
+                    adminUp: true,
+                    linkId: null,
+                    mode: 'access',
+                    accessVlan: base?.accessVlan ?? 1,
+                    stpState: 'forwarding',
+                    toJSON: () => ({name: apPortName}),
+                });
+            }
+            const apPort = matchAp.getInterface(apPortName);
+            apPort.linkId = null;
+            wifiIf.linkId = null;
+            this.connect(dev.id, wifiIf.name, matchAp.id, apPortName, CABLE_TYPES.WIRELESS, {id: `W-${dev.id}-${matchAp.id}`});
+            dev.wireless.associatedAp = matchAp.id;
+        }
     }
 
     /**
@@ -260,7 +328,7 @@ export class NetworkSimulator {
      * @returns {boolean}
      */
     isLinkUp(device, iface) {
-        if (!device.poweredOn || !iface.adminUp) {
+        if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled) {
             return false;
         }
         // Router-on-a-Stick subinterface inherits physical link state from its parent interface.
@@ -558,6 +626,34 @@ export class NetworkSimulator {
             return;
         }
 
+        // 1b. Switch Port Security enforcement.
+        if (inIface.portSecurity?.enabled && frame.l2.srcMac && frame.l2.srcMac !== BROADCAST_MAC) {
+            const ps = inIface.portSecurity;
+            const srcMac = frame.l2.srcMac;
+            if (!ps.allowedMacs.includes(srcMac)) {
+                if (ps.allowedMacs.length < (ps.maximum ?? 1)) {
+                    if (ps.sticky) {
+                        ps.allowedMacs.push(srcMac);
+                    }
+                } else {
+                    ps.violationCount = (ps.violationCount || 0) + 1;
+                    if (ps.violation === 'shutdown') {
+                        ps.errDisabled = true;
+                    }
+                    this.recordTrace({
+                        action: 'drop',
+                        deviceId: sw.id,
+                        iface: inIface.name,
+                        packetId: frame.id,
+                        protocol: frame.payload?.protocol || frame.l2?.etherType,
+                        reason: `Port-security violation on ${inIface.name} (${ps.violation})`,
+                        frame: cloneFrame(frame),
+                    });
+                    return;
+                }
+            }
+        }
+
         // 2. Determine ingress VLAN based on access vs trunk mode.
         let vlan;
         if (inIface.mode === 'trunk') {
@@ -649,13 +745,23 @@ export class NetworkSimulator {
             }
         }
 
-        // Flood out all other forwarding ports belonging to this VLAN.
+        // Flood out all other forwarding ports belonging to this VLAN (deduplicating EtherChannel bundles).
+        const floodedGroups = new Set();
+        if (inIface?.channelGroup) {
+            floodedGroups.add(inIface.channelGroup);
+        }
         for (const outIface of sw.interfaces.values()) {
             if (outIface.isSvi || outIface.parentInterface) {
                 continue;
             }
             if (inIface && outIface.name === inIface.name) {
                 continue;
+            }
+            if (outIface.channelGroup) {
+                if (floodedGroups.has(outIface.channelGroup)) {
+                    continue;
+                }
+                floodedGroups.add(outIface.channelGroup);
             }
             if (outIface.stpState === 'blocking' || !this.isLinkUp(sw, outIface)) {
                 continue;
@@ -680,7 +786,8 @@ export class NetworkSimulator {
      */
     processL3Device(dev, inIface, frame) {
         const dstMac = frame.l2.dstMac;
-        if (dstMac !== BROADCAST_MAC && dstMac !== inIface.mac) {
+        const isHsrpActiveMac = inIface.hsrp?.state === 'Active' && inIface.hsrp.virtualMac === dstMac;
+        if (dstMac !== BROADCAST_MAC && dstMac !== inIface.mac && !isHsrpActiveMac) {
             this.recordTrace({
                 action: 'drop',
                 deviceId: dev.id,
@@ -724,11 +831,14 @@ export class NetworkSimulator {
         }
 
         if (arp.op === 'request') {
-            if (inIface.ip && arp.targetIp === inIface.ip) {
+            const isHsrpVip = inIface.hsrp?.state === 'Active' && arp.targetIp === inIface.hsrp.virtualIp;
+            if ((inIface.ip && arp.targetIp === inIface.ip) || isHsrpVip) {
+                const replyMac = isHsrpVip ? inIface.hsrp.virtualMac : inIface.mac;
+                const replyIp = isHsrpVip ? inIface.hsrp.virtualIp : inIface.ip;
                 const reply = createArpFrame({
                     op: 'reply',
-                    senderMac: inIface.mac,
-                    senderIp: inIface.ip,
+                    senderMac: replyMac,
+                    senderIp: replyIp,
                     targetMac: arp.senderMac,
                     targetIp: arp.senderIp,
                     dstMac: arp.senderMac,
@@ -1113,23 +1223,35 @@ export class NetworkSimulator {
                     flowId: frame.meta?.flowId,
                     originDevice: dev.id,
                     createdAt: this.now,
+                    httpPath: frame.meta?.httpPath,
+                    sshUser: frame.meta?.sshUser,
+                    sshPass: frame.meta?.sshPass,
                 },
             });
             this.sendIPv4ViaRoute(dev, seg, rt);
         };
 
-        // Server side: SYN -> SYN-ACK (if HTTP service is enabled on port 80), else RST.
+        // Server side: SYN -> SYN-ACK (port 80 HTTP or port 22 SSH), else RST.
         if (flags.includes('SYN') && !flags.includes('ACK')) {
-            if (frame.l4.dstPort === 80 && dev.http?.enabled) {
-                sendTcp(frame.l3.srcIp, 80, frame.l4.srcPort, ['SYN', 'ACK'], {protocol: 'TCP'});
+            if ((frame.l4.dstPort === 80 && dev.http?.enabled) || (frame.l4.dstPort === 22 && dev.sshEnabled)) {
+                sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['SYN', 'ACK'], {protocol: 'TCP'});
             } else {
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['RST', 'ACK'], {protocol: 'TCP'});
             }
             return;
         }
 
-        // Client side: SYN-ACK -> send ACK + HTTP GET.
+        // Client side: SYN-ACK -> send ACK + HTTP GET or SSH Auth.
         if (flags.includes('SYN') && flags.includes('ACK')) {
+            if (frame.l4.srcPort === 22) {
+                sendTcp(frame.l3.srcIp, frame.l4.dstPort, 22, ['ACK', 'PSH'], {
+                    protocol: 'SSH',
+                    op: 'auth',
+                    username: frame.meta?.sshUser || '',
+                    password: frame.meta?.sshPass || '',
+                });
+                return;
+            }
             const pendingPath = frame.meta?.httpPath ?? '/';
             sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'PSH'], {
                 protocol: 'HTTP',
@@ -1141,12 +1263,38 @@ export class NetworkSimulator {
 
         // Client side: RST -> connection refused.
         if (flags.includes('RST')) {
+            const proto = frame.l4.srcPort === 22 ? 'SSH' : 'HTTP';
             this.appInbox.push({
-                protocol: 'HTTP',
+                protocol: proto,
                 deviceId: dev.id,
                 flowId: frame.meta?.flowId,
                 status: 0,
                 error: 'Connection refused (TCP RST)',
+            });
+            return;
+        }
+
+        // Server side: SSH authentication check.
+        if (frame.payload?.protocol === 'SSH' && frame.payload.op === 'auth') {
+            const ok = Boolean(dev.sshEnabled && dev.users[frame.payload.username] === frame.payload.password);
+            sendTcp(frame.l3.srcIp, 22, frame.l4.srcPort, ['ACK', 'FIN'], {
+                protocol: 'SSH',
+                op: 'auth-result',
+                authenticated: ok,
+                hostname: dev.hostname,
+            });
+            return;
+        }
+
+        // Client side: SSH auth result.
+        if (frame.payload?.protocol === 'SSH' && frame.payload.op === 'auth-result') {
+            this.appInbox.push({
+                protocol: 'SSH',
+                deviceId: dev.id,
+                flowId: frame.meta?.flowId,
+                fromIp: frame.l3.srcIp,
+                authenticated: frame.payload.authenticated,
+                hostname: frame.payload.hostname,
             });
             return;
         }
@@ -1511,6 +1659,9 @@ export class NetworkSimulator {
                     flowId: frame.meta?.flowId,
                     originDevice: dev.id,
                     createdAt: this.now,
+                    httpPath: frame.meta?.httpPath,
+                    sshUser: frame.meta?.sshUser,
+                    sshPass: frame.meta?.sshPass,
                 },
             });
             this.transmit(dev, outIface, arpReq);
@@ -1704,12 +1855,15 @@ export class NetworkSimulator {
      * @param {string} [ifaceName='FastEthernet0']
      * @returns {{success: boolean, lease: object|null}}
      */
-    requestDhcp(clientDeviceId, ifaceName = 'FastEthernet0') {
+    requestDhcp(clientDeviceId, ifaceName = null) {
         const dev = this.getDevice(clientDeviceId);
         if (!dev || !dev.poweredOn) {
             return {success: false, lease: null};
         }
-        const iface = dev.getInterface(ifaceName);
+        let iface = ifaceName ? dev.getInterface(ifaceName) : null;
+        if (!iface) {
+            iface = Array.from(dev.interfaces.values()).find((i) => this.isLinkUp(dev, i)) || null;
+        }
         if (!iface || !this.isLinkUp(dev, iface)) {
             return {success: false, lease: null};
         }
@@ -1846,6 +2000,56 @@ export class NetworkSimulator {
     }
 
     /**
+     * Test an SSH login over TCP/22 from a client device to a target router/switch IP.
+     *
+     * @param {string} clientDeviceId
+     * @param {string} targetIp
+     * @param {string} username
+     * @param {string} password
+     * @returns {{success: boolean, hostname: string|null, error: string|null}}
+     */
+    sshConnect(clientDeviceId, targetIp, username, password) {
+        const dev = this.getDevice(clientDeviceId);
+        if (!dev || !dev.poweredOn || parseIPv4(targetIp) === null) {
+            return {success: false, hostname: null, error: 'Invalid client or target IP'};
+        }
+        const rt = dev.lookupRoute(targetIp, (d, i) => this.isLinkUp(d, i));
+        if (!rt) {
+            return {success: false, hostname: null, error: `No route to ${targetIp}`};
+        }
+        const outIface = dev.getInterface(rt.outIface);
+        const flowId = `ssh-${clientDeviceId}-${targetIp}-${this.now}`;
+        const inboxBefore = this.appInbox.length;
+        const syn = createTcpFrame({
+            srcMac: outIface.mac,
+            srcIp: outIface.ip,
+            dstIp: targetIp,
+            srcPort: this.ephemeralPortSeq++,
+            dstPort: 22,
+            flags: ['SYN'],
+            payload: {protocol: 'TCP'},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now, sshUser: username, sshPass: password},
+        });
+        this.sendIPv4ViaRoute(dev, syn, rt);
+        this.runUntilIdle();
+
+        const res = this.appInbox.slice(inboxBefore).find(
+            (m) => m.protocol === 'SSH' && m.deviceId === clientDeviceId && m.flowId === flowId
+        );
+        if (!res) {
+            return {success: false, hostname: null, error: 'SSH timed out (blocked or unreachable)'};
+        }
+        if (res.error) {
+            return {success: false, hostname: null, error: res.error};
+        }
+        return {
+            success: Boolean(res.authenticated),
+            hostname: res.hostname || null,
+            error: res.authenticated ? null : 'Authentication failed',
+        };
+    }
+
+    /**
      * Serialize the full topology into netlab/v1 JSON format.
      *
      * @returns {object}
@@ -1856,13 +2060,15 @@ export class NetworkSimulator {
             settings: {...this.settings},
             zones: [...this.zones],
             devices: Array.from(this.devices.values()).map((d) => d.toJSON()),
-            links: Array.from(this.links.values()).map((l) => ({
-                id: l.id,
-                from: `${l.a.deviceId}:${l.a.iface}`,
-                to: `${l.b.deviceId}:${l.b.iface}`,
-                cable: l.cable,
-                locked: l.locked,
-            })),
+            links: Array.from(this.links.values())
+                .filter((l) => l.cable !== CABLE_TYPES.WIRELESS)
+                .map((l) => ({
+                    id: l.id,
+                    from: `${l.a.deviceId}:${l.a.iface}`,
+                    to: `${l.b.deviceId}:${l.b.iface}`,
+                    cable: l.cable,
+                    locked: l.locked,
+                })),
         };
     }
 

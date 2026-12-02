@@ -96,6 +96,9 @@ export class HostPromptSession {
             case 'http':
                 return this.cmdHttp(tokens.slice(1));
 
+            case 'ssh':
+                return this.cmdSsh(tokens.slice(1));
+
             default:
                 return `'${tokens[0]}' is not recognized as an internal or external command. Type 'help'.`;
         }
@@ -262,5 +265,24 @@ export class HostPromptSession {
             return `HTTP error: ${res.error || `Status ${res.status}`}`;
         }
         return `HTTP/1.1 ${res.status} OK\n\n${res.body}`;
+    }
+
+    /**
+     * Handle `ssh <user>@<ip> <password>`.
+     *
+     * @param {string[]} args
+     * @returns {string}
+     */
+    cmdSsh(args) {
+        if (!args[0] || !args[0].includes('@')) {
+            return 'Usage: ssh <user>@<ip> <password>';
+        }
+        const [user, ip] = args[0].split('@');
+        const pass = args[1] || '';
+        const res = this.sim.sshConnect(this.device.id, ip, user, pass);
+        if (!res.success) {
+            return `SSH failed: ${res.error}`;
+        }
+        return `Connected via SSH to ${res.hostname} (${ip}) as ${user}.`;
     }
 }

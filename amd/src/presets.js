@@ -533,4 +533,131 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+
+    wifi_wpa2_dhcp: {
+        title: '15. Wi-Fi (WPA2-PSK) + DHCP + Web Server',
+        description: 'Laptop i Smartphone se povezuju na AP (SSID: School-WiFi, WPA2: netlab123), dobijaju IP preko DHCP-a i pristupaju serveru.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [{id: 'zW', label: 'Wi-Fi: School-WiFi (WPA2-PSK)', x: 40, y: 175, w: 320, h: 195, color: '#e0f2fe'}],
+            devices: [
+                {id: 'LAP1', hostname: 'Laptop1', type: 'laptop', x: 120, y: 295, wireless: {ssid: 'School-WiFi', security: 'wpa2', passphrase: 'netlab123'}},
+                {id: 'PH1', hostname: 'Phone1', type: 'smartphone', x: 280, y: 295, wireless: {ssid: 'School-WiFi', security: 'wpa2', passphrase: 'netlab123'}},
+                {id: 'AP1', hostname: 'WiFi-AP', type: 'ap', x: 200, y: 120, wireless: {ssid: 'School-WiFi', security: 'wpa2', passphrase: 'netlab123'}},
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 410, y: 120},
+                {
+                    id: 'SRV', hostname: 'DHCP-Web', type: 'server', x: 615, y: 120,
+                    interfaces: [{name: 'FastEthernet0', ip: '192.168.50.10', mask: '255.255.255.0'}],
+                    dhcp: {enabled: true, pools: [{name: 'WIFI', network: '192.168.50.0', mask: '255.255.255.0', defaultRouter: '192.168.50.1'}]},
+                    http: {enabled: true, pages: {'/': '<h2>Wi-Fi Portal OK!</h2>'}},
+                },
+            ],
+            links: [
+                {id: 'L1', from: 'AP1:GigabitEthernet0/0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+
+    hsrp_failover: {
+        title: '16. HSRP — Redundansa Default Gateway-a (Active/Standby)',
+        description: 'R1 (prio 120, Active) i R2 (prio 100, Standby) dele virtuelni gateway 192.168.1.254. Isključi napajanje R1 (⏻ OFF) i probaj ping!',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 110, y: 205, defaultGateway: '192.168.1.254', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 255, y: 205},
+                {
+                    id: 'R1', hostname: 'R1-Active', type: 'router', x: 420, y: 105,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.1.1', mask: '255.255.255.0', adminUp: true, hsrp: {group: 1, virtualIp: '192.168.1.254', priority: 120, preempt: true}},
+                        {name: 'GigabitEthernet0/1', ip: '10.0.100.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                },
+                {
+                    id: 'R2', hostname: 'R2-Standby', type: 'router', x: 420, y: 305,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.1.2', mask: '255.255.255.0', adminUp: true, hsrp: {group: 1, virtualIp: '192.168.1.254', priority: 100}},
+                        {name: 'GigabitEthernet0/1', ip: '10.0.100.2', mask: '255.255.255.0', adminUp: true},
+                    ],
+                },
+                {id: 'SW2', hostname: 'SW2', type: 'switch', x: 560, y: 205},
+                {id: 'SRV', hostname: 'CoreSrv', type: 'server', x: 675, y: 205, defaultGateway: '10.0.100.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.100.50', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SW1:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L3', from: 'SW1:GigabitEthernet0/2', to: 'R2:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L4', from: 'R1:GigabitEthernet0/1', to: 'SW2:GigabitEthernet0/1', cable: 'straight'},
+                {id: 'L5', from: 'R2:GigabitEthernet0/1', to: 'SW2:GigabitEthernet0/2', cable: 'straight'},
+                {id: 'L6', from: 'SRV:FastEthernet0', to: 'SW2:FastEthernet0/1', cable: 'straight'},
+            ],
+        },
+    },
+
+    etherchannel_lacp: {
+        title: '17. EtherChannel (LACP) — Agregacija paralelnih linkova',
+        description: 'Dva Gigabit linka između SW1 i SW2 grupisana su u Port-channel 1 (oba LED-a su zelena, STP ne blokira drugi kabl).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 110, y: 205, interfaces: [{name: 'FastEthernet0', ip: '10.5.0.1', mask: '255.255.255.0'}]},
+                {
+                    id: 'SW1', hostname: 'SW1', type: 'switch', x: 270, y: 205,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/1', channelGroup: 1},
+                        {name: 'GigabitEthernet0/2', channelGroup: 1},
+                    ],
+                },
+                {
+                    id: 'SW2', hostname: 'SW2', type: 'switch', x: 490, y: 205,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/1', channelGroup: 1},
+                        {name: 'GigabitEthernet0/2', channelGroup: 1},
+                    ],
+                },
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 650, y: 205, interfaces: [{name: 'FastEthernet0', ip: '10.5.0.2', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SW1:GigabitEthernet0/1', to: 'SW2:GigabitEthernet0/1', cable: 'crossover'},
+                {id: 'L3', from: 'SW1:GigabitEthernet0/2', to: 'SW2:GigabitEthernet0/2', cable: 'crossover'},
+                {id: 'L4', from: 'PC2:FastEthernet0', to: 'SW2:FastEthernet0/1', cable: 'straight'},
+            ],
+        },
+    },
+
+    port_security_ssh: {
+        title: '18. Port Security + SSH daljinsko upravljanje',
+        description: 'SW1 Fa0/1 ima Port Security (max 1, sticky), a R1 ima uključen SSH (admin / netlab2026). Probaj u PC1 Desktopu: ssh admin@10.99.0.1 netlab2026.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'AdminPC', type: 'pc', x: 140, y: 205, defaultGateway: '10.99.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.99.0.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'SW1', hostname: 'SW1-Sec', type: 'switch', x: 375, y: 205,
+                    interfaces: [
+                        {name: 'FastEthernet0/1', portSecurity: {enabled: true, maximum: 1, sticky: true, violation: 'shutdown'}},
+                    ],
+                },
+                {
+                    id: 'R1', hostname: 'R1-SSH', type: 'router', x: 610, y: 205,
+                    sshEnabled: true,
+                    users: {admin: 'netlab2026'},
+                    interfaces: [{name: 'GigabitEthernet0/0', ip: '10.99.0.1', mask: '255.255.255.0', adminUp: true}],
+                },
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SW1:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+            ],
+        },
+    },
 };

@@ -84,6 +84,23 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'ap') {
+        g.appendChild(svgEl('rect', {x: -22, y: -10, width: 44, height: 22, rx: 5, fill: '#0284c7', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('path', {
+            d: 'M -12 -10 L -12 -22 M 12 -10 L 12 -22 M -6 -16 Q 0 -24 6 -16 M -3 -13 Q 0 -18 3 -13',
+            stroke: '#0284c7', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round',
+        }));
+        g.appendChild(svgEl('circle', {cx: 0, cy: 1, r: 3, fill: '#38bdf8'}));
+        return g;
+    }
+
+    if (type === 'smartphone') {
+        g.appendChild(svgEl('rect', {x: -11, y: -20, width: 22, height: 40, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('rect', {x: -8, y: -14, width: 16, height: 26, rx: 1, fill: '#38bdf8'}));
+        g.appendChild(svgEl('circle', {cx: 0, cy: 16, r: 1.8, fill: '#94a3b8'}));
+        return g;
+    }
+
     if (type === 'server') {
         g.appendChild(svgEl('rect', {x: -16, y: -22, width: 32, height: 44, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
         g.appendChild(svgEl('rect', {x: -11, y: -15, width: 22, height: 6, rx: 1, fill: '#94a3b8'}));
@@ -272,6 +289,16 @@ export class TopologyCanvas {
             const up = ifA && ifB && sim.isLinkUp(devA, ifA);
 
             const g = svgEl('g', {class: 'netlab-link', 'data-link-id': link.id});
+            if (link.cable === 'wireless') {
+                const line = svgEl('line', {
+                    x1: devA.x, y1: devA.y, x2: devB.x, y2: devB.y,
+                    stroke: '#0284c7', 'stroke-width': 2, 'stroke-dasharray': '4,5',
+                    class: 'netlab-link-line',
+                });
+                g.appendChild(line);
+                this.linksLayer.appendChild(g);
+                continue;
+            }
             const strokeColor = link.cable === 'serial' ? '#dc2626' : (up ? '#334155' : '#94a3b8');
             const dash = link.cable === 'crossover' ? '6,4' : (link.cable === 'serial' ? '10,3' : null);
 
@@ -312,9 +339,10 @@ export class TopologyCanvas {
             const isSelected = dev.id === this.selectedDeviceId;
             const isPending = dev.id === this.pendingSourceId;
             const g = svgEl('g', {
-                class: `netlab-device${isSelected ? ' is-selected' : ''}${isPending ? ' is-pending' : ''}`,
+                class: `netlab-device${isSelected ? ' is-selected' : ''}${isPending ? ' is-pending' : ''}${!dev.poweredOn ? ' is-off' : ''}`,
                 transform: `translate(${dev.x}, ${dev.y})`,
                 'data-device-id': dev.id,
+                opacity: dev.poweredOn ? '1' : '0.45',
             });
 
             if (isSelected || isPending) {

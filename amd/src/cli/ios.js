@@ -389,7 +389,8 @@ export class IosSession {
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
         const cmd = matchKeyword(args[0], [
-            'hostname', 'interface', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree', 'exit', 'end',
+            'hostname', 'interface', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
+            'username', 'enable', 'exit', 'end',
         ]);
 
         if (cmd === 'exit' || cmd === 'end') {
@@ -399,6 +400,16 @@ export class IosSession {
 
         if (cmd === 'hostname' && args[1]) {
             this.device.hostname = args[1];
+            return '';
+        }
+
+        if (cmd === 'username' && args[1] && args[3]) {
+            this.device.users[args[1]] = args[3];
+            return '';
+        }
+
+        if (cmd === 'enable' && isPrefix(args[1], 'secret') && args[2]) {
+            this.device.enableSecret = args[2];
             return '';
         }
 
@@ -484,7 +495,11 @@ export class IosSession {
      * @returns {string}
      */
     execGlobalIp(args, negated) {
-        const sub = matchKeyword(args[0], ['routing', 'route', 'nat', 'dhcp']);
+        const sub = matchKeyword(args[0], ['routing', 'route', 'nat', 'dhcp', 'ssh']);
+        if (sub === 'ssh') {
+            this.device.sshEnabled = !negated;
+            return '';
+        }
         if (sub === 'routing') {
             this.device.ipRouting = !negated;
             return '';
@@ -646,7 +661,7 @@ export class IosSession {
         const args = negated ? tokens.slice(1) : tokens;
         const cmd = matchKeyword(args[0], [
             'ip', 'ipv6', 'shutdown', 'description', 'encapsulation', 'switchport',
-            'interface', 'router', 'vlan', 'exit', 'end',
+            'standby', 'channel-group', 'interface', 'router', 'vlan', 'exit', 'end',
         ]);
 
         // Cisco IOS allows jumping directly from (config-if)# to another interface, router, or vlan.
@@ -669,8 +684,34 @@ export class IosSession {
 
         if (cmd === 'shutdown') {
             iface.adminUp = negated;
+            if (negated && iface.portSecurity) {
+                iface.portSecurity.errDisabled = false;
+            }
             this.sim.converge();
             return `%LINK-5-CHANGED: Interface ${iface.name}, changed state to ${iface.adminUp ? 'up' : 'administratively down'}`;
+        }
+
+        if (cmd === 'standby' && args[1]) {
+            const grp = Number(args[1]) || 1;
+            if (!iface.hsrp) {
+                iface.hsrp = {group: grp, virtualIp: null, priority: 100, preempt: false, state: 'Init', virtualMac: null};
+            }
+            iface.hsrp.group = grp;
+            if (isPrefix(args[2], 'ip') && args[3]) {
+                iface.hsrp.virtualIp = args[3];
+            } else if (isPrefix(args[2], 'priority') && args[3]) {
+                iface.hsrp.priority = Number(args[3]) || 100;
+            } else if (isPrefix(args[2], 'preempt')) {
+                iface.hsrp.preempt = !negated;
+            }
+            this.sim.converge();
+            return '';
+        }
+
+        if (cmd === 'channel-group' && args[1]) {
+            iface.channelGroup = negated ? null : (Number(args[1]) || 1);
+            this.sim.converge();
+            return '';
         }
 
         if (cmd === 'description') {
@@ -739,7 +780,28 @@ export class IosSession {
         }
 
         if (cmd === 'switchport') {
-            const sub = matchKeyword(args[1], ['mode', 'access', 'trunk']);
+            const sub = matchKeyword(args[1], ['mode', 'access', 'trunk', 'port-security']);
+            if (sub === 'port-security') {
+                if (!iface.portSecurity) {
+                    iface.portSecurity = {
+                        enabled: true, maximum: 1, sticky: false, violation: 'shutdown',
+                        allowedMacs: [], errDisabled: false, violationCount: 0,
+                    };
+                }
+                if (negated && !args[2]) {
+                    iface.portSecurity.enabled = false;
+                    return '';
+                }
+                iface.portSecurity.enabled = true;
+                if (isPrefix(args[2], 'maximum') && args[3]) {
+                    iface.portSecurity.maximum = Number(args[3]) || 1;
+                } else if (isPrefix(args[2], 'mac-address') && isPrefix(args[3], 'sticky')) {
+                    iface.portSecurity.sticky = true;
+                } else if (isPrefix(args[2], 'violation') && args[3]) {
+                    iface.portSecurity.violation = args[3].toLowerCase();
+                }
+                return '';
+            }
             if (sub === 'mode' && args[2]) {
                 const mode = matchKeyword(args[2], ['access', 'trunk']);
                 if (mode) {
@@ -882,8 +944,54 @@ export class IosSession {
      */
     handleShow(args) {
         const sub = matchKeyword(args[0], [
-            'running-config', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree', 'access-lists', 'version',
+            'running-config', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree',
+            'access-lists', 'standby', 'port-security', 'etherchannel', 'version',
         ]);
+
+        if (sub === 'standby') {
+            const lines = ['Interface            Grp  Pri  State    Virtual IP'];
+            for (const iface of this.device.interfaces.values()) {
+                if (iface.hsrp?.virtualIp) {
+                    lines.push(
+                        `${iface.name.padEnd(21)}${String(iface.hsrp.group).padEnd(5)}`
+                        + `${String(iface.hsrp.priority).padEnd(5)}${String(iface.hsrp.state).padEnd(9)}${iface.hsrp.virtualIp}`
+                    );
+                }
+            }
+            return lines.join('\n');
+        }
+
+        if (sub === 'port-security') {
+            const lines = ['Secure Port          MaxAddr  CurrAddr  Violations  Action     Status'];
+            for (const iface of this.device.interfaces.values()) {
+                if (iface.portSecurity?.enabled) {
+                    const ps = iface.portSecurity;
+                    const st = ps.errDisabled ? 'err-disabled' : 'secure-up';
+                    lines.push(
+                        `${iface.name.padEnd(21)}${String(ps.maximum).padEnd(9)}`
+                        + `${String(ps.allowedMacs.length).padEnd(10)}${String(ps.violationCount).padEnd(12)}`
+                        + `${ps.violation.padEnd(11)}${st}`
+                    );
+                }
+            }
+            return lines.join('\n');
+        }
+
+        if (sub === 'etherchannel') {
+            const groups = new Map();
+            for (const iface of this.device.interfaces.values()) {
+                if (iface.channelGroup) {
+                    const list = groups.get(iface.channelGroup) || [];
+                    list.push(iface.name);
+                    groups.set(iface.channelGroup, list);
+                }
+            }
+            const lines = ['Group  Port-channel  Protocol  Ports'];
+            for (const [grp, ports] of groups.entries()) {
+                lines.push(`${String(grp).padEnd(7)}${`Po${grp}(SU)`.padEnd(14)}LACP      ${ports.join(', ')}`);
+            }
+            return lines.join('\n');
+        }
 
         if (sub === 'running-config') {
             return generateRunningConfig(this.device);

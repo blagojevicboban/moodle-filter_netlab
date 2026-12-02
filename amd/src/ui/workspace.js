@@ -105,6 +105,7 @@ export class NetLabWorkspace {
         this.playbackEvents = [];
         this.playbackIndex = 0;
         this.playbackTimer = null;
+        this.protocolFilter = new Set(['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH']);
 
         this.buildShell();
 
@@ -281,6 +282,7 @@ export class NetLabWorkspace {
             addToolBtn('add:pc', '+ PC', 'Add PC to canvas');
             addToolBtn('add:switch', '+ Switch', 'Add L2 Switch to canvas');
             addToolBtn('add:router', '+ Router', 'Add Router to canvas');
+            addToolBtn('add:ap', '+ Wi-Fi AP', 'Add Wireless Access Point to canvas');
             addToolBtn('add:server', '+ Server', 'Add Server to canvas');
             addToolBtn('cable:straight', '— Straight', 'Connect with straight-through cable');
             addToolBtn('cable:crossover', '⋯ Cross', 'Connect with crossover cable');
@@ -307,16 +309,56 @@ export class NetLabWorkspace {
         const convergeBtn = el('button', {
             className: 'netlab-btn',
             text: '↻ Converge',
-            attrs: {type: 'button', title: 'Re-run STP and OSPFv2 convergence'},
+            attrs: {type: 'button', title: 'Re-run Wireless, STP, OSPFv2, and HSRP convergence'},
             on: {
                 click: () => {
                     this.sim.converge();
                     this.canvas.render(this.sim);
-                    this.setStatus('STP and OSPFv2 converged.');
+                    this.setStatus('Wireless, STP, OSPFv2, and HSRP converged.');
                 },
             },
         });
         this.toolbarEl.appendChild(convergeBtn);
+
+        const exportBtn = el('button', {
+            className: 'netlab-btn',
+            text: '⬇ JSON',
+            attrs: {type: 'button', title: 'Download topology as netlab/v1 JSON'},
+            on: {
+                click: () => {
+                    const blob = new Blob([JSON.stringify(this.getTopologyJSON(), null, 2)], {type: 'application/json'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'netlab-topology.json';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                },
+            },
+        });
+        this.toolbarEl.appendChild(exportBtn);
+
+        const svgBtn = el('button', {
+            className: 'netlab-btn',
+            text: '🖼 SVG',
+            attrs: {type: 'button', title: 'Download topology diagram as SVG'},
+            on: {
+                click: () => {
+                    const svgNode = this.canvasWrapEl.querySelector('svg');
+                    if (!svgNode) {
+                        return;
+                    }
+                    const blob = new Blob([svgNode.outerHTML], {type: 'image/svg+xml'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'netlab-topology.svg';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                },
+            },
+        });
+        this.toolbarEl.appendChild(svgBtn);
     }
 
     /**
@@ -561,22 +603,40 @@ export class NetLabWorkspace {
             return;
         }
 
-        // Header.
+        // Header with Power ON/OFF toggle (great for STP / OSPF / HSRP failover demos!).
+        const powerBtn = el('button', {
+            className: `netlab-btn-sm ${dev.poweredOn ? 'netlab-badge is-up' : 'netlab-badge is-down'}`,
+            text: dev.poweredOn ? '⏻ ON' : '⏻ OFF',
+            attrs: {type: 'button', title: 'Toggle device power (test failover)'},
+            on: {
+                click: () => {
+                    dev.poweredOn = !dev.poweredOn;
+                    this.sim.converge();
+                    this.canvas.render(this.sim);
+                    this.renderInspector();
+                    this.notifyChange();
+                    this.setStatus(`${dev.hostname} powered ${dev.poweredOn ? 'ON' : 'OFF'} (converged STP/OSPF/HSRP/Wi-Fi).`);
+                },
+            },
+        });
         const header = el('div', {className: 'netlab-inspector-header'}, [
             el('strong', {text: `${dev.hostname} (${dev.type.toUpperCase()})`}),
-            el('button', {
-                className: 'netlab-btn-sm',
-                text: '✕',
-                attrs: {type: 'button', 'aria-label': 'Close inspector'},
-                on: {
-                    click: () => {
-                        this.selectedDeviceId = null;
-                        this.canvas.selectedDeviceId = null;
-                        this.canvas.render(this.sim);
-                        this.renderInspector();
+            el('div', {className: 'netlab-row-flex'}, [
+                powerBtn,
+                el('button', {
+                    className: 'netlab-btn-sm',
+                    text: '✕',
+                    attrs: {type: 'button', 'aria-label': 'Close inspector'},
+                    on: {
+                        click: () => {
+                            this.selectedDeviceId = null;
+                            this.canvas.selectedDeviceId = null;
+                            this.canvas.render(this.sim);
+                            this.renderInspector();
+                        },
                     },
-                },
-            }),
+                }),
+            ]),
         ]);
 
         // Tabs.
@@ -653,6 +713,19 @@ export class NetLabWorkspace {
             addField('DNS Server', dev.dnsServer, (v) => {
                 dev.dnsServer = v || null;
             }, 'e.g. 10.0.2.50');
+        }
+
+        if (dev.wireless || dev.type === 'ap' || dev.type === 'laptop' || dev.type === 'smartphone') {
+            if (!dev.wireless) {
+                dev.wireless = {ssid: '', security: 'open', passphrase: '', associatedAp: null};
+            }
+            addField('Wi-Fi SSID', dev.wireless.ssid, (v) => {
+                dev.wireless.ssid = v;
+            }, 'e.g. School-WiFi');
+            addField('WPA2 Passphrase (blank = Open)', dev.wireless.passphrase, (v) => {
+                dev.wireless.passphrase = v;
+                dev.wireless.security = v ? 'wpa2' : 'open';
+            }, 'WPA2 password');
         }
 
         container.appendChild(el('h4', {className: 'netlab-section-title', text: 'Interfaces'}));
@@ -939,10 +1012,34 @@ export class NetLabWorkspace {
             }}}),
         ]);
 
+        const filterBar = el('div', {className: 'netlab-sim-controls'}, [
+            el('span', {text: 'Filter:'}),
+            ...['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH'].map((proto) => {
+                const chk = el('input', {
+                    attrs: {type: 'checkbox', ...(this.protocolFilter.has(proto) ? {checked: 'checked'} : {})},
+                    on: {
+                        change: (evt) => {
+                            if (evt.target.checked) {
+                                this.protocolFilter.add(proto);
+                            } else {
+                                this.protocolFilter.delete(proto);
+                            }
+                            this.renderSimPanel();
+                        },
+                    },
+                });
+                return el('label', {className: 'netlab-check-row'}, [chk, proto]);
+            }),
+        ]);
+
         const listEl = el('div', {className: 'netlab-event-list'});
         const pduDetailEl = el('pre', {className: 'netlab-pdu-detail', text: 'Click any event to inspect L2–L7 PDU headers.'});
 
         this.playbackEvents.forEach((ev, idx) => {
+            const pName = ev.protocol || 'L2';
+            if (this.protocolFilter.size > 0 && pName !== 'L2' && !this.protocolFilter.has(pName)) {
+                return;
+            }
             const row = el('div', {
                 className: `netlab-event-row${idx === this.playbackIndex - 1 ? ' is-current' : ''}${ev.action === 'drop' ? ' is-drop' : ''}`,
                 text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` → ${ev.toDeviceId}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
@@ -965,6 +1062,7 @@ export class NetLabWorkspace {
         });
 
         this.simPanelEl.appendChild(controls);
+        this.simPanelEl.appendChild(filterBar);
         this.simPanelEl.appendChild(el('div', {className: 'netlab-sim-grid'}, [listEl, pduDetailEl]));
     }
 

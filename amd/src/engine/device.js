@@ -42,10 +42,12 @@ import {
 export const DEVICE_TYPES = Object.freeze({
     PC: 'pc',
     LAPTOP: 'laptop',
+    SMARTPHONE: 'smartphone',
     SERVER: 'server',
     HUB: 'hub',
     SWITCH: 'switch',
     L3SWITCH: 'l3switch',
+    AP: 'ap',
     ROUTER: 'router',
     CLOUD: 'cloud',
 });
@@ -56,6 +58,7 @@ export const CABLE_TYPES = Object.freeze({
     FIBER: 'fiber',
     SERIAL: 'serial',
     CONSOLE: 'console',
+    WIRELESS: 'wireless',
 });
 
 export const ADMIN_DISTANCE = Object.freeze({
@@ -66,8 +69,16 @@ export const ADMIN_DISTANCE = Object.freeze({
 
 const DEFAULT_PORTS = {
     pc: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
-    laptop: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
+    laptop: [
+        {name: 'FastEthernet0', speed: 100, media: 'copper'},
+        {name: 'Wireless0', speed: 54, media: 'wireless'},
+    ],
+    smartphone: [{name: 'Wireless0', speed: 54, media: 'wireless'}],
     server: [{name: 'FastEthernet0', speed: 1000, media: 'copper'}],
+    ap: [
+        {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', mode: 'access'},
+        {name: 'Wireless0', speed: 54, media: 'wireless', mode: 'access'},
+    ],
     hub: Array.from({length: 6}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper'})),
     switch: [
         ...Array.from({length: 24}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper', mode: 'access'})),
@@ -193,12 +204,32 @@ export class NetworkInterface {
             this.mode = 'routed';
         }
 
-        // L3 CCNA features: ACL, NAT, DHCP Relay, OSPF cost, IPv6.
+        // L3 CCNA features: ACL, NAT, DHCP Relay, OSPF cost, IPv6, HSRP, Port Security, EtherChannel.
         this.aclIn = opts.aclIn ? String(opts.aclIn) : null;
         this.aclOut = opts.aclOut ? String(opts.aclOut) : null;
         this.natDirection = opts.natDirection ?? null; // 'inside' | 'outside' | null
         this.helperAddress = opts.helperAddress ?? null;
         this.ospfCost = opts.ospfCost ?? null;
+        this.channelGroup = opts.channelGroup ?? null;
+        this.hsrp = opts.hsrp ? {
+            group: opts.hsrp.group ?? 1,
+            virtualIp: opts.hsrp.virtualIp || null,
+            priority: opts.hsrp.priority ?? 100,
+            preempt: Boolean(opts.hsrp.preempt),
+            state: 'Init',
+            virtualMac: null,
+        } : null;
+        this.portSecurity = opts.portSecurity ? {
+            enabled: opts.portSecurity.enabled !== false,
+            maximum: opts.portSecurity.maximum ?? 1,
+            sticky: Boolean(opts.portSecurity.sticky),
+            violation: opts.portSecurity.violation || 'shutdown',
+            allowedMacs: Array.isArray(opts.portSecurity.allowedMacs)
+                ? opts.portSecurity.allowedMacs.map((m) => normalizeMac(m)).filter(Boolean)
+                : [],
+            errDisabled: Boolean(opts.portSecurity.errDisabled),
+            violationCount: opts.portSecurity.violationCount ?? 0,
+        } : null;
 
         this.ipv6 = null;
         this.ipv6Prefix = null;
@@ -300,6 +331,26 @@ export class NetworkInterface {
         if (this.ipv6) {
             out.ipv6 = `${this.ipv6}/${this.ipv6Prefix}`;
         }
+        if (this.channelGroup !== null) {
+            out.channelGroup = this.channelGroup;
+        }
+        if (this.hsrp) {
+            out.hsrp = {
+                group: this.hsrp.group,
+                virtualIp: this.hsrp.virtualIp,
+                priority: this.hsrp.priority,
+                preempt: this.hsrp.preempt,
+            };
+        }
+        if (this.portSecurity) {
+            out.portSecurity = {
+                enabled: this.portSecurity.enabled,
+                maximum: this.portSecurity.maximum,
+                sticky: this.portSecurity.sticky,
+                violation: this.portSecurity.violation,
+                allowedMacs: [...this.portSecurity.allowedMacs],
+            };
+        }
         return out;
     }
 }
@@ -388,6 +439,32 @@ export class Device {
                     }
                     if (cfg.ipv6 !== undefined) {
                         existing.setIPv6(cfg.ipv6, cfg.ipv6Prefix ?? 64);
+                    }
+                    if (cfg.channelGroup !== undefined) {
+                        existing.channelGroup = cfg.channelGroup;
+                    }
+                    if (cfg.hsrp !== undefined) {
+                        existing.hsrp = cfg.hsrp ? {
+                            group: cfg.hsrp.group ?? 1,
+                            virtualIp: cfg.hsrp.virtualIp || null,
+                            priority: cfg.hsrp.priority ?? 100,
+                            preempt: Boolean(cfg.hsrp.preempt),
+                            state: 'Init',
+                            virtualMac: null,
+                        } : null;
+                    }
+                    if (cfg.portSecurity !== undefined) {
+                        existing.portSecurity = cfg.portSecurity ? {
+                            enabled: cfg.portSecurity.enabled !== false,
+                            maximum: cfg.portSecurity.maximum ?? 1,
+                            sticky: Boolean(cfg.portSecurity.sticky),
+                            violation: cfg.portSecurity.violation || 'shutdown',
+                            allowedMacs: Array.isArray(cfg.portSecurity.allowedMacs)
+                                ? cfg.portSecurity.allowedMacs.map((m) => normalizeMac(m)).filter(Boolean)
+                                : [],
+                            errDisabled: Boolean(cfg.portSecurity.errDisabled),
+                            violationCount: cfg.portSecurity.violationCount ?? 0,
+                        } : null;
                     }
                 } else {
                     const created = new NetworkInterface(cfg);
@@ -489,6 +566,17 @@ export class Device {
             }
         }
 
+        // Wireless (AP / Laptop / Smartphone) and SSH / Device Security settings.
+        this.wireless = opts.wireless ? {
+            ssid: opts.wireless.ssid || '',
+            security: opts.wireless.security || 'open', // 'open' | 'wpa2'
+            passphrase: opts.wireless.passphrase || '',
+            associatedAp: null,
+        } : null;
+        this.sshEnabled = Boolean(opts.sshEnabled);
+        this.enableSecret = opts.enableSecret || null;
+        this.users = opts.users ? {...opts.users} : {};
+
         if (Array.isArray(opts.staticRoutes)) {
             for (const r of opts.staticRoutes) {
                 this.addStaticRoute(r.network, r.mask ?? r.prefix, r.nextHop ?? null, r.iface ?? null, r.ad ?? ADMIN_DISTANCE.STATIC);
@@ -531,16 +619,19 @@ export class Device {
     isHost() {
         return this.type === DEVICE_TYPES.PC
             || this.type === DEVICE_TYPES.LAPTOP
+            || this.type === DEVICE_TYPES.SMARTPHONE
             || this.type === DEVICE_TYPES.SERVER;
     }
 
     /**
-     * Return true if this device acts as an L2 switch.
+     * Return true if this device acts as an L2 switch (or wireless AP bridge).
      *
      * @returns {boolean}
      */
     isSwitch() {
-        return this.type === DEVICE_TYPES.SWITCH || this.type === DEVICE_TYPES.L3SWITCH;
+        return this.type === DEVICE_TYPES.SWITCH
+            || this.type === DEVICE_TYPES.L3SWITCH
+            || this.type === DEVICE_TYPES.AP;
     }
 
     /**
@@ -1088,6 +1179,22 @@ export class Device {
                 nextHop: r.nextHop,
                 iface: r.iface,
             }));
+        }
+        if (this.wireless) {
+            out.wireless = {
+                ssid: this.wireless.ssid,
+                security: this.wireless.security,
+                passphrase: this.wireless.passphrase,
+            };
+        }
+        if (this.sshEnabled) {
+            out.sshEnabled = true;
+        }
+        if (this.enableSecret) {
+            out.enableSecret = this.enableSecret;
+        }
+        if (Object.keys(this.users).length > 0) {
+            out.users = {...this.users};
         }
         return out;
     }

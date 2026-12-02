@@ -88,8 +88,9 @@ export function convergeStp(sim) {
         });
     }
 
-    // Collect active inter-switch links.
+    // Collect active inter-switch links, grouping EtherChannel (channelGroup) bundles.
     const switchLinks = [];
+    const seenBundles = new Set();
     for (const link of sim.links.values()) {
         const devA = sim.getDevice(link.a.deviceId);
         const devB = sim.getDevice(link.b.deviceId);
@@ -101,7 +102,17 @@ export function convergeStp(sim) {
         if (!ifA || !ifB || !sim.isLinkUp(devA, ifA)) {
             continue;
         }
-        switchLinks.push({link, devA, ifA, devB, ifB});
+        // If both ends share an EtherChannel group, treat the bundle as one logical STP link.
+        let bundleKey = null;
+        if (ifA.channelGroup && ifB.channelGroup) {
+            const pair = [devA.id, devB.id].sort().join('--');
+            bundleKey = `${pair}:po${ifA.channelGroup}-${ifB.channelGroup}`;
+            if (seenBundles.has(bundleKey)) {
+                continue;
+            }
+            seenBundles.add(bundleKey);
+        }
+        switchLinks.push({link, devA, ifA, devB, ifB, bundleKey});
     }
 
     // Relax BPDU vectors until convergence (Bellman-Ford style).
