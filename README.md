@@ -24,6 +24,18 @@ Interactive, zero-install, 100% client-side computer networking simulator for Mo
 | Workspace | Undo/Redo, Zoom/Pan, canvas notes, JSON import/export, SVG export, keyboard navigation & ARIA, 30 localized CCNA presets |
 | Grading Engine | 28 deterministic assertion types (connectivity, VLSM, VLAN, routing, ACL, NAT, GRE, EtherChannel, Port Security, `config_line`, device/link counts) |
 
+## Screenshots
+
+| OSPF Topology Workspace | Router Config & Interfaces |
+|---|---|
+| ![OSPF topology workspace](docs/screenshots/01-workspace-ospf.png) | ![Router configuration](docs/screenshots/02-router-config.png) |
+
+| Physical Hardware Modules | Cisco-like IOS CLI |
+|---|---|
+| ![Physical hardware modules](docs/screenshots/03-router-physical-modules.png) | ![Cisco-like IOS CLI](docs/screenshots/04-cli.png) |
+
+![L1–L7 Simulation Mode & OSI Inspector](docs/screenshots/05-simulation-mode.png)
+
 ## Requirements & Installation
 
 - Moodle 4.5 to 5.3, PHP 8.2+
