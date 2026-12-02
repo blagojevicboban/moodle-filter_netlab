@@ -25,11 +25,11 @@
  */
 
 /* eslint-disable max-len, quote-props, complexity */
-import {CABLE_TYPES} from '../engine/device.js';
+import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device.js';
 import {NetworkSimulator} from '../engine/simulator.js';
 import {IosSession} from '../cli/ios.js';
 import {HostPromptSession} from '../cli/host_prompt.js';
-import {NETLAB_PRESETS} from '../presets.js';
+import {NETLAB_PRESETS, getPresetTitle} from '../presets.js';
 import {TopologyCanvas, shortPortLabel} from './topology_svg.js';
 
 /**
@@ -148,11 +148,129 @@ export class NetLabWorkspace {
             onDeviceMoved: () => this.notifyChange(),
             onClickLink: (linkId) => this.handleLinkClick(linkId),
             onCanvasClick: (pt) => this.handleCanvasClick(pt),
+            onNoteClick: (noteId) => this.handleNoteClick(noteId),
         });
+
+        this.undoStack = [];
+        this.redoStack = [];
+        this.portPickerEl = null;
+        this.simSpeed = 1;
+        this.deviceFilter = '';
+        this.pduScenarios = [];
+
+        this.canvas.svg.addEventListener('keydown', (evt) => this.handleCanvasKeydown(evt));
 
         this.renderToolbar();
         this.renderInspector();
         this.renderSimPanel();
+    }
+
+    /**
+     * Save a topology snapshot to the Undo stack before mutating state.
+     */
+    pushUndo() {
+        if (!this.sim) {
+            return;
+        }
+        this.undoStack.push(JSON.stringify(this.sim.toJSON()));
+        if (this.undoStack.length > 30) {
+            this.undoStack.shift();
+        }
+        this.redoStack = [];
+    }
+
+    /**
+     * Undo the last topology change.
+     */
+    undo() {
+        if (!this.undoStack.length || !this.sim) {
+            return;
+        }
+        this.redoStack.push(JSON.stringify(this.sim.toJSON()));
+        const prev = JSON.parse(this.undoStack.pop());
+        this.loadTopology(prev);
+        this.notifyChange();
+        this.setStatus('Undo applied.');
+    }
+
+    /**
+     * Redo a previously undone topology change.
+     */
+    redo() {
+        if (!this.redoStack.length || !this.sim) {
+            return;
+        }
+        this.undoStack.push(JSON.stringify(this.sim.toJSON()));
+        const next = JSON.parse(this.redoStack.pop());
+        this.loadTopology(next);
+        this.notifyChange();
+        this.setStatus('Redo applied.');
+    }
+
+    /**
+     * Keyboard shortcuts and accessibility navigation on the topology canvas.
+     *
+     * @param {KeyboardEvent} evt
+     */
+    handleCanvasKeydown(evt) {
+        if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'z') {
+            evt.preventDefault();
+            this.undo();
+            return;
+        }
+        if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'y') {
+            evt.preventDefault();
+            this.redo();
+            return;
+        }
+        if (evt.key === 'Escape') {
+            this.activeTool = 'select';
+            this.pendingSourceId = null;
+            this.canvas.pendingSourceId = null;
+            this.closePortPicker();
+            this.renderToolbar();
+            return;
+        }
+        if (!this.selectedDeviceId || this.options.readOnly || !this.sim) {
+            return;
+        }
+        const dev = this.sim.getDevice(this.selectedDeviceId);
+        if (!dev || dev.locked) {
+            return;
+        }
+        const step = evt.shiftKey ? 20 : 8;
+        if (evt.key === 'ArrowLeft') {
+            evt.preventDefault();
+            dev.x -= step;
+            this.canvas.render(this.sim);
+            this.notifyChange();
+        } else if (evt.key === 'ArrowRight') {
+            evt.preventDefault();
+            dev.x += step;
+            this.canvas.render(this.sim);
+            this.notifyChange();
+        } else if (evt.key === 'ArrowUp') {
+            evt.preventDefault();
+            dev.y -= step;
+            this.canvas.render(this.sim);
+            this.notifyChange();
+        } else if (evt.key === 'ArrowDown') {
+            evt.preventDefault();
+            dev.y += step;
+            this.canvas.render(this.sim);
+            this.notifyChange();
+        } else if (evt.key === 'Delete' || evt.key === 'Backspace') {
+            evt.preventDefault();
+            this.pushUndo();
+            this.sim.removeDevice(dev.id);
+            this.sim.converge();
+            this.selectedDeviceId = null;
+            this.canvas.selectedDeviceId = null;
+            this.canvas.render(this.sim);
+            this.renderInspector();
+            this.notifyChange();
+            this.setStatus(`Removed ${dev.hostname}.`);
+        }
     }
 
     /**
@@ -228,8 +346,8 @@ export class NetLabWorkspace {
                     },
                 },
             });
-            for (const [key, p] of Object.entries(NETLAB_PRESETS)) {
-                const opt = el('option', {text: p.title, attrs: {value: key}});
+            for (const [key] of Object.entries(NETLAB_PRESETS)) {
+                const opt = el('option', {text: getPresetTitle(key), attrs: {value: key}});
                 if (key === (this.options.preset || 'router_on_a_stick')) {
                     opt.selected = true;
                 }
@@ -280,16 +398,55 @@ export class NetLabWorkspace {
 
         if (!this.options.readOnly) {
             addToolBtn('add:pc', '+ PC', 'Add PC to canvas');
+            addToolBtn('add:laptop', '+ Laptop', 'Add Wireless Laptop to canvas');
+            addToolBtn('add:smartphone', '+ Phone', 'Add Smartphone to canvas');
             addToolBtn('add:switch', '+ Switch', 'Add L2 Switch to canvas');
+            addToolBtn('add:l3switch', '+ L3 Sw', 'Add L3 Switch to canvas');
+            addToolBtn('add:hub', '+ Hub', 'Add Hub to canvas');
             addToolBtn('add:router', '+ Router', 'Add Router to canvas');
             addToolBtn('add:ap', '+ Wi-Fi AP', 'Add Wireless Access Point to canvas');
             addToolBtn('add:sniffer', '+ Sniffer', 'Add inline Packet Sniffer tap to canvas');
             addToolBtn('add:server', '+ Server', 'Add Server to canvas');
+            addToolBtn('add:cloud', '+ Cloud', 'Add WAN Cloud to canvas');
+            addToolBtn('add:note', '+ Note', 'Place a text note on the canvas');
             addToolBtn('cable:straight', '— Straight', 'Connect with straight-through cable');
             addToolBtn('cable:crossover', '⋯ Cross', 'Connect with crossover cable');
-            addToolBtn('cable:serial', '⚡ Serial', 'Connect with serial cable');
-            addToolBtn('delete', '✕ Delete', 'Delete device or cable');
+            addToolBtn('cable:fiber', '═ Fiber', 'Connect with fiber-optic cable');
+            addToolBtn('cable:serial', 'Serial', 'Connect with serial cable');
+            addToolBtn('delete', '✕ Delete', 'Delete device, cable, or note');
+
+            this.toolbarEl.appendChild(el('button', {
+                className: 'netlab-btn',
+                text: 'Undo',
+                attrs: {type: 'button', title: 'Undo last change (Ctrl+Z)'},
+                on: {click: () => this.undo()},
+            }));
+            this.toolbarEl.appendChild(el('button', {
+                className: 'netlab-btn',
+                text: 'Redo',
+                attrs: {type: 'button', title: 'Redo change (Ctrl+Y)'},
+                on: {click: () => this.redo()},
+            }));
         }
+
+        this.toolbarEl.appendChild(el('button', {
+            className: 'netlab-btn',
+            text: 'Zoom +',
+            attrs: {type: 'button', title: 'Zoom in'},
+            on: {click: () => this.canvas.zoom(0.85)},
+        }));
+        this.toolbarEl.appendChild(el('button', {
+            className: 'netlab-btn',
+            text: 'Zoom -',
+            attrs: {type: 'button', title: 'Zoom out'},
+            on: {click: () => this.canvas.zoom(1.18)},
+        }));
+        this.toolbarEl.appendChild(el('button', {
+            className: 'netlab-btn',
+            text: '100%',
+            attrs: {type: 'button', title: 'Reset zoom and pan'},
+            on: {click: () => this.canvas.resetView()},
+        }));
 
         // Realtime vs Simulation Mode toggle.
         const modeBtn = el('button', {
@@ -339,6 +496,45 @@ export class NetLabWorkspace {
         });
         this.toolbarEl.appendChild(exportBtn);
 
+        if (!this.options.readOnly) {
+            const fileInput = el('input', {
+                attrs: {type: 'file', accept: '.json,application/json', style: 'display:none'},
+                on: {
+                    change: (evt) => {
+                        const file = evt.target.files?.[0];
+                        if (!file) {
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                            try {
+                                const parsed = JSON.parse(String(reader.result || ''));
+                                if (parsed && Array.isArray(parsed.devices)) {
+                                    this.pushUndo();
+                                    this.loadTopology(parsed);
+                                    this.notifyChange();
+                                    this.setStatus(`Imported topology (${parsed.devices.length} devices).`);
+                                } else {
+                                    this.setStatus('Invalid NetLab JSON file.');
+                                }
+                            } catch (e) {
+                                this.setStatus('Failed to parse JSON file.');
+                            }
+                        };
+                        reader.readAsText(file);
+                        fileInput.value = '';
+                    },
+                },
+            });
+            this.toolbarEl.appendChild(fileInput);
+            this.toolbarEl.appendChild(el('button', {
+                className: 'netlab-btn',
+                text: 'Import JSON',
+                attrs: {type: 'button', title: 'Import a netlab/v1 topology JSON file'},
+                on: {click: () => fileInput.click()},
+            }));
+        }
+
         const svgBtn = el('button', {
             className: 'netlab-btn',
             text: '🖼 SVG',
@@ -372,7 +568,26 @@ export class NetLabWorkspace {
             return;
         }
         const type = this.activeTool.split(':')[1];
-        const prefixMap = {pc: 'PC', switch: 'SW', router: 'R', server: 'SRV', l3switch: 'L3SW'};
+        if (type === 'note') {
+            this.pushUndo();
+            this.sim.notes.push({
+                id: `N${Date.now()}`,
+                x: Math.round(pt.x),
+                y: Math.round(pt.y),
+                text: `Note ${this.sim.notes.length + 1}`,
+            });
+            this.canvas.render(this.sim);
+            this.notifyChange();
+            this.setStatus('Added canvas note.');
+            this.activeTool = 'select';
+            this.renderToolbar();
+            return;
+        }
+        this.pushUndo();
+        const prefixMap = {
+            pc: 'PC', laptop: 'LAP', smartphone: 'PHN', switch: 'SW', router: 'R',
+            server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
+        };
         const pref = prefixMap[type] || 'DEV';
         let num = 1;
         while (this.sim.getDevice(`${pref}${num}`)) {
@@ -388,6 +603,22 @@ export class NetLabWorkspace {
         this.renderInspector();
         this.notifyChange();
         this.setStatus(`Added ${id} (${type}).`);
+    }
+
+    /**
+     * Handle clicking a canvas note (deletes when delete tool is active).
+     *
+     * @param {string} noteId
+     */
+    handleNoteClick(noteId) {
+        if (this.activeTool !== 'delete' || this.options.readOnly) {
+            return;
+        }
+        this.pushUndo();
+        this.sim.notes = this.sim.notes.filter((n) => n.id !== noteId);
+        this.canvas.render(this.sim);
+        this.notifyChange();
+        this.setStatus('Removed canvas note.');
     }
 
     /**
@@ -455,22 +686,9 @@ export class NetLabWorkspace {
                 return;
             }
             const srcDev = this.sim.getDevice(this.pendingSourceId);
-            const mediaNeeded = cable === CABLE_TYPES.SERIAL ? 'serial' : 'copper';
-            const srcPort = Array.from(srcDev.interfaces.values()).find((i) => !i.linkId && !i.isSvi && !i.parentInterface && i.media === mediaNeeded);
-            const dstPort = Array.from(dev.interfaces.values()).find((i) => !i.linkId && !i.isSvi && !i.parentInterface && i.media === mediaNeeded);
             this.pendingSourceId = null;
             this.canvas.pendingSourceId = null;
-
-            if (!srcPort || !dstPort) {
-                this.setStatus(`No free ${mediaNeeded} port available on ${srcDev.hostname} or ${dev.hostname}.`);
-                this.canvas.render(this.sim);
-                return;
-            }
-            this.sim.connect(srcDev.id, srcPort.name, dev.id, dstPort.name, cable);
-            this.sim.converge();
-            this.canvas.render(this.sim);
-            this.notifyChange();
-            this.setStatus(`Connected ${srcDev.hostname}:${shortPortLabel(srcPort.name)} ↔ ${dev.hostname}:${shortPortLabel(dstPort.name)}.`);
+            this.openPortPicker(srcDev, dev, cable);
             return;
         }
 
@@ -548,15 +766,18 @@ export class NetLabWorkspace {
             this.playbackEvents = [...this.sim.trace];
             this.playbackIndex = 0;
             if (httpRes.success) {
+                this.pduScenarios.push({src: src.hostname, dst: dst.hostname, type: 'HTTP', status: 'Successful', detail: `HTTP ${httpRes.status}`});
                 this.setStatus(`✓ HTTP ${httpRes.status} OK: ${src.hostname} → ${dst.hostname} (${dstV4.ip})`);
             } else {
                 const lastDrop = [...this.sim.trace].reverse().find((t) => t.action === 'drop');
+                this.pduScenarios.push({src: src.hostname, dst: dst.hostname, type: 'HTTP', status: 'Failed', detail: lastDrop?.reason || String(httpRes.status)});
                 this.setStatus(`✕ HTTP Failed: ${src.hostname} → ${dst.hostname} (${lastDrop?.reason || httpRes.error || httpRes.status})`);
             }
         } else if (!dstV4 && dstV6) {
             const res6 = this.sim.ping6(srcId, dstV6.ipv6, {count: 1});
             this.playbackEvents = [...this.sim.trace];
             this.playbackIndex = 0;
+            this.pduScenarios.push({src: src.hostname, dst: dst.hostname, type: 'ICMPv6', status: res6.success ? 'Successful' : 'Failed', detail: dstV6.ipv6});
             this.setStatus(res6.success
                 ? `✓ IPv6 Successful: ${src.hostname} → ${dst.hostname} (${dstV6.ipv6}), RTT=${res6.replies[0].rttMs}ms, HopLimit=${res6.replies[0].ttl}`
                 : `✕ IPv6 Failed: ${src.hostname} → ${dst.hostname} (${dstV6.ipv6})`);
@@ -565,10 +786,12 @@ export class NetLabWorkspace {
             this.playbackEvents = [...this.sim.trace];
             this.playbackIndex = 0;
             if (res.success) {
+                this.pduScenarios.push({src: src.hostname, dst: dst.hostname, type: 'ICMP', status: 'Successful', detail: `RTT ${res.replies[0].rttMs}ms`});
                 this.setStatus(`✓ Successful: ${src.hostname} → ${dst.hostname} (${dstV4.ip}), RTT=${res.replies[0].rttMs}ms, TTL=${res.replies[0].ttl}`);
             } else {
                 const lastDrop = [...this.sim.trace].reverse().find((t) => t.action === 'drop');
                 const reason = lastDrop?.reason ? ` (${lastDrop.reason})` : '';
+                this.pduScenarios.push({src: src.hostname, dst: dst.hostname, type: 'ICMP', status: 'Failed', detail: lastDrop?.reason || 'Timeout'});
                 this.setStatus(`✕ Failed: ${src.hostname} → ${dst.hostname} (${dstV4.ip})${reason}`);
             }
         } else {
@@ -588,7 +811,107 @@ export class NetLabWorkspace {
     }
 
     /**
-     * Render the right-hand Device Inspector panel (Config / CLI / Desktop tabs).
+     * Close the inline port-picker overlay if open.
+     */
+    closePortPicker() {
+        if (this.portPickerEl && this.portPickerEl.parentNode) {
+            this.portPickerEl.parentNode.removeChild(this.portPickerEl);
+        }
+        this.portPickerEl = null;
+    }
+
+    /**
+     * Open a Cisco Packet Tracer-style port-picker overlay to choose exact ports on both devices.
+     *
+     * @param {object} srcDev
+     * @param {object} dstDev
+     * @param {string} cable
+     */
+    openPortPicker(srcDev, dstDev, cable) {
+        this.closePortPicker();
+        let mediaNeeded = 'copper';
+        if (cable === CABLE_TYPES.SERIAL) {
+            mediaNeeded = 'serial';
+        } else if (cable === CABLE_TYPES.FIBER) {
+            mediaNeeded = 'fiber';
+        }
+        const listPorts = (d) => Array.from(d.interfaces.values())
+            .filter((i) => !i.isSvi && !i.parentInterface && !i.isTunnel
+                && (cable === CABLE_TYPES.FIBER ? (i.media === 'fiber' || i.media === 'copper') : i.media === mediaNeeded));
+
+        const srcPorts = listPorts(srcDev);
+        const dstPorts = listPorts(dstDev);
+        const firstFreeSrc = srcPorts.find((i) => !i.linkId);
+        const firstFreeDst = dstPorts.find((i) => !i.linkId);
+
+        if (!firstFreeSrc || !firstFreeDst) {
+            this.setStatus(`No free ${mediaNeeded} port available on ${srcDev.hostname} or ${dstDev.hostname}.`);
+            this.canvas.render(this.sim);
+            return;
+        }
+
+        const buildSelect = (ports, preselect) => {
+            const sel = el('select', {className: 'netlab-select'});
+            for (const p of ports) {
+                const opt = el('option', {
+                    text: `${p.name}${p.linkId ? ' (in use)' : ''}`,
+                    attrs: {value: p.name, ...(p.linkId ? {disabled: 'disabled'} : {})},
+                });
+                if (p.name === preselect.name) {
+                    opt.selected = true;
+                }
+                sel.appendChild(opt);
+            }
+            return sel;
+        };
+
+        const srcSel = buildSelect(srcPorts, firstFreeSrc);
+        const dstSel = buildSelect(dstPorts, firstFreeDst);
+
+        const connectBtn = el('button', {
+            className: 'netlab-btn is-active',
+            text: 'Connect',
+            attrs: {type: 'button'},
+            on: {
+                click: () => {
+                    this.pushUndo();
+                    this.sim.connect(srcDev.id, srcSel.value, dstDev.id, dstSel.value, cable);
+                    this.sim.converge();
+                    this.closePortPicker();
+                    this.canvas.render(this.sim);
+                    this.notifyChange();
+                    this.setStatus(`Connected ${srcDev.hostname}:${shortPortLabel(srcSel.value)} <-> ${dstDev.hostname}:${shortPortLabel(dstSel.value)}.`);
+                },
+            },
+        });
+        const cancelBtn = el('button', {
+            className: 'netlab-btn',
+            text: 'Cancel',
+            attrs: {type: 'button'},
+            on: {click: () => this.closePortPicker()},
+        });
+
+        this.portPickerEl = el('div', {
+            className: 'netlab-port-picker',
+            attrs: {
+                role: 'dialog',
+                'aria-label': 'Select ports to connect',
+                style: 'position:relative;padding:8px 10px;margin:4px 0;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;',
+            },
+        }, [
+            el('strong', {text: `Cable (${cable}):`}),
+            el('span', {text: `${srcDev.hostname}:`}),
+            srcSel,
+            el('span', {text: `${dstDev.hostname}:`}),
+            dstSel,
+            connectBtn,
+            cancelBtn,
+        ]);
+        this.statusBannerEl.parentNode.insertBefore(this.portPickerEl, this.statusBannerEl.nextSibling);
+    }
+
+    /**
+     * Render the right-hand Device Inspector panel (Physical / Config / CLI / Desktop tabs).
      */
     renderInspector() {
         this.inspectorEl.textContent = '';
@@ -642,6 +965,7 @@ export class NetLabWorkspace {
 
         // Tabs.
         const tabs = [
+            ...(DEVICE_MODELS[dev.type] ? [{id: 'physical', label: 'Physical'}] : []),
             {id: 'config', label: 'Config'},
             ...(dev.isHost() ? [{id: 'desktop', label: 'Desktop'}] : [{id: 'cli', label: 'CLI'}]),
         ];
@@ -658,7 +982,9 @@ export class NetLabWorkspace {
         })));
 
         const body = el('div', {className: 'netlab-inspector-body'});
-        if (this.inspectorTab === 'config') {
+        if (this.inspectorTab === 'physical' && DEVICE_MODELS[dev.type]) {
+            this.renderPhysicalTab(body, dev);
+        } else if (this.inspectorTab === 'config') {
             this.renderConfigTab(body, dev);
         } else if (this.inspectorTab === 'cli') {
             this.renderCliTab(body, dev);
@@ -669,6 +995,66 @@ export class NetLabWorkspace {
         this.inspectorEl.appendChild(header);
         this.inspectorEl.appendChild(tabBar);
         this.inspectorEl.appendChild(body);
+    }
+
+    /**
+     * Render the Physical tab (hardware model + expansion module slots, requires power OFF like Packet Tracer).
+     *
+     * @param {HTMLElement} container
+     * @param {object} dev
+     */
+    renderPhysicalTab(container, dev) {
+        const models = DEVICE_MODELS[dev.type] || {};
+        const modelDef = models[dev.model] || Object.values(models)[0];
+        container.appendChild(el('div', {className: 'netlab-field'}, [
+            el('label', {text: 'Hardware Model'}),
+            el('div', {text: modelDef ? modelDef.label : (dev.model || dev.type)}),
+        ]));
+        if (dev.poweredOn) {
+            container.appendChild(el('div', {
+                className: 'netlab-hint',
+                text: 'Power OFF the device (top-right button) to install or remove expansion modules.',
+            }));
+        }
+        const slotCount = dev.slotCount || (modelDef ? modelDef.slots : 0);
+        const allowed = modelDef ? modelDef.allowedModules : Object.keys(HARDWARE_MODULES);
+        for (let s = 1; s <= slotCount; s++) {
+            const currentMod = dev.modules?.[s] || '';
+            const sel = el('select', {
+                className: 'netlab-select',
+                attrs: dev.poweredOn || this.options.readOnly ? {disabled: 'disabled'} : {},
+                on: {
+                    change: (evt) => {
+                        this.pushUndo();
+                        const chosen = evt.target.value;
+                        const res = chosen ? dev.installModule(s, chosen) : dev.removeModule(s);
+                        if (!res.ok) {
+                            this.setStatus(res.error);
+                        } else {
+                            this.setStatus(chosen ? `Installed ${chosen} in Slot ${s}.` : `Removed module from Slot ${s}.`);
+                            this.notifyChange();
+                        }
+                        this.renderInspector();
+                    },
+                },
+            });
+            sel.appendChild(el('option', {text: '-- Empty Slot --', attrs: {value: ''}}));
+            for (const modKey of allowed) {
+                const mod = HARDWARE_MODULES[modKey];
+                if (!mod) {
+                    continue;
+                }
+                const opt = el('option', {text: mod.label, attrs: {value: modKey}});
+                if (modKey === currentMod) {
+                    opt.selected = true;
+                }
+                sel.appendChild(opt);
+            }
+            container.appendChild(el('div', {className: 'netlab-field'}, [
+                el('label', {text: `Slot ${s}`}),
+                sel,
+            ]));
+        }
     }
 
     /**
@@ -1024,7 +1410,43 @@ export class NetLabWorkspace {
     }
 
     /**
-     * Render Simulation Mode panel (controls, Event List, and OSI/PDU Details).
+     * Build a structured 7-layer OSI model inspection panel for a simulation trace event.
+     *
+     * @param {object} ev
+     * @param {number} idx
+     * @returns {HTMLElement}
+     */
+    buildOsiInspector(ev, idx) {
+        const f = ev.frame || {};
+        const layers = [
+            {num: 7, name: 'Application', detail: f.payload ? `${f.payload.protocol || ev.protocol || 'DATA'}: ${JSON.stringify(f.payload)}` : '-'},
+            {num: 6, name: 'Presentation', detail: f.payload ? 'Encoding / MIME / TLS framing' : '-'},
+            {num: 5, name: 'Session', detail: f.meta?.flowId ? `Flow #${f.meta.flowId}` : '-'},
+            {num: 4, name: 'Transport', detail: f.l4 ? `${f.l4.protocol}: ${f.l4.srcPort} -> ${f.l4.dstPort}${f.l4.flags ? ` [${f.l4.flags.join(',')}]` : ''}` : '-'},
+            {num: 3, name: 'Network', detail: f.l3 ? `IPv${f.l3.version}: ${f.l3.srcIp} -> ${f.l3.dstIp} | TTL=${f.l3.ttl} | Proto=${f.l3.nextProto}` : '-'},
+            {num: 2, name: 'Data Link', detail: f.l2 ? `Ethernet: ${f.l2.srcMac} -> ${f.l2.dstMac} | Type=${f.l2.etherType}${f.l2.vlanId ? ` | VLAN=${f.l2.vlanId}` : ''}` : '-'},
+            {num: 1, name: 'Physical', detail: `Device ${ev.deviceId} Port ${ev.iface || '-'} (${ev.action.toUpperCase()}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''})`},
+        ];
+        const wrap = el('div', {className: 'netlab-osi-inspector'});
+        wrap.appendChild(el('div', {
+            className: 'netlab-osi-header',
+            text: `Event #${idx + 1}: ${ev.action.toUpperCase()} @ ${ev.deviceId} (${ev.iface || '-'})${ev.reason ? ` — ${ev.reason}` : ''}`,
+        }));
+        for (const l of layers) {
+            const active = l.detail !== '-';
+            wrap.appendChild(el('div', {
+                className: `netlab-osi-layer${active ? ' is-active' : ''}`,
+                attrs: {style: `padding:3px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;${active ? 'background:#eff6ff;font-weight:500;' : 'color:#94a3b8;'}`},
+            }, [
+                el('strong', {text: `Layer ${l.num} (${l.name}): `}),
+                el('span', {text: l.detail}),
+            ]));
+        }
+        return wrap;
+    }
+
+    /**
+     * Render Simulation Mode panel (controls, Speed, Device Filter, Complex PDU, PDU List, Event List, and OSI L1-L7 Inspector).
      */
     renderSimPanel() {
         this.simPanelEl.textContent = '';
@@ -1032,16 +1454,117 @@ export class NetLabWorkspace {
             return;
         }
 
+        const speedSel = el('select', {
+            className: 'netlab-select',
+            attrs: {'aria-label': 'Simulation speed'},
+            on: {
+                change: (evt) => {
+                    this.simSpeed = Number(evt.target.value) || 1;
+                },
+            },
+        });
+        [0.5, 1, 2, 4].forEach((spd) => {
+            const opt = el('option', {text: `${spd}x`, attrs: {value: String(spd)}});
+            if (spd === this.simSpeed) {
+                opt.selected = true;
+            }
+            speedSel.appendChild(opt);
+        });
+
+        const devFilterSel = el('select', {
+            className: 'netlab-select',
+            attrs: {'aria-label': 'Filter events by device'},
+            on: {
+                change: (evt) => {
+                    this.deviceFilter = evt.target.value;
+                    this.renderSimPanel();
+                },
+            },
+        });
+        devFilterSel.appendChild(el('option', {text: 'All devices', attrs: {value: ''}}));
+        if (this.sim) {
+            for (const d of this.sim.devices.values()) {
+                const opt = el('option', {text: d.hostname, attrs: {value: d.id}});
+                if (d.id === this.deviceFilter) {
+                    opt.selected = true;
+                }
+                devFilterSel.appendChild(opt);
+            }
+        }
+
         const controls = el('div', {className: 'netlab-sim-controls'}, [
             el('strong', {text: 'Simulation Event List'}),
-            el('button', {className: 'netlab-btn-sm', text: '▶ Play', attrs: {type: 'button'}, on: {click: () => this.playSimulation()}}),
-            el('button', {className: 'netlab-btn-sm', text: '⏸ Pause', attrs: {type: 'button'}, on: {click: () => this.stopPlayback()}}),
-            el('button', {className: 'netlab-btn-sm', text: '⏭ Step', attrs: {type: 'button'}, on: {click: () => this.stepSimulation()}}),
-            el('button', {className: 'netlab-btn-sm', text: '↺ Reset', attrs: {type: 'button'}, on: {click: () => {
+            el('button', {className: 'netlab-btn-sm', text: 'Play', attrs: {type: 'button'}, on: {click: () => this.playSimulation()}}),
+            el('button', {className: 'netlab-btn-sm', text: 'Pause', attrs: {type: 'button'}, on: {click: () => this.stopPlayback()}}),
+            el('button', {className: 'netlab-btn-sm', text: 'Step', attrs: {type: 'button'}, on: {click: () => this.stepSimulation()}}),
+            el('button', {className: 'netlab-btn-sm', text: 'Reset', attrs: {type: 'button'}, on: {click: () => {
                 this.stopPlayback();
                 this.playbackIndex = 0;
                 this.renderSimPanel();
             }}}),
+            el('span', {text: 'Speed:'}),
+            speedSel,
+            el('span', {text: 'Device:'}),
+            devFilterSel,
+        ]);
+
+        // Complex PDU bar (Source, Destination IP, Protocol, TTL).
+        const devList = this.sim ? Array.from(this.sim.devices.values()) : [];
+        const pduSrcSel = el('select', {className: 'netlab-select', attrs: {'aria-label': 'Complex PDU source'}});
+        devList.forEach((d) => pduSrcSel.appendChild(el('option', {text: d.hostname, attrs: {value: d.id}})));
+        const pduProtoSel = el('select', {className: 'netlab-select', attrs: {'aria-label': 'Complex PDU protocol'}});
+        ['ICMP', 'HTTP', 'DNS', 'DHCP'].forEach((p) => pduProtoSel.appendChild(el('option', {text: p, attrs: {value: p}})));
+        const pduDstInput = el('input', {className: 'netlab-input', attrs: {type: 'text', placeholder: 'Dest IP or hostname', style: 'width:140px;'}});
+        const pduTtlInput = el('input', {className: 'netlab-input', attrs: {type: 'number', value: '64', min: '1', max: '255', title: 'TTL', style: 'width:58px;'}});
+        const sendPduBtn = el('button', {
+            className: 'netlab-btn-sm is-active',
+            text: 'Send Complex PDU',
+            attrs: {type: 'button'},
+            on: {
+                click: () => {
+                    const srcId = pduSrcSel.value;
+                    const proto = pduProtoSel.value;
+                    const dst = pduDstInput.value.trim();
+                    const ttl = Number(pduTtlInput.value) || 64;
+                    if (!srcId) {
+                        return;
+                    }
+                    this.sim.clearTrace();
+                    let ok = false;
+                    let detail = '';
+                    if (proto === 'DHCP') {
+                        const r = this.sim.requestDhcp(srcId);
+                        ok = r.success;
+                        detail = r.lease?.ip || 'No lease';
+                    } else if (proto === 'DNS' && dst) {
+                        const r = this.sim.dnsLookup(srcId, dst);
+                        ok = r.found;
+                        detail = r.value || 'NXDOMAIN';
+                    } else if (proto === 'HTTP' && dst) {
+                        const r = this.sim.httpGet(srcId, dst, '/');
+                        ok = r.success;
+                        detail = `HTTP ${r.status || r.error}`;
+                    } else if (dst) {
+                        const r = this.sim.ping(srcId, dst, {count: 1, ttl});
+                        ok = r.success;
+                        detail = r.success ? `TTL=${r.replies[0].ttl}` : 'Failed';
+                    }
+                    this.playbackEvents = [...this.sim.trace];
+                    this.playbackIndex = 0;
+                    this.pduScenarios.push({src: srcId, dst: dst || 'Broadcast', type: proto, status: ok ? 'Successful' : 'Failed', detail});
+                    this.renderSimPanel();
+                    this.playSimulation();
+                },
+            },
+        });
+        const complexBar = el('div', {className: 'netlab-sim-controls'}, [
+            el('strong', {text: 'Complex PDU:'}),
+            pduSrcSel,
+            pduProtoSel,
+            pduDstInput,
+            el('span', {text: 'TTL:'}),
+            pduTtlInput,
+            sendPduBtn,
         ]);
 
         const filterBar = el('div', {className: 'netlab-sim-controls'}, [
@@ -1065,28 +1588,25 @@ export class NetLabWorkspace {
         ]);
 
         const listEl = el('div', {className: 'netlab-event-list'});
-        const pduDetailEl = el('pre', {className: 'netlab-pdu-detail', text: 'Click any event to inspect L2–L7 PDU headers.'});
+        const pduDetailEl = el('div', {className: 'netlab-pdu-detail'}, [
+            el('div', {text: 'Click any event to inspect OSI Layers 1-7.'}),
+        ]);
 
         this.playbackEvents.forEach((ev, idx) => {
             const pName = ev.protocol || 'L2';
             if (this.protocolFilter.size > 0 && pName !== 'L2' && !this.protocolFilter.has(pName)) {
                 return;
             }
+            if (this.deviceFilter && ev.deviceId !== this.deviceFilter && ev.toDeviceId !== this.deviceFilter) {
+                return;
+            }
             const row = el('div', {
                 className: `netlab-event-row${idx === this.playbackIndex - 1 ? ' is-current' : ''}${ev.action === 'drop' ? ' is-drop' : ''}`,
-                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` → ${ev.toDeviceId}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
+                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
                 on: {
                     click: () => {
-                        const f = ev.frame;
-                        const lines = [
-                            `Event #${idx + 1}: ${ev.action.toUpperCase()} at ${ev.deviceId} (${ev.iface || '-'})`,
-                            ev.reason ? `Reason: ${ev.reason}` : null,
-                            f?.l2 ? `L2 Ethernet: ${f.l2.srcMac} → ${f.l2.dstMac} | Type=${f.l2.etherType}${f.l2.vlanId ? ` | 802.1Q VLAN=${f.l2.vlanId}` : ''}` : null,
-                            f?.l3 ? `L3 IPv${f.l3.version}: ${f.l3.srcIp} → ${f.l3.dstIp} | TTL=${f.l3.ttl} | Proto=${f.l3.nextProto}` : null,
-                            f?.l4 ? `L4 ${f.l4.protocol}: ${f.l4.srcPort} → ${f.l4.dstPort}${f.l4.flags ? ` [${f.l4.flags.join(',')}]` : ''}` : null,
-                            f?.payload ? `Payload: ${JSON.stringify(f.payload)}` : null,
-                        ].filter(Boolean);
-                        pduDetailEl.textContent = lines.join('\n');
+                        pduDetailEl.textContent = '';
+                        pduDetailEl.appendChild(this.buildOsiInspector(ev, idx));
                     },
                 },
             });
@@ -1094,8 +1614,34 @@ export class NetLabWorkspace {
         });
 
         this.simPanelEl.appendChild(controls);
+        this.simPanelEl.appendChild(complexBar);
         this.simPanelEl.appendChild(filterBar);
         this.simPanelEl.appendChild(el('div', {className: 'netlab-sim-grid'}, [listEl, pduDetailEl]));
+
+        // PDU Scenario List (Pass/Fail table).
+        if (this.pduScenarios.length > 0) {
+            const pduTable = el('div', {className: 'netlab-pdu-scenarios', attrs: {style: 'margin-top:6px;border-top:1px solid #cbd5e1;padding-top:4px;'}}, [
+                el('div', {className: 'netlab-sim-controls'}, [
+                    el('strong', {text: 'PDU List'}),
+                    el('button', {
+                        className: 'netlab-btn-sm',
+                        text: 'Clear',
+                        attrs: {type: 'button'},
+                        on: {
+                            click: () => {
+                                this.pduScenarios = [];
+                                this.renderSimPanel();
+                            },
+                        },
+                    }),
+                ]),
+                ...this.pduScenarios.map((s, i) => el('div', {
+                    className: 'netlab-event-row',
+                    text: `#${i + 1} | ${s.status} | ${s.type} | ${s.src} -> ${s.dst} (${s.detail})`,
+                })),
+            ]);
+            this.simPanelEl.appendChild(pduTable);
+        }
     }
 
     /**
@@ -1108,7 +1654,7 @@ export class NetLabWorkspace {
         }
         const ev = this.playbackEvents[this.playbackIndex++];
         if (ev.action === 'transmit' && ev.toDeviceId) {
-            this.canvas.animatePacket(ev.deviceId, ev.toDeviceId, ev.protocol, 480);
+            this.canvas.animatePacket(ev.deviceId, ev.toDeviceId, ev.protocol, Math.round(480 / this.simSpeed));
         }
         this.renderSimPanel();
     }
@@ -1127,7 +1673,7 @@ export class NetLabWorkspace {
                 return;
             }
             this.stepSimulation();
-        }, 550);
+        }, Math.round(550 / this.simSpeed));
     }
 
     /**

@@ -1,9 +1,18 @@
-<p><strong>NetLab Network Simulator</strong> brings an interactive computer networking laboratory directly into Moodle — running 100% client-side in the browser with zero external servers.</p>
-<h3>Key Capabilities</h3>
+<p>Interactive, zero-install, 100% client-side computer network simulator for Moodle (CCNA 1/2 sandbox) with L1-L7 packet simulation, Cisco-like IOS CLI, modular hardware slots, and 22 built-in labs.</p>
+<p><strong>Live demo:</strong> <a href="https://demo.codelabedu.com">https://demo.codelabedu.com</a></p>
+<p><strong>What's New in v0.4.0</strong></p>
 <ul>
-  <li><strong>Complete Routing &amp; Switching Protocol Stack:</strong> Ethernet II, L2 Switch MAC learning, VLAN &amp; IEEE 802.1Q Trunking, Router-on-a-Stick, L3 Switch SVIs, IEEE 802.1D STP, IPv4 &amp; IPv6 (NDP/EUI-64), Static Routing, OSPFv2 (RFC 2328), NAT/PAT Overload, Standard &amp; Extended ACLs, DHCPv4 (+ Relay), DNS, and HTTP over TCP.</li>
-  <li><strong>Hybrid GUI &amp; Network OS CLI:</strong> Configure devices visually or via an interactive command-line terminal with EXEC/configuration modes, command abbreviations, <code>?</code> help, <code>Tab</code> completion, and synchronized <code>show running-config</code>.</li>
-  <li><strong>Realtime &amp; Simulation Mode:</strong> Send PDUs, animate packets hop-by-hop across links, and inspect L2–L7 headers and drop reasons.</li>
-  <li><strong>Privacy-friendly:</strong> Stores no personal data and requires no external cloud service.</li>
+<li><strong>Hardware models and port picker:</strong> Exact port selection dialog when cabling, device models (1941, 2911, 4321, 2960-24TT, 3560-24PS), Physical tab with expansion modules (HWIC-2T, HWIC-4ESW, GLC-SX-MMD, WIC-1ENET), and full toolbar (L3 Switch, Hub, Laptop, Phone, Cloud, Fiber).</li>
+<li><strong>Extended IOS CLI:</strong> <code>show interfaces</code>, <code>reload</code>, <code>erase startup-config</code>, persistent <code>startup-config</code>, <code>line console/vty</code>, <code>banner motd</code>, <code>service password-encryption</code>, multi-word <code>?</code> help, full-line Tab completion, extended <code>ping</code>, and complete <code>running-config</code>.</li>
+<li><strong>CCNA and IPv6 protocols:</strong> EIGRP with redistribution, VRRP failover, CDP/LLDP neighbors, RSTP + PortFast + BPDU Guard, OSPF DR/BDR and redistribution, IPv6 SLAAC/RA, and OSPFv3.</li>
+<li><strong>Simulation upgrades:</strong> Complex PDU launcher, PDU Pass/Fail list, playback speed (0.5x-4x), OSI Layer 1-7 inspector, device filter, Undo/Redo, Zoom/Pan, canvas notes, and JSON import.</li>
+<li><strong>28 grading assertion types:</strong> Added <code>config_line</code>, ACL, static route, EtherChannel, port security, RIP, NAT, GRE, device count, and link count checks.</li>
 </ul>
-<p>Pair with <strong>tiny_netlab</strong> (TinyMCE topology builder) and <strong>qtype_netlab</strong> (auto-graded quiz questions with partial credit and VLSM checks).</p>
+<p><strong>The NetLab Plugin Family</strong></p>
+<ul>
+<li><strong>NetLab Network Simulator Filter</strong> (<code>filter_netlab</code>, this plugin) — Core simulator engine, IOS CLI, 22 presets, and grader.</li>
+<li><strong>Tiny NetLab Network Simulator</strong> (<code>tiny_netlab</code>) — TinyMCE editor integration.</li>
+<li><strong>NetLab Network Simulation Question Type</strong> (<code>qtype_netlab</code>) — Auto-graded network lab questions.</li>
+</ul>
+<p><strong>Requirements</strong></p>
+<p>Moodle 4.5 to 5.3 and PHP 8.2+. Enable the filter under Site administration &gt; Plugins &gt; Filters &gt; Manage filters.</p>

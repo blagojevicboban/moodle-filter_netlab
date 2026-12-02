@@ -18,18 +18,18 @@
  * NetLab network simulator filter version details.
  *
  * @package    filter_netlab
- * @copyright  2026 Boban Blagojevic
+ * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'filter_netlab';
-$plugin->version   = 2026120202;
+$plugin->version   = 2026120203;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '0.3.0';
+$plugin->release   = '0.4.0';
 $plugin->source    = 'https://github.com/blagojevicboban/moodle-filter_netlab';
 $plugin->tracker   = 'https://github.com/blagojevicboban/moodle-filter_netlab/issues';
 $plugin->documentation = 'https://github.com/blagojevicboban/moodle-filter_netlab/blob/main/docs/TEACHER_GUIDE.md';

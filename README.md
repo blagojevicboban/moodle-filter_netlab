@@ -1,38 +1,38 @@
-# NetLab Network Simulator (Moodle Filter)
+# NetLab Network Simulator Filter (`filter_netlab`)
 
 [![Moodle Plugin CI](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml/badge.svg)](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml)
-[![Moodle](https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg)](https://moodle.org)
-[![PHP](https://img.shields.io/badge/PHP-8.2%2B-purple.svg)](https://php.net)
-[![License](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
+![Moodle 4.5 - 5.3](https://img.shields.io/badge/Moodle-4.5%20--%205.3-orange)
+![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4)
+![License GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue)
 
-**NetLab Network Simulator** (`filter_netlab`) is a 100% client-side Moodle text filter that renders **interactive, real-time computer networking simulations** inside Moodle Pages, Lessons, Quizzes, Books, and Forums — based on open IEEE and IETF RFC standards.
+Interactive, zero-install, 100% client-side computer networking simulator for Moodle (CCNA 1/2 sandbox). Turns any `.netlab-embed` container or NetLab quiz question into a live workspace with L1–L7 simulation, Cisco-like IOS CLI, hardware expansion modules, and 22 built-in lab presets.
 
-- Live demo: [https://demo.codelabedu.com/](https://demo.codelabedu.com/) · Portal: [https://codelabedu.com/](https://codelabedu.com/)
-- Documentation: [Teacher Guide (EN)](docs/TEACHER_GUIDE.md) · [Priručnik za nastavnike (SR)](docs/PRIRUCNIK_ZA_NASTAVNIKE.md)
-
----
+**Live demo:** https://demo.codelabedu.com
 
 ## Features
 
-| Feature | Description |
+| Area | Capabilities |
 |---|---|
-| **Zero-Install Browser Engine** | 100% client-side discrete-event simulator (SVG + ES6/AMD) — no external servers, no Docker, no API keys. |
-| **Full L1–L7 Protocol Stack** | Ethernet II, Switch MAC learning (CAM), VLAN & IEEE 802.1Q Trunking, Router-on-a-Stick, L3 Switch SVI, IEEE 802.1D STP, IPv4 & IPv6 (NDP/EUI-64), ARP, ICMP, Static Routing, OSPFv2 (RFC 2328), NAT/PAT Overload, Standard & Extended ACLs, DHCPv4 (+ Relay), DNS, and HTTP over TCP. |
-| **Hybrid GUI & Network OS CLI** | Bidirectional sync between visual Config panels and interactive CLI terminal (`>`, `#`, `(config)#`, `(config-if)#`, `?` help, `Tab` completion, `show running-config`). |
-| **Realtime & Simulation Mode** | Animated PDU envelopes (`Ping/IPv6`, `HTTP`, `DHCP`), Event List, L2–L7 OSI/PDU Details Inspector, and hover device tooltips. |
-| **14 Built-in Lab Presets** | Ready-to-use routing, switching, VLSM subnetting, and troubleshooting topologies. |
-| **GDPR Compliant** | Implements Moodle's Null Privacy Provider — stores no personal data. |
+| Devices & Hardware | PC, Laptop, Smartphone, Server, Switch (2960-24TT), L3 Switch (3560-24PS), Hub, Router (1941, 2911, 4321), Wi-Fi AP, Sniffer, Cloud; Physical tab with hot-swap-protected modules (`HWIC-2T`, `HWIC-4ESW`, `GLC-SX-MMD`, `WIC-1ENET`); exact port picker when cabling (straight, crossover, fiber, serial) |
+| Layer 2 | MAC learning, VLANs, 802.1Q Trunks, STP/RSTP (`rapid-pvst`), PortFast, BPDU Guard (`err-disabled`), EtherChannel (LACP), Port Security, CDP & LLDP |
+| Layer 3 & Services | Static routing, OSPFv2 (DR/BDR & redistribution), EIGRP (AD 90 & redistribution), RIPv2, eBGP, GRE Tunnel, HSRP, VRRP, NAT/PAT, Standard/Extended/Named ACLs, DHCP & Relay, DNS, HTTP, SSH, Syslog, TFTP, SMTP/POP3 Email, Wi-Fi WPA2-PSK |
+| IPv6 | Dual-Stack, EUI-64, NDP, SLAAC/RA autoconfiguration, OSPFv3, ICMPv6 |
+| IOS CLI | Modes (`>`, `#`, `(config)#`, `(config-if)#`, `(config-router)#`, `(config-line)#`, `(config-vlan)#`, `(dhcp-config)#`), contextual `?` help, full-line `Tab` completion, `show interfaces`, `show ip interface brief`, `reload`, `erase startup-config`, `banner motd`, `service password-encryption`, persistent `startup-config`, complete `running-config` |
+| Simulation Mode | Complex PDU launcher, PDU Pass/Fail scenario list, playback speed (`0.5x`–`4x`), structured OSI Layer 1–7 inspector, protocol & device filters |
+| Workspace | Undo/Redo, Zoom/Pan, canvas notes, JSON import/export, SVG export, keyboard navigation & ARIA, 22 localized CCNA presets |
+| Grading Engine | 28 deterministic assertion types (connectivity, VLSM, VLAN, routing, ACL, NAT, GRE, EtherChannel, Port Security, `config_line`, device/link counts) |
 
----
+## Requirements & Installation
 
-## Companion Plugins
-- [`moodle-tiny_netlab`](https://github.com/blagojevicboban/moodle-tiny_netlab) — TinyMCE visual topology builder.
-- [`moodle-qtype_netlab`](https://github.com/blagojevicboban/moodle-qtype_netlab) — Auto-graded networking quiz questions with partial credit and VLSM checks.
+- Moodle 4.5 to 5.3, PHP 8.2+
+- Install into `filter/netlab` and enable it under *Site administration > Plugins > Filters > Manage filters*.
 
-## Running Unit Tests
-```bash
-node --test tests/js/*.test.mjs
-```
+## The NetLab Plugin Family
+
+- **filter_netlab** (this plugin) — Core network simulator engine, workspace UI, IOS CLI, presets, and grader.
+- [tiny_netlab](https://github.com/blagojevicboban/moodle-tiny_netlab) — TinyMCE plugin for inserting and editing interactive NetLab topologies.
+- [qtype_netlab](https://github.com/blagojevicboban/moodle-qtype_netlab) — Auto-graded network simulation question type with server-side verification.
 
 ## License
-GNU GPL v3 or later. NetLab is an independent open-source educational project implementing open IEEE/IETF networking standards from scratch.
+
+GNU GPL v3 or later. Copyright 2026 Boban Blagojević.

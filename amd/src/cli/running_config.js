@@ -53,9 +53,30 @@ export function generateRunningConfig(dev) {
         '',
         'Current configuration :',
         '!',
+        ...(dev.servicePasswordEncryption ? ['service password-encryption'] : []),
         `hostname ${dev.hostname}`,
         '!',
     ];
+
+    if (dev.enableSecret) {
+        lines.push(`enable secret 5 $1$netlab$${dev.enableSecret.length}`);
+    }
+    if (dev.domainName) {
+        lines.push(`ip domain-name ${dev.domainName}`);
+    }
+    if (dev.sshEnabled) {
+        lines.push('ip ssh version 2');
+    }
+    for (const [uname, pwd] of Object.entries(dev.users || {})) {
+        const shown = dev.servicePasswordEncryption ? `7 0822455D0A16` : pwd;
+        lines.push(`username ${uname} secret ${shown}`);
+    }
+    if (dev.syslogServer) {
+        lines.push(`logging host ${dev.syslogServer}`);
+    }
+    if (dev.isSwitch() && dev.defaultGateway) {
+        lines.push(`ip default-gateway ${dev.defaultGateway}`);
+    }
 
     if (dev.ipRouting && dev.type === 'l3switch') {
         lines.push('ip routing');
@@ -112,6 +133,8 @@ export function generateRunningConfig(dev) {
             || iface.encapsulationVlan !== null || iface.aclIn || iface.aclOut
             || iface.natDirection || iface.helperAddress || iface.ospfCost !== null
             || iface.isSvi || iface.parentInterface || !iface.adminUp
+            || iface.channelGroup || iface.hsrp?.virtualIp || iface.portSecurity?.enabled
+            || iface.isTunnel
         );
         if (!hasConfig && dev.isSwitch()) {
             continue;
@@ -135,11 +158,43 @@ export function generateRunningConfig(dev) {
             lines.push(' switchport mode access');
             lines.push(` switchport access vlan ${iface.accessVlan}`);
         }
+        if (iface.channelGroup) {
+            lines.push(` channel-group ${iface.channelGroup} mode active`);
+        }
+        if (iface.portSecurity?.enabled) {
+            lines.push(' switchport port-security');
+            if (iface.portSecurity.maximum !== 1) {
+                lines.push(` switchport port-security maximum ${iface.portSecurity.maximum}`);
+            }
+            if (iface.portSecurity.sticky) {
+                lines.push(' switchport port-security mac-address sticky');
+            }
+            if (iface.portSecurity.violation && iface.portSecurity.violation !== 'shutdown') {
+                lines.push(` switchport port-security violation ${iface.portSecurity.violation}`);
+            }
+        }
         if (iface.ip && iface.mask) {
             lines.push(` ip address ${iface.ip} ${iface.mask}`);
         }
         if (iface.ipv6 && iface.ipv6Prefix) {
             lines.push(` ipv6 address ${iface.ipv6}/${iface.ipv6Prefix}`);
+        }
+        if (iface.isTunnel) {
+            if (iface.tunnelSource) {
+                lines.push(` tunnel source ${iface.tunnelSource}`);
+            }
+            if (iface.tunnelDestination) {
+                lines.push(` tunnel destination ${iface.tunnelDestination}`);
+            }
+        }
+        if (iface.hsrp?.virtualIp) {
+            lines.push(` standby ${iface.hsrp.group} ip ${iface.hsrp.virtualIp}`);
+            if (iface.hsrp.priority !== 100) {
+                lines.push(` standby ${iface.hsrp.group} priority ${iface.hsrp.priority}`);
+            }
+            if (iface.hsrp.preempt) {
+                lines.push(` standby ${iface.hsrp.group} preempt`);
+            }
         }
         if (iface.helperAddress) {
             lines.push(` ip helper-address ${iface.helperAddress}`);
@@ -177,6 +232,30 @@ export function generateRunningConfig(dev) {
         lines.push('!');
     }
 
+    // RIPv2.
+    if (dev.rip) {
+        lines.push('router rip');
+        lines.push(` version ${dev.rip.version ?? 2}`);
+        for (const net of (dev.rip.networks || [])) {
+            lines.push(` network ${net}`);
+        }
+        lines.push(' no auto-summary');
+        lines.push('!');
+    }
+
+    // External BGP (eBGP).
+    if (dev.bgp) {
+        lines.push(`router bgp ${dev.bgp.asNumber}`);
+        for (const nb of (dev.bgp.neighbors || [])) {
+            lines.push(` neighbor ${nb.ip} remote-as ${nb.remoteAs}`);
+        }
+        for (const net of (dev.bgp.networks || [])) {
+            const maskPart = net.mask ? ` mask ${net.mask}` : '';
+            lines.push(` network ${net.network}${maskPart}`);
+        }
+        lines.push('!');
+    }
+
     // Static IPv4 & IPv6 routes.
     for (const r of dev.staticRoutes) {
         const target = r.nextHop ? r.nextHop : r.iface;
@@ -209,6 +288,37 @@ export function generateRunningConfig(dev) {
                     + `${formatAclAddr(rule.src)} ${formatAclAddr(rule.dst)}${portPart}`
                 );
             }
+        }
+    }
+
+    if (dev.bannerMotd) {
+        lines.push('!');
+        lines.push(`banner motd ^C${dev.bannerMotd}^C`);
+    }
+
+    if (dev.lines) {
+        lines.push('!');
+        lines.push('line con 0');
+        if (dev.lines.console?.password) {
+            lines.push(` password ${dev.servicePasswordEncryption ? '7 0822455D0A16' : dev.lines.console.password}`);
+        }
+        if (dev.lines.console?.login) {
+            lines.push(' login');
+        }
+        if (dev.lines.console?.loggingSync) {
+            lines.push(' logging synchronous');
+        }
+        lines.push('line vty 0 4');
+        if (dev.lines.vty?.password) {
+            lines.push(` password ${dev.servicePasswordEncryption ? '7 0822455D0A16' : dev.lines.vty.password}`);
+        }
+        if (dev.lines.vty?.loginLocal) {
+            lines.push(' login local');
+        } else if (dev.lines.vty?.login) {
+            lines.push(' login');
+        }
+        if (Array.isArray(dev.lines.vty?.transportInput) && dev.lines.vty.transportInput.length > 0) {
+            lines.push(` transport input ${dev.lines.vty.transportInput.join(' ')}`);
         }
     }
 

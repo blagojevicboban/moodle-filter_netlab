@@ -20,13 +20,14 @@
  * troubleshooting, protocol state, VLSM/CIDR subnetting) and computes partial credit.
  *
  * @module     filter_netlab/grader
- * @copyright  2026 Boban Blagojevic
+ * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /* eslint-disable complexity, max-len */
 import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip.js';
 import {NetworkSimulator} from './engine/simulator.js';
+import {generateRunningConfig} from './cli/running_config.js';
 
 /**
  * Evaluate a single grading assertion against a converged NetworkSimulator.
@@ -274,6 +275,219 @@ function evaluateSingleTest(sim, test) {
                 assignedCidrs.push(cidrStr);
             }
             return {passed: true, detail: `VLSM verified (${assignedCidrs.join(', ')}) inside ${test.parentCidr}`};
+        }
+
+        case 'config_line': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const cfg = generateRunningConfig(dev);
+            const pattern = String(test.contains || '');
+            const expectMatch = test.expectMatch !== false;
+            let matched = false;
+            if (test.regex) {
+                try {
+                    matched = new RegExp(pattern, 'im').test(cfg);
+                } catch (e) {
+                    return {passed: false, detail: `Invalid regex pattern: ${pattern}`};
+                }
+            } else {
+                matched = cfg.toLowerCase().includes(pattern.toLowerCase());
+            }
+            const passed = matched === expectMatch;
+            return {
+                passed,
+                detail: passed
+                    ? `Config on ${test.device} ${expectMatch ? 'contains' : 'omits'} "${pattern}"`
+                    : `Config on ${test.device}: expected ${expectMatch ? 'match' : 'no match'} for "${pattern}"`,
+            };
+        }
+
+        case 'acl': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const aclId = String(test.aclId || '');
+            const aclObj = dev.acls?.get(aclId);
+            const rules = aclObj?.rules || [];
+            if (!aclObj || !rules.length) {
+                return {passed: false, detail: `ACL ${aclId} not configured on ${test.device}`};
+            }
+            if (test.expectRuleContains) {
+                const needle = String(test.expectRuleContains).toLowerCase();
+                const found = rules.some((r) => JSON.stringify(r).toLowerCase().includes(needle)
+                    || `${r.action} ${r.protocol || ''} ${r.src?.ip || r.src || ''} ${r.dst?.ip || r.dst || ''} ${r.dstPort || ''}`
+                        .toLowerCase().includes(needle));
+                if (!found) {
+                    return {passed: false, detail: `ACL ${aclId} on ${test.device} has no rule matching "${test.expectRuleContains}"`};
+                }
+            }
+            if (test.iface) {
+                const iface = dev.getInterface(test.iface);
+                if (!iface) {
+                    return {passed: false, detail: `Interface ${test.device}:${test.iface} not found`};
+                }
+                const dir = (test.direction || 'in').toLowerCase();
+                const bound = dir === 'out' ? iface.aclOut : iface.aclIn;
+                if (String(bound ?? '') !== aclId) {
+                    return {passed: false, detail: `ACL ${aclId} not applied ${dir}bound on ${test.device}:${iface.name}`};
+                }
+            }
+            return {passed: true, detail: `ACL ${aclId} verified on ${test.device}`};
+        }
+
+        case 'static_route': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const found = (dev.staticRoutes || []).some((r) => {
+                if (test.network && r.network !== test.network) {
+                    return false;
+                }
+                if (test.mask && r.mask !== test.mask) {
+                    return false;
+                }
+                if (test.nextHop && r.nextHop !== test.nextHop) {
+                    return false;
+                }
+                return true;
+            });
+            return {
+                passed: found,
+                detail: found
+                    ? `Static route ${test.network || '*'} via ${test.nextHop || '*'} present on ${test.device}`
+                    : `Static route ${test.network || '*'} ${test.mask || ''} via ${test.nextHop || '*'} missing on ${test.device}`,
+            };
+        }
+
+        case 'etherchannel': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const grp = Number(test.group ?? 1);
+            const ifaces = Array.from(dev.interfaces.values());
+            const members = ifaces.filter((i) => Number(i.channelGroup) === grp);
+            const minMembers = Number(test.minMembers ?? 2);
+            if (members.length < minMembers) {
+                return {passed: false, detail: `${test.device} Port-channel${grp} has ${members.length} member(s) (need >= ${minMembers})`};
+            }
+            return {passed: true, detail: `${test.device} Port-channel${grp} verified (${members.length} members)`};
+        }
+
+        case 'port_security': {
+            const dev = sim.getDevice(test.device);
+            const iface = dev?.getInterface(test.iface);
+            if (!dev || !iface) {
+                return {passed: false, detail: `Interface ${test.device}:${test.iface} not found`};
+            }
+            const ps = iface.portSecurity || {};
+            const expectEnabled = test.expectEnabled !== false;
+            if (Boolean(ps.enabled) !== expectEnabled) {
+                return {passed: false, detail: `${test.device}:${iface.name} port-security enabled=${Boolean(ps.enabled)} (expected ${expectEnabled})`};
+            }
+            if (test.maxMacs !== undefined && Number(ps.maximum ?? 1) !== Number(test.maxMacs)) {
+                return {passed: false, detail: `${test.device}:${iface.name} max MACs=${ps.maximum} (expected ${test.maxMacs})`};
+            }
+            if (test.violation && String(ps.violation || 'shutdown').toLowerCase() !== String(test.violation).toLowerCase()) {
+                return {passed: false, detail: `${test.device}:${iface.name} violation=${ps.violation} (expected ${test.violation})`};
+            }
+            return {passed: true, detail: `Port security verified on ${test.device}:${iface.name}`};
+        }
+
+        case 'rip_config': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const rip = dev.rip;
+            if (!rip) {
+                return {passed: false, detail: `RIP is not enabled on ${test.device}`};
+            }
+            if (test.expectVersion && Number(rip.version ?? 2) !== Number(test.expectVersion)) {
+                return {passed: false, detail: `${test.device} RIP version is ${rip.version} (expected ${test.expectVersion})`};
+            }
+            if (test.expectNetwork && !(rip.networks || []).includes(test.expectNetwork)) {
+                return {passed: false, detail: `${test.device} RIP missing network ${test.expectNetwork}`};
+            }
+            return {passed: true, detail: `RIPv${rip.version ?? 2} verified on ${test.device}`};
+        }
+
+        case 'nat_config': {
+            const dev = sim.getDevice(test.device);
+            if (!dev) {
+                return {passed: false, detail: `Device ${test.device} not found`};
+            }
+            const nat = dev.nat || {};
+            if (test.expectOverload && !(nat.overloadRules && nat.overloadRules.length > 0)) {
+                return {passed: false, detail: `NAT overload (PAT) not configured on ${test.device}`};
+            }
+            if (test.expectInside) {
+                const iface = dev.getInterface(test.expectInside);
+                if (!iface || iface.natDirection !== 'inside') {
+                    return {passed: false, detail: `${test.device}:${test.expectInside} is not ip nat inside`};
+                }
+            }
+            if (test.expectOutside) {
+                const iface = dev.getInterface(test.expectOutside);
+                if (!iface || iface.natDirection !== 'outside') {
+                    return {passed: false, detail: `${test.device}:${test.expectOutside} is not ip nat outside`};
+                }
+            }
+            if (test.expectStaticLocal) {
+                const hasStatic = (nat.staticRules || []).some((m) => m.insideLocal === test.expectStaticLocal);
+                if (!hasStatic) {
+                    return {passed: false, detail: `Static NAT for ${test.expectStaticLocal} not found on ${test.device}`};
+                }
+            }
+            return {passed: true, detail: `NAT configuration verified on ${test.device}`};
+        }
+
+        case 'gre_tunnel': {
+            const dev = sim.getDevice(test.device);
+            const iface = dev?.getInterface(test.iface || 'Tunnel0');
+            if (!dev || !iface) {
+                return {passed: false, detail: `Tunnel interface ${test.device}:${test.iface || 'Tunnel0'} not found`};
+            }
+            if (test.expectSource && iface.tunnelSource !== test.expectSource) {
+                return {passed: false, detail: `${test.device}:${iface.name} source is ${iface.tunnelSource || 'none'} (expected ${test.expectSource})`};
+            }
+            if (test.expectDestination && iface.tunnelDestination !== test.expectDestination) {
+                return {passed: false, detail: `${test.device}:${iface.name} destination is ${iface.tunnelDestination || 'none'} (expected ${test.expectDestination})`};
+            }
+            if (test.expectIp && iface.ip !== test.expectIp) {
+                return {passed: false, detail: `${test.device}:${iface.name} IP is ${iface.ip || 'none'} (expected ${test.expectIp})`};
+            }
+            return {passed: true, detail: `GRE ${iface.name} verified on ${test.device}`};
+        }
+
+        case 'device_count': {
+            const all = Array.from(sim.devices.values());
+            const filtered = test.deviceType ? all.filter((d) => d.type === test.deviceType) : all;
+            const count = filtered.length;
+            const min = test.min !== undefined ? Number(test.min) : 0;
+            const max = test.max !== undefined ? Number(test.max) : Infinity;
+            const passed = count >= min && count <= max;
+            return {
+                passed,
+                detail: `${test.deviceType || 'All'} device count=${count} (expected ${min}..${Number.isFinite(max) ? max : '*'})`,
+            };
+        }
+
+        case 'link_count': {
+            const all = sim.links instanceof Map ? Array.from(sim.links.values()) : (sim.links || []);
+            const filtered = test.cableType ? all.filter((l) => l.cableType === test.cableType) : all;
+            const count = filtered.length;
+            const min = test.min !== undefined ? Number(test.min) : 0;
+            const max = test.max !== undefined ? Number(test.max) : Infinity;
+            const passed = count >= min && count <= max;
+            return {
+                passed,
+                detail: `${test.cableType || 'All'} link count=${count} (expected ${min}..${Number.isFinite(max) ? max : '*'})`,
+            };
         }
 
         default:

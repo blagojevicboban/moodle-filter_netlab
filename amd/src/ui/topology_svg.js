@@ -138,6 +138,11 @@ export class TopologyCanvas {
         this.selectedDeviceId = null;
         this.pendingSourceId = null;
         this.dragging = null;
+        this.view = {x: 0, y: 0, w: 960, h: 520};
+        this.svg.setAttribute('tabindex', '0');
+        this.svg.setAttribute('role', 'application');
+        this.svg.setAttribute('aria-label', 'NetLab network topology canvas');
+        this.applyViewBox();
 
         this.zonesLayer = svgEl('g', {class: 'netlab-layer-zones'});
         this.linksLayer = svgEl('g', {class: 'netlab-layer-links'});
@@ -158,6 +163,57 @@ export class TopologyCanvas {
         }
 
         this.bindPointerEvents();
+        this.svg.addEventListener('wheel', (evt) => {
+            if (!evt.ctrlKey && !evt.altKey) {
+                return;
+            }
+            evt.preventDefault();
+            this.zoom(evt.deltaY < 0 ? 0.88 : 1.14);
+        }, {passive: false});
+    }
+
+    /**
+     * Apply current zoom/pan viewBox to the SVG element.
+     */
+    applyViewBox() {
+        this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
+    }
+
+    /**
+     * Zoom canvas around its center (`factor < 1` zooms in, `factor > 1` zooms out).
+     *
+     * @param {number} factor
+     */
+    zoom(factor) {
+        const cx = this.view.x + this.view.w / 2;
+        const cy = this.view.y + this.view.h / 2;
+        const newW = Math.max(320, Math.min(2400, this.view.w * factor));
+        const newH = Math.max(180, Math.min(1400, this.view.h * factor));
+        this.view.w = newW;
+        this.view.h = newH;
+        this.view.x = cx - newW / 2;
+        this.view.y = cy - newH / 2;
+        this.applyViewBox();
+    }
+
+    /**
+     * Pan canvas by delta in SVG units.
+     *
+     * @param {number} dx
+     * @param {number} dy
+     */
+    pan(dx, dy) {
+        this.view.x += dx;
+        this.view.y += dy;
+        this.applyViewBox();
+    }
+
+    /**
+     * Reset zoom and pan to default viewBox.
+     */
+    resetView() {
+        this.view = {x: 0, y: 0, w: 960, h: 520};
+        this.applyViewBox();
     }
 
     /**
@@ -405,6 +461,31 @@ export class TopologyCanvas {
             });
 
             this.devicesLayer.appendChild(g);
+        }
+
+        // 4. Canvas Notes / Annotations.
+        for (const note of (sim.notes || [])) {
+            const ng = svgEl('g', {
+                class: 'netlab-note',
+                transform: `translate(${note.x}, ${note.y})`,
+                'data-note-id': note.id,
+            });
+            const textStr = String(note.text || '');
+            const width = Math.max(80, Math.min(260, textStr.length * 7 + 16));
+            ng.appendChild(svgEl('rect', {
+                x: 0, y: 0, width, height: 26, rx: 4,
+                fill: '#fef9c3', stroke: '#ca8a04', 'stroke-width': 1.2,
+            }));
+            const nt = svgEl('text', {x: 8, y: 17, fill: '#713f12', 'font-size': 12});
+            nt.textContent = textStr;
+            ng.appendChild(nt);
+            ng.addEventListener('click', (evt) => {
+                evt.stopPropagation();
+                if (this.callbacks.onNoteClick) {
+                    this.callbacks.onNoteClick(note.id);
+                }
+            });
+            this.zonesLayer.appendChild(ng);
         }
     }
 

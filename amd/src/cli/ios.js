@@ -43,22 +43,40 @@ const MODE_HELP = {
         ['traceroute', 'Trace route to destination'],
         ['write', 'Write running configuration to memory'],
         ['copy', 'Copy from one file to another (copy running-config startup-config)'],
+        ['erase', 'Erase a filesystem (erase startup-config)'],
+        ['reload', 'Halt and perform a cold restart'],
         ['disable', 'Turn off privileged commands'],
         ['exit', 'Exit from the EXEC'],
     ],
     config: [
         ['hostname', 'Set system network name'],
         ['interface', 'Select an interface to configure'],
+        ['line', 'Configure a terminal line (console 0, vty 0 4)'],
+        ['banner', 'Define a login banner (banner motd #...#)'],
+        ['service', 'Modify use of network based services (password-encryption)'],
         ['vlan', 'Configure VLAN parameters'],
-        ['ip', 'Global IP configuration (route, routing, nat, dhcp)'],
+        ['ip', 'Global IP configuration (route, routing, nat, dhcp, domain-name, default-gateway, ssh)'],
         ['ipv6', 'Global IPv6 configuration (unicast-routing, route)'],
-        ['router', 'Enable a routing process (router ospf <id>)'],
+        ['router', 'Enable a routing process (router ospf/rip/bgp/eigrp)'],
         ['access-list', 'Add an access list entry'],
         ['spanning-tree', 'Spanning Tree Subsystem (spanning-tree vlan 1 priority <p>)'],
+        ['username', 'Establish user name authentication'],
+        ['enable', 'Modify enable password parameters'],
+        ['logging', 'Modify message logging facilities'],
         ['no', 'Negate a command or set its defaults'],
         ['do', 'Run privileged EXEC command'],
         ['exit', 'Exit from configure mode'],
         ['end', 'Exit from configure mode'],
+    ],
+    'config-line': [
+        ['password', 'Set a password'],
+        ['login', 'Enable password checking (login / login local)'],
+        ['transport', 'Define transport protocols (transport input ssh|telnet|all|none)'],
+        ['logging', 'Modify message logging facilities (logging synchronous)'],
+        ['no', 'Negate a command'],
+        ['do', 'Run privileged EXEC command'],
+        ['exit', 'Exit from line configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
     ],
     'config-if': [
         ['ip', 'Interface IP configuration (address, access-group, nat, helper-address, ospf)'],
@@ -168,6 +186,7 @@ export class IosSession {
         this.currentIface = null;
         this.currentVlan = null;
         this.currentDhcpPool = null;
+        this.currentLine = null;
         this.history = [];
         this.startupConfig = null;
     }
@@ -194,29 +213,101 @@ export class IosSession {
                 return `${host}(config-vlan)#`;
             case 'config-dhcp':
                 return `${host}(dhcp-config)#`;
+            case 'config-line':
+                return `${host}(config-line)#`;
             default:
                 return `${host}>`;
         }
     }
 
     /**
-     * Return contextual `?` help for the current mode and partial input.
+     * Return contextual `?` help for the current mode and partial input (supports multi-word prefixes).
      *
      * @param {string} [partial='']
      * @returns {string}
      */
     help(partial = '') {
+        const hasTrailingSpace = /\s$/.test(partial);
+        const tokens = partial.trim() ? partial.trim().split(/\s+/) : [];
         const list = MODE_HELP[this.mode] || [];
-        const prefix = partial.trim().toLowerCase();
-        const filtered = prefix ? list.filter(([cmd]) => cmd.startsWith(prefix)) : list;
-        if (filtered.length === 0) {
-            return '% Unrecognized command';
+
+        if (tokens.length === 0) {
+            return list.map(([cmd, desc]) => `  ${cmd.padEnd(20)} ${desc}`).join('\n');
         }
-        return filtered.map(([cmd, desc]) => `  ${cmd.padEnd(20)} ${desc}`).join('\n');
+
+        const first = matchKeyword(tokens[0], list.map(([c]) => c));
+        if (tokens.length === 1 && !hasTrailingSpace) {
+            const prefix = tokens[0].toLowerCase();
+            const filtered = list.filter(([cmd]) => cmd.startsWith(prefix));
+            return filtered.length
+                ? filtered.map(([cmd, desc]) => `  ${cmd.padEnd(20)} ${desc}`).join('\n')
+                : '% Unrecognized command';
+        }
+
+        // Contextual subcommand help for multi-word commands.
+        const subMap = {
+            show: [
+                ['running-config', 'Current operating configuration'],
+                ['startup-config', 'Contents of startup configuration'],
+                ['interfaces', 'Interface status and configuration'],
+                ['ip', 'IP information (interface brief, route, ospf, bgp, nat, arp)'],
+                ['ipv6', 'IPv6 information'],
+                ['vlan', 'VTP VLAN status'],
+                ['spanning-tree', 'Spanning tree topology'],
+                ['mac', 'MAC forwarding table'],
+                ['arp', 'ARP table'],
+                ['access-lists', 'List access lists'],
+                ['standby', 'Hot Standby Router Protocol (HSRP) information'],
+                ['port-security', 'Switch port security information'],
+                ['etherchannel', 'EtherChannel information'],
+                ['history', 'Display the session command history'],
+                ['version', 'System hardware and software status'],
+            ],
+            'show ip': [
+                ['interface', 'IP interface status and configuration (brief)'],
+                ['route', 'IP routing table'],
+                ['ospf', 'OSPF information (neighbor)'],
+                ['bgp', 'BGP information'],
+                ['nat', 'IP NAT information (translations)'],
+                ['arp', 'IP ARP table'],
+            ],
+            ip: [
+                ['routing', 'Enable IP routing'],
+                ['route', 'Establish static routes'],
+                ['nat', 'NAT configuration commands'],
+                ['dhcp', 'Configure DHCP server and relay parameters'],
+                ['domain-name', 'Define the default domain name'],
+                ['default-gateway', 'Specify default gateway (if not routing IP)'],
+                ['ssh', 'Configure Secure Shell'],
+            ],
+            line: [
+                ['console', 'Primary terminal line (console 0)'],
+                ['vty', 'Virtual terminal (vty 0 4)'],
+            ],
+            copy: [
+                ['running-config', 'Copy from current system configuration'],
+            ],
+            erase: [
+                ['startup-config', 'Erase contents of configuration memory'],
+            ],
+        };
+
+        const key2 = tokens.length >= 2 && first === 'show' && isPrefix(tokens[1], 'ip')
+            ? 'show ip'
+            : first;
+        const candidates = subMap[key2];
+        if (!candidates) {
+            return `  <cr>`;
+        }
+        const subPrefix = hasTrailingSpace ? '' : tokens[tokens.length - 1].toLowerCase();
+        const filtered = subPrefix ? candidates.filter(([c]) => c.startsWith(subPrefix)) : candidates;
+        return filtered.length
+            ? filtered.map(([cmd, desc]) => `  ${cmd.padEnd(20)} ${desc}`).join('\n')
+            : '% Unrecognized command';
     }
 
     /**
-     * Perform Cisco-style `Tab` completion on the last token of `input`.
+     * Perform Cisco-style `Tab` completion across the entire command line.
      *
      * @param {string} input
      * @returns {string}
@@ -224,23 +315,58 @@ export class IosSession {
     complete(input) {
         const list = (MODE_HELP[this.mode] || []).map(([cmd]) => cmd);
         const trimmed = input.trimStart();
+        if (!trimmed) {
+            return input;
+        }
         const tokens = trimmed.split(/\s+/);
+        const first = matchKeyword(tokens[0], list);
         if (tokens.length === 1) {
-            const match = matchKeyword(tokens[0], list);
-            return match ? `${match} ` : input;
+            return first ? `${first} ` : input;
         }
-        // Complete common second-word subcommands.
-        const first = matchKeyword(tokens[0], list) || tokens[0].toLowerCase();
-        if (first === 'configure' && tokens.length === 2 && isPrefix(tokens[1], 'terminal')) {
-            return 'configure terminal ';
+        const resolved = [first || tokens[0]];
+
+        const secondDicts = {
+            configure: ['terminal'],
+            show: ['running-config', 'startup-config', 'interfaces', 'ip', 'ipv6', 'arp', 'mac', 'vlan',
+                'spanning-tree', 'access-lists', 'standby', 'port-security', 'etherchannel', 'history', 'version'],
+            copy: ['running-config'],
+            erase: ['startup-config'],
+            line: ['console', 'vty'],
+            banner: ['motd'],
+            service: ['password-encryption'],
+            ip: ['routing', 'route', 'nat', 'dhcp', 'domain-name', 'default-gateway', 'ssh', 'address', 'access-group', 'helper-address', 'ospf'],
+        };
+
+        if (tokens.length >= 2) {
+            const dict2 = secondDicts[resolved[0]];
+            if (dict2) {
+                resolved.push(matchKeyword(tokens[1], dict2) || tokens[1]);
+            } else if (resolved[0] === 'interface') {
+                resolved.push(canonicalInterfaceName(tokens[1]));
+            } else {
+                resolved.push(tokens[1]);
+            }
         }
-        if (first === 'show' && tokens.length === 2) {
-            const sub = matchKeyword(tokens[1], [
-                'running-config', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree', 'access-lists', 'version',
-            ]);
-            return sub ? `show ${sub} ` : input;
+
+        if (tokens.length >= 3) {
+            if (resolved[0] === 'show' && resolved[1] === 'ip') {
+                resolved.push(matchKeyword(tokens[2], ['interface', 'route', 'ospf', 'bgp', 'nat', 'arp']) || tokens[2]);
+            } else if (resolved[0] === 'copy' && resolved[1] === 'running-config') {
+                resolved.push(matchKeyword(tokens[2], ['startup-config', 'tftp']) || tokens[2]);
+            } else {
+                resolved.push(tokens[2]);
+            }
         }
-        return input;
+
+        if (tokens.length >= 4) {
+            if (resolved[0] === 'show' && resolved[1] === 'ip' && resolved[2] === 'interface') {
+                resolved.push(matchKeyword(tokens[3], ['brief']) || tokens[3]);
+            } else {
+                resolved.push(...tokens.slice(3));
+            }
+        }
+
+        return `${resolved.join(' ')} `;
     }
 
     /**
@@ -308,6 +434,9 @@ export class IosSession {
         if (this.mode === 'config-dhcp') {
             return this.execDhcpConfig(tokens);
         }
+        if (this.mode === 'config-line') {
+            return this.execLineConfig(tokens);
+        }
         return '% Invalid mode';
     }
 
@@ -346,7 +475,7 @@ export class IosSession {
      */
     execPrivileged(tokens) {
         const cmd = matchKeyword(tokens[0], [
-            'configure', 'show', 'ping', 'traceroute', 'write', 'copy', 'disable', 'exit',
+            'configure', 'show', 'ping', 'traceroute', 'write', 'copy', 'erase', 'reload', 'disable', 'exit',
         ]);
         if (cmd === 'configure') {
             if (!tokens[1] || isPrefix(tokens[1], 'terminal')) {
@@ -373,8 +502,21 @@ export class IosSession {
                 : `%Error opening tftp://${serverIp}/${filename} (${res.error})`;
         }
         if (cmd === 'write' || (cmd === 'copy' && isPrefix(tokens[1], 'running-config') && isPrefix(tokens[2], 'startup-config'))) {
-            this.startupConfig = generateRunningConfig(this.device);
+            const text = generateRunningConfig(this.device);
+            this.startupConfig = text;
+            const snapshot = this.device.toJSON();
+            delete snapshot.startupConfig;
+            this.device.startupConfig = {text, snapshot};
             return 'Building configuration...\n[OK]';
+        }
+        if (cmd === 'erase' && isPrefix(tokens[1], 'startup-config')) {
+            this.startupConfig = null;
+            this.device.startupConfig = null;
+            return 'Erasing the nvram filesystem will remove all configuration files!\n[OK]\nErase of nvram: complete';
+        }
+        if (cmd === 'reload') {
+            this.reloadDevice();
+            return 'System configuration reloaded.\nPress RETURN to get started!';
         }
         if (cmd === 'disable') {
             this.mode = 'user';
@@ -388,6 +530,54 @@ export class IosSession {
     }
 
     /**
+     * Reload the device from its saved startup-config snapshot (or reset running settings if erased).
+     */
+    reloadDevice() {
+        const saved = this.device.startupConfig;
+        if (saved && saved.snapshot) {
+            const snap = saved.snapshot;
+            this.device.hostname = snap.hostname || this.device.id;
+            this.device.domainName = snap.domainName || null;
+            this.device.bannerMotd = snap.bannerMotd || null;
+            this.device.servicePasswordEncryption = Boolean(snap.servicePasswordEncryption);
+            this.device.defaultGateway = snap.defaultGateway || null;
+            this.device.enableSecret = snap.enableSecret || null;
+            this.device.users = snap.users ? {...snap.users} : {};
+            this.device.syslogServer = snap.syslogServer || null;
+            this.device.staticRoutes = [];
+            for (const r of (snap.staticRoutes || [])) {
+                this.device.addStaticRoute(r.network, r.mask, r.nextHop ?? null, r.iface ?? null, r.ad);
+            }
+            for (const cfg of (snap.interfaces || [])) {
+                const iface = this.device.getInterface(cfg.name);
+                if (iface) {
+                    iface.adminUp = cfg.adminUp !== undefined ? Boolean(cfg.adminUp) : true;
+                    iface.description = cfg.description || '';
+                    if (cfg.ip) {
+                        iface.setIPv4(cfg.ip, cfg.mask ?? cfg.prefix ?? 24);
+                    } else {
+                        iface.ip = null;
+                        iface.mask = null;
+                        iface.prefix = null;
+                    }
+                }
+            }
+        } else {
+            this.device.hostname = this.device.id;
+            this.device.domainName = null;
+            this.device.bannerMotd = null;
+            this.device.servicePasswordEncryption = false;
+            this.device.staticRoutes = [];
+        }
+        this.mode = 'user';
+        this.currentIface = null;
+        this.currentVlan = null;
+        this.currentDhcpPool = null;
+        this.currentLine = null;
+        this.sim.converge();
+    }
+
+    /**
      * Handle Global Configuration (`(config)#`) commands.
      *
      * @param {string[]} tokens
@@ -397,7 +587,7 @@ export class IosSession {
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
         const cmd = matchKeyword(args[0], [
-            'hostname', 'interface', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
+            'hostname', 'interface', 'line', 'banner', 'service', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
             'username', 'enable', 'logging', 'exit', 'end',
         ]);
 
@@ -409,6 +599,39 @@ export class IosSession {
         if (cmd === 'hostname' && args[1]) {
             this.device.hostname = args[1];
             return '';
+        }
+
+        if (cmd === 'service' && isPrefix(args[1], 'password-encryption')) {
+            this.device.servicePasswordEncryption = !negated;
+            return '';
+        }
+
+        if (cmd === 'banner' && isPrefix(args[1], 'motd')) {
+            if (negated) {
+                this.device.bannerMotd = null;
+                return '';
+            }
+            const rest = args.slice(2).join(' ');
+            if (rest.length >= 2) {
+                const delim = rest[0];
+                const endIdx = rest.lastIndexOf(delim);
+                this.device.bannerMotd = endIdx > 0 ? rest.slice(1, endIdx) : rest.slice(1);
+            }
+            return '';
+        }
+
+        if (cmd === 'line' && args[1]) {
+            if (isPrefix(args[1], 'console')) {
+                this.currentLine = 'console';
+                this.mode = 'config-line';
+                return '';
+            }
+            if (isPrefix(args[1], 'vty')) {
+                this.currentLine = 'vty';
+                this.mode = 'config-line';
+                return '';
+            }
+            return `% Invalid line '${args[1]}'`;
         }
 
         if (cmd === 'username' && args[1] && args[3]) {
@@ -462,6 +685,11 @@ export class IosSession {
         }
 
         if (cmd === 'spanning-tree') {
+            if (isPrefix(args[1], 'mode') && args[2]) {
+                this.device.stpMode = args[2].toLowerCase();
+                this.sim.converge();
+                return '';
+            }
             // `spanning-tree vlan 1 priority 4096`
             const prioIdx = args.findIndex((t) => isPrefix(t, 'priority'));
             if (prioIdx >= 0 && args[prioIdx + 1] && /^\d+$/.test(args[prioIdx + 1])) {
@@ -470,6 +698,20 @@ export class IosSession {
                 return '';
             }
             return '% Incomplete spanning-tree command';
+        }
+
+        if (cmd === 'router' && isPrefix(args[1], 'eigrp') && args[2]) {
+            if (negated) {
+                this.device.eigrp = null;
+                this.sim.converge();
+                return '';
+            }
+            if (!this.device.eigrp) {
+                this.device.eigrp = {asNumber: Number(args[2]), networks: [], redistribute: []};
+            }
+            this.activeRouterProto = 'eigrp';
+            this.mode = 'config-router';
+            return '';
         }
 
         if (cmd === 'router' && isPrefix(args[1], 'ospf') && args[2]) {
@@ -538,10 +780,25 @@ export class IosSession {
      * @returns {string}
      */
     execGlobalIp(args, negated) {
-        const sub = matchKeyword(args[0], ['routing', 'route', 'nat', 'dhcp', 'ssh']);
+        const sub = matchKeyword(args[0], ['routing', 'route', 'nat', 'dhcp', 'ssh', 'domain-name', 'default-gateway']);
         if (sub === 'ssh') {
             this.device.sshEnabled = !negated;
             return '';
+        }
+        if (sub === 'domain-name') {
+            this.device.domainName = negated ? null : (args[1] || null);
+            return '';
+        }
+        if (sub === 'default-gateway') {
+            if (negated) {
+                this.device.defaultGateway = null;
+                return '';
+            }
+            if (args[1] && parseIPv4(args[1]) !== null) {
+                this.device.defaultGateway = args[1];
+                return '';
+            }
+            return '% Invalid IP address for default-gateway';
         }
         if (sub === 'routing') {
             this.device.ipRouting = !negated;
@@ -1017,6 +1274,53 @@ export class IosSession {
     }
 
     /**
+     * Handle line configuration (`(config-line)#`) commands.
+     *
+     * @param {string[]} tokens
+     * @returns {string}
+     */
+    execLineConfig(tokens) {
+        const negated = tokens[0].toLowerCase() === 'no';
+        const args = negated ? tokens.slice(1) : tokens;
+        const cmd = matchKeyword(args[0], ['password', 'login', 'transport', 'logging', 'exit', 'end']);
+        const target = this.currentLine === 'vty' ? this.device.lines.vty : this.device.lines.console;
+        if (cmd === 'exit') {
+            this.currentLine = null;
+            this.mode = 'config';
+            return '';
+        }
+        if (cmd === 'end') {
+            this.currentLine = null;
+            this.mode = 'priv';
+            return '';
+        }
+        if (cmd === 'password') {
+            target.password = negated ? null : (args[1] || null);
+            return '';
+        }
+        if (cmd === 'login') {
+            if (args[1] && isPrefix(args[1], 'local')) {
+                target.loginLocal = !negated;
+            } else {
+                target.login = !negated;
+            }
+            return '';
+        }
+        if (cmd === 'transport' && isPrefix(args[1], 'input') && this.currentLine === 'vty') {
+            target.transportInput = negated ? ['none'] : args.slice(2).map((t) => t.toLowerCase());
+            if (target.transportInput.includes('ssh') || target.transportInput.includes('all')) {
+                this.device.sshEnabled = true;
+            }
+            return '';
+        }
+        if (cmd === 'logging' && isPrefix(args[1], 'synchronous')) {
+            target.loggingSync = !negated;
+            return '';
+        }
+        return `% Invalid input detected at '${tokens[0]}'`;
+    }
+
+    /**
      * Handle `show ...` commands.
      *
      * @param {string[]} args
@@ -1024,9 +1328,69 @@ export class IosSession {
      */
     handleShow(args) {
         const sub = matchKeyword(args[0], [
-            'running-config', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree',
-            'access-lists', 'standby', 'port-security', 'etherchannel', 'version',
+            'running-config', 'startup-config', 'interfaces', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree',
+            'access-lists', 'standby', 'vrrp', 'cdp', 'lldp', 'port-security', 'etherchannel', 'history', 'version',
         ]);
+
+        if (sub === 'vrrp') {
+            const lines = ['Interface            Grp  Pri  State    Virtual IP'];
+            for (const iface of this.device.interfaces.values()) {
+                if (iface.vrrp?.virtualIp) {
+                    lines.push(
+                        `${iface.name.padEnd(21)}${String(iface.vrrp.group).padEnd(5)}`
+                        + `${String(iface.vrrp.priority).padEnd(5)}${String(iface.vrrp.state).padEnd(9)}${iface.vrrp.virtualIp}`
+                    );
+                }
+            }
+            return lines.join('\n');
+        }
+
+        if (sub === 'cdp' || sub === 'lldp') {
+            const list = sub === 'cdp' ? (this.device.cdpNeighbors || []) : (this.device.lldpNeighbors || []);
+            const lines = ['Device ID        Local Intrfce     Holdtme    Capability  Platform     Port ID'];
+            for (const n of list) {
+                lines.push(
+                    `${n.deviceId.padEnd(17)}${n.localIface.padEnd(18)}${String(n.holdtime).padEnd(11)}`
+                    + `${n.capability.padEnd(12)}${n.platform.padEnd(13)}${n.portId}`
+                );
+            }
+            return lines.join('\n');
+        }
+
+        if (sub === 'startup-config') {
+            const text = this.device.startupConfig?.text || this.startupConfig;
+            return text || 'startup-config is not present';
+        }
+
+        if (sub === 'history') {
+            return this.history.map((h) => `  ${h}`).join('\n');
+        }
+
+        if (sub === 'interfaces') {
+            const filterName = args[1] ? canonicalInterfaceName(args.slice(1).join('')) : null;
+            const list = filterName
+                ? [this.device.getInterface(filterName)].filter(Boolean)
+                : Array.from(this.device.interfaces.values());
+            if (list.length === 0) {
+                return `% Invalid interface '${args.slice(1).join(' ')}'`;
+            }
+            const lines = [];
+            for (const iface of list) {
+                const up = this.sim.isLinkUp(this.device, iface);
+                const status = !iface.adminUp ? 'administratively down' : (up ? 'up' : 'down');
+                const proto = up ? 'up' : 'down';
+                lines.push(`${iface.name} is ${status}, line protocol is ${proto}`);
+                lines.push(`  Hardware is ${iface.media === 'serial' ? 'HD64570' : 'NetLab NIC'}, address is ${formatCiscoMac(iface.mac)}`);
+                if (iface.description) {
+                    lines.push(`  Description: ${iface.description}`);
+                }
+                if (iface.ip && iface.prefix) {
+                    lines.push(`  Internet address is ${iface.ip}/${iface.prefix}`);
+                }
+                lines.push(`  MTU 1500 bytes, BW ${(iface.speed || 100) * 1000} Kbit, Full-duplex, ${iface.speed || 100}Mb/s`);
+            }
+            return lines.join('\n');
+        }
 
         if (sub === 'standby') {
             const lines = ['Interface            Grp  Pri  State    Virtual IP'];
@@ -1082,7 +1446,14 @@ export class IosSession {
         }
 
         if (sub === 'ip') {
-            const sub2 = matchKeyword(args[1], ['interface', 'route', 'ospf', 'bgp', 'nat', 'arp']);
+            const sub2 = matchKeyword(args[1], ['interface', 'route', 'ospf', 'eigrp', 'bgp', 'nat', 'arp']);
+            if (sub2 === 'eigrp') {
+                const lines = ['EIGRP-IPv4 Neighbors for AS(' + (this.device.eigrp?.asNumber || '-') + ')', 'Address         Interface'];
+                for (const n of (this.device.eigrpNeighbors || [])) {
+                    lines.push(`${n.address.padEnd(16)}${n.iface}`);
+                }
+                return lines.join('\n');
+            }
             if (sub2 === 'bgp') {
                 const lines = ['BGP table (AS ' + (this.device.bgp?.asNumber || '-') + ')', 'Neighbor        AS      State'];
                 for (const p of (this.device.bgpPeers || [])) {
@@ -1210,7 +1581,7 @@ export class IosSession {
     }
 
     /**
-     * Handle `ping <ip>` from IOS EXEC mode.
+     * Handle `ping <ip> [repeat <n>] [source <ip|iface>] [size <bytes>]` from IOS EXEC mode.
      *
      * @param {string[]} args
      * @returns {string}
@@ -1218,15 +1589,31 @@ export class IosSession {
     handlePing(args) {
         const target = args[0];
         if (!target) {
-            return '% Incomplete command: ping <ip>';
+            return '% Incomplete command: ping <ip> [repeat <n>] [source <ip|iface>] [size <bytes>]';
+        }
+        let count = 5;
+        let size = 100;
+        let source = null;
+        for (let i = 1; i < args.length; i++) {
+            if (isPrefix(args[i], 'repeat') && args[i + 1] && /^\d+$/.test(args[i + 1])) {
+                count = Math.max(1, Math.min(20, Number(args[i + 1])));
+                i++;
+            } else if (isPrefix(args[i], 'size') && args[i + 1] && /^\d+$/.test(args[i + 1])) {
+                size = Number(args[i + 1]);
+                i++;
+            } else if (isPrefix(args[i], 'source') && args[i + 1]) {
+                source = args[i + 1];
+                i++;
+            }
         }
         const isV6 = parseIPv6(target) !== null;
         const res = isV6
-            ? this.sim.ping6(this.device.id, target, {count: 5})
-            : this.sim.ping(this.device.id, target, {count: 5});
+            ? this.sim.ping6(this.device.id, target, {count})
+            : this.sim.ping(this.device.id, target, {count, source});
         const symbols = res.replies.map((r) => (r.status === 'reply' ? '!' : (r.status === 'unreachable' ? 'U' : '.'))).join('');
         const pct = Math.round((res.received / (res.sent || 1)) * 100);
-        return `Sending ${res.sent} ICMP Echoes to ${target}:\n${symbols}\nSuccess rate is ${pct} percent (${res.received}/${res.sent})`;
+        const srcInfo = source ? `, source ${source}` : '';
+        return `Sending ${res.sent}, ${size}-byte ICMP Echoes to ${target}${srcInfo}:\n${symbols}\nSuccess rate is ${pct} percent (${res.received}/${res.sent})`;
     }
 
     /**

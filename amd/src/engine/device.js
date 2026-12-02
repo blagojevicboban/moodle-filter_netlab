@@ -65,7 +65,101 @@ export const CABLE_TYPES = Object.freeze({
 export const ADMIN_DISTANCE = Object.freeze({
     CONNECTED: 0,
     STATIC: 1,
+    EIGRP: 90,
     OSPF: 110,
+    RIP: 120,
+    EBGP: 20,
+});
+
+export const HARDWARE_MODULES = Object.freeze({
+    'HWIC-2T': {
+        label: 'HWIC-2T (2x Serial WAN)',
+        ports: (slot) => [
+            {name: `Serial0/${slot}/0`, speed: 1.544, media: 'serial', adminUp: false},
+            {name: `Serial0/${slot}/1`, speed: 1.544, media: 'serial', adminUp: false},
+        ],
+    },
+    'HWIC-4ESW': {
+        label: 'HWIC-4ESW (4x FastEthernet Switchport)',
+        ports: (slot) => [
+            {name: `FastEthernet0/${slot}/0`, speed: 100, media: 'copper', mode: 'access'},
+            {name: `FastEthernet0/${slot}/1`, speed: 100, media: 'copper', mode: 'access'},
+            {name: `FastEthernet0/${slot}/2`, speed: 100, media: 'copper', mode: 'access'},
+            {name: `FastEthernet0/${slot}/3`, speed: 100, media: 'copper', mode: 'access'},
+        ],
+    },
+    'GLC-SX-MMD': {
+        label: 'GLC-SX-MMD (1x Gigabit Fiber SFP)',
+        ports: (slot) => [
+            {name: `GigabitEthernet0/${slot}/0`, speed: 1000, media: 'fiber', adminUp: false},
+        ],
+    },
+    'WIC-1ENET': {
+        label: 'WIC-1ENET (1x Copper Ethernet)',
+        ports: (slot) => [
+            {name: `FastEthernet0/${slot}/0`, speed: 100, media: 'copper', adminUp: false},
+        ],
+    },
+});
+
+export const DEVICE_MODELS = Object.freeze({
+    router: {
+        '2911': {
+            label: 'Cisco 2911 (3x Gi, 2x Ser, 2 Slots)',
+            slots: 2,
+            allowedModules: ['HWIC-2T', 'HWIC-4ESW', 'GLC-SX-MMD', 'WIC-1ENET'],
+            ports: [
+                {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'Serial0/0/0', speed: 1.544, media: 'serial', adminUp: false},
+                {name: 'Serial0/0/1', speed: 1.544, media: 'serial', adminUp: false},
+            ],
+        },
+        '1941': {
+            label: 'Cisco 1941 (2x Gi, 2 Slots)',
+            slots: 2,
+            allowedModules: ['HWIC-2T', 'HWIC-4ESW', 'GLC-SX-MMD', 'WIC-1ENET'],
+            ports: [
+                {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: false},
+            ],
+        },
+        '4321': {
+            label: 'Cisco ISR 4321 (2x Gi, 1x Fiber, 2 Slots)',
+            slots: 2,
+            allowedModules: ['HWIC-2T', 'GLC-SX-MMD', 'WIC-1ENET'],
+            ports: [
+                {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: false},
+                {name: 'GigabitEthernet0/2', speed: 1000, media: 'fiber', adminUp: false},
+            ],
+        },
+    },
+    switch: {
+        '2960-24TT': {
+            label: 'Cisco 2960-24TT (24x Fa, 2x Gi, 1 SFP Slot)',
+            slots: 1,
+            allowedModules: ['GLC-SX-MMD'],
+            ports: [
+                ...Array.from({length: 24}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper', mode: 'access'})),
+                {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', mode: 'access'},
+                {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', mode: 'access'},
+            ],
+        },
+    },
+    l3switch: {
+        '3560-24PS': {
+            label: 'Cisco 3560-24PS (L3, 24x Fa, 2x Gi, 2 SFP Slots)',
+            slots: 2,
+            allowedModules: ['GLC-SX-MMD'],
+            ports: [
+                ...Array.from({length: 24}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper', mode: 'access'})),
+                {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', mode: 'access'},
+                {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', mode: 'access'},
+            ],
+        },
+    },
 });
 
 const DEFAULT_PORTS = {
@@ -227,6 +321,19 @@ export class NetworkInterface {
             state: 'Init',
             virtualMac: null,
         } : null;
+        this.vrrp = opts.vrrp ? {
+            group: opts.vrrp.group ?? 1,
+            virtualIp: opts.vrrp.virtualIp || null,
+            priority: opts.vrrp.priority ?? 100,
+            state: 'Init',
+            virtualMac: null,
+        } : null;
+        this.portfast = Boolean(opts.portfast);
+        this.bpduGuard = Boolean(opts.bpduGuard);
+        this.bpduErrDisabled = false;
+        this.ipv6Autoconfig = Boolean(opts.ipv6Autoconfig);
+        this.ipv6AclIn = opts.ipv6AclIn ? String(opts.ipv6AclIn) : null;
+        this.ipv6AclOut = opts.ipv6AclOut ? String(opts.ipv6AclOut) : null;
         this.portSecurity = opts.portSecurity ? {
             enabled: opts.portSecurity.enabled !== false,
             maximum: opts.portSecurity.maximum ?? 1,
@@ -383,6 +490,13 @@ export class Device {
         this.id = opts.id;
         this.hostname = opts.hostname || opts.id;
         this.type = opts.type || DEVICE_TYPES.PC;
+        const typeModels = DEVICE_MODELS[this.type] || null;
+        const defaultModels = {router: '2911', switch: '2960-24TT', l3switch: '3560-24PS'};
+        const defaultModel = defaultModels[this.type] || (typeModels ? Object.keys(typeModels)[0] : null);
+        this.model = opts.model || defaultModel;
+        const modelDef = (typeModels && this.model && typeModels[this.model]) ? typeModels[this.model] : null;
+        this.slotCount = modelDef ? modelDef.slots : 0;
+        this.modules = {};
         this.x = opts.x ?? 0;
         this.y = opts.y ?? 0;
         this.locked = Boolean(opts.locked);
@@ -397,10 +511,15 @@ export class Device {
 
         // Interfaces.
         this.interfaces = new Map();
-        const portDefs = opts.ports || DEFAULT_PORTS[this.type] || DEFAULT_PORTS.pc;
+        const portDefs = opts.ports || (modelDef ? modelDef.ports : null) || DEFAULT_PORTS[this.type] || DEFAULT_PORTS.pc;
         for (const def of portDefs) {
             const iface = new NetworkInterface(def);
             this.interfaces.set(iface.name, iface);
+        }
+
+        // Restore installed hardware modules (slots 1..slotCount).
+        if (opts.modules && typeof opts.modules === 'object') {
+            this.restoreModules(opts.modules);
         }
 
         // Apply any explicit interface overrides from opts.interfaces.
@@ -470,6 +589,24 @@ export class Device {
                             virtualMac: null,
                         } : null;
                     }
+                    if (cfg.vrrp !== undefined) {
+                        existing.vrrp = cfg.vrrp ? {
+                            group: cfg.vrrp.group ?? 1,
+                            virtualIp: cfg.vrrp.virtualIp || null,
+                            priority: cfg.vrrp.priority ?? 100,
+                            state: 'Init',
+                            virtualMac: null,
+                        } : null;
+                    }
+                    if (cfg.portfast !== undefined) {
+                        existing.portfast = Boolean(cfg.portfast);
+                    }
+                    if (cfg.bpduGuard !== undefined) {
+                        existing.bpduGuard = Boolean(cfg.bpduGuard);
+                    }
+                    if (cfg.ipv6Autoconfig !== undefined) {
+                        existing.ipv6Autoconfig = Boolean(cfg.ipv6Autoconfig);
+                    }
                     if (cfg.portSecurity !== undefined) {
                         existing.portSecurity = cfg.portSecurity ? {
                             enabled: cfg.portSecurity.enabled !== false,
@@ -518,9 +655,33 @@ export class Device {
 
         // STP settings.
         this.stpEnabled = opts.stpEnabled !== undefined ? Boolean(opts.stpEnabled) : true;
+        this.stpMode = opts.stpMode || 'pvst'; // 'pvst' | 'rapid-pvst'
         this.stpPriority = opts.stpPriority ?? 32768;
         this.bridgeMac = opts.bridgeMac ? normalizeMac(opts.bridgeMac) : null;
         this.stpStatus = null;
+        this.cdpNeighbors = [];
+        this.lldpNeighbors = [];
+
+        // EIGRP configuration & runtime neighbors.
+        this.eigrp = opts.eigrp ? {
+            asNumber: Number(opts.eigrp.asNumber),
+            networks: Array.isArray(opts.eigrp.networks) ? opts.eigrp.networks.map((n) => (typeof n === 'string' ? {network: n} : {...n})) : [],
+            redistribute: Array.isArray(opts.eigrp.redistribute) ? [...opts.eigrp.redistribute] : [],
+        } : null;
+        this.eigrpNeighbors = [];
+
+        // OSPFv3 & IPv6 dynamic routes / ACLs.
+        this.ospfv3 = opts.ospfv3 ? {processId: opts.ospfv3.processId ?? 1} : null;
+        this.ipv6DynamicRoutes = [];
+        this.ipv6Acls = new Map();
+        if (opts.ipv6Acls) {
+            const list = Array.isArray(opts.ipv6Acls)
+                ? opts.ipv6Acls
+                : Object.entries(opts.ipv6Acls).map(([id, a]) => ({id, ...a}));
+            for (const a of list) {
+                this.ipv6Acls.set(String(a.id), {id: String(a.id), rules: Array.isArray(a.rules) ? [...a.rules] : []});
+            }
+        }
 
         // OSPFv2 configuration & runtime neighbors.
         this.ospf = opts.ospf ? {
@@ -593,6 +754,14 @@ export class Device {
         this.sshEnabled = Boolean(opts.sshEnabled);
         this.enableSecret = opts.enableSecret || null;
         this.users = opts.users ? {...opts.users} : {};
+        this.domainName = opts.domainName || null;
+        this.bannerMotd = opts.bannerMotd || null;
+        this.servicePasswordEncryption = Boolean(opts.servicePasswordEncryption);
+        this.lines = opts.lines ? JSON.parse(JSON.stringify(opts.lines)) : {
+            console: {password: null, login: false, loggingSync: false},
+            vty: {password: null, login: false, loginLocal: false, transportInput: ['ssh'], loggingSync: false},
+        };
+        this.startupConfig = opts.startupConfig ? JSON.parse(JSON.stringify(opts.startupConfig)) : null;
 
         // RIPv2, eBGP, Syslog, TFTP, Mail, and Sniffer capture state.
         this.rip = opts.rip ? {
@@ -1080,6 +1249,12 @@ export class Device {
                 networkBig: parseIPv6(r.network),
             });
         }
+        for (const r of (this.ipv6DynamicRoutes || [])) {
+            routes.push({
+                ...r,
+                networkBig: r.networkBig ?? parseIPv6(r.network),
+            });
+        }
 
         let best = null;
         for (const r of routes) {
@@ -1157,6 +1332,88 @@ export class Device {
     }
 
     /**
+     * Restore installed hardware expansion modules from serialized JSON.
+     *
+     * @param {object} modulesMap
+     */
+    restoreModules(modulesMap) {
+        for (const [slotKey, modName] of Object.entries(modulesMap)) {
+            const mod = HARDWARE_MODULES[modName];
+            if (!mod) {
+                continue;
+            }
+            const slotNum = Number(slotKey);
+            this.modules[slotNum] = modName;
+            for (const pdef of mod.ports(slotNum)) {
+                const canon = canonicalInterfaceName(pdef.name);
+                if (!this.interfaces.has(canon)) {
+                    this.interfaces.set(canon, new NetworkInterface(pdef));
+                }
+            }
+        }
+    }
+
+    /**
+     * Install a hardware expansion module into a slot (device must be powered OFF, like Packet Tracer).
+     *
+     * @param {number} slotNum 1-based slot index
+     * @param {string} moduleName Key in HARDWARE_MODULES
+     * @returns {{ok: boolean, error?: string, addedPorts?: string[]}}
+     */
+    installModule(slotNum, moduleName) {
+        if (this.poweredOn) {
+            return {ok: false, error: 'Cannot install module while device is powered ON. Power off first.'};
+        }
+        const mod = HARDWARE_MODULES[moduleName];
+        if (!mod) {
+            return {ok: false, error: `Unknown module: ${moduleName}`};
+        }
+        if (slotNum < 1 || slotNum > Math.max(this.slotCount, 2)) {
+            return {ok: false, error: `Invalid slot ${slotNum}`};
+        }
+        if (this.modules[slotNum]) {
+            this.removeModule(slotNum);
+        }
+        this.modules[slotNum] = moduleName;
+        const addedPorts = [];
+        for (const pdef of mod.ports(slotNum)) {
+            const iface = new NetworkInterface(pdef);
+            this.interfaces.set(iface.name, iface);
+            addedPorts.push(iface.name);
+        }
+        return {ok: true, addedPorts};
+    }
+
+    /**
+     * Remove a hardware expansion module from a slot (device must be powered OFF).
+     *
+     * @param {number} slotNum
+     * @returns {{ok: boolean, error?: string}}
+     */
+    removeModule(slotNum) {
+        if (this.poweredOn) {
+            return {ok: false, error: 'Cannot remove module while device is powered ON. Power off first.'};
+        }
+        const modName = this.modules[slotNum];
+        if (!modName) {
+            return {ok: true};
+        }
+        const mod = HARDWARE_MODULES[modName];
+        if (mod) {
+            for (const pdef of mod.ports(slotNum)) {
+                const canon = canonicalInterfaceName(pdef.name);
+                const iface = this.interfaces.get(canon);
+                if (iface && iface.linkId) {
+                    return {ok: false, error: `Disconnect cable from ${canon} before removing module.`};
+                }
+                this.interfaces.delete(canon);
+            }
+        }
+        delete this.modules[slotNum];
+        return {ok: true};
+    }
+
+    /**
      * Serialize device state into netlab/v1 JSON format.
      *
      * @returns {object}
@@ -1166,6 +1423,8 @@ export class Device {
             id: this.id,
             hostname: this.hostname,
             type: this.type,
+            ...(this.model ? {model: this.model} : {}),
+            ...(Object.keys(this.modules).length > 0 ? {modules: {...this.modules}} : {}),
             x: this.x,
             y: this.y,
             locked: this.locked,
@@ -1237,6 +1496,22 @@ export class Device {
         }
         if (Object.keys(this.users).length > 0) {
             out.users = {...this.users};
+        }
+        if (this.domainName) {
+            out.domainName = this.domainName;
+        }
+        if (this.bannerMotd) {
+            out.bannerMotd = this.bannerMotd;
+        }
+        if (this.servicePasswordEncryption) {
+            out.servicePasswordEncryption = true;
+        }
+        if (this.lines && (this.lines.console?.password || this.lines.console?.login
+            || this.lines.vty?.password || this.lines.vty?.login || this.lines.vty?.loginLocal)) {
+            out.lines = JSON.parse(JSON.stringify(this.lines));
+        }
+        if (this.startupConfig) {
+            out.startupConfig = JSON.parse(JSON.stringify(this.startupConfig));
         }
         if (this.rip) {
             out.rip = {...this.rip};

@@ -39,6 +39,14 @@ import {convergeStp} from './protocols/stp.js';
 import {convergeOspf} from './protocols/ospf.js';
 import {convergeHsrp} from './protocols/hsrp.js';
 import {convergeBgp, convergeRip} from './protocols/rip_bgp.js';
+import {
+    convergeBpduGuard,
+    convergeCdpLldp,
+    convergeEigrp,
+    convergeIPv6Ext,
+    convergeOspfExt,
+    convergeVrrp,
+} from './protocols/ccna_ext.js';
 import {evaluateAcl} from './protocols/acl.js';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat.js';
 import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services.js';
@@ -118,6 +126,8 @@ export class NetworkSimulator {
         };
         /** @type {Map<string, Device>} */
         this.devices = new Map();
+        /** @type {Array<{id: string, x: number, y: number, text: string}>} */
+        this.notes = Array.isArray(options.notes) ? options.notes.map((n) => ({...n})) : [];
         /** @type {Map<string, object>} */
         this.links = new Map();
         this.zones = Array.isArray(options.zones) ? [...options.zones] : [];
@@ -251,12 +261,18 @@ export class NetworkSimulator {
      */
     converge() {
         this.convergeWireless();
+        convergeBpduGuard(this);
         const stp = convergeStp(this);
         convergeOspf(this);
+        convergeOspfExt(this);
+        convergeEigrp(this);
         convergeRip(this);
         convergeBgp(this);
+        convergeIPv6Ext(this);
+        convergeCdpLldp(this);
         const hsrp = convergeHsrp(this);
-        return {stp, hsrp};
+        const vrrp = convergeVrrp(this);
+        return {stp, hsrp, vrrp};
     }
 
     /**
@@ -332,7 +348,7 @@ export class NetworkSimulator {
      * @returns {boolean}
      */
     isLinkUp(device, iface) {
-        if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled) {
+        if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled || iface.bpduErrDisabled) {
             return false;
         }
         // Router-on-a-Stick subinterface inherits physical link state from its parent interface.
@@ -2380,6 +2396,7 @@ export class NetworkSimulator {
             schema: 'netlab/v1',
             settings: {...this.settings},
             zones: [...this.zones],
+            ...(this.notes.length > 0 ? {notes: this.notes.map((n) => ({...n}))} : {}),
             devices: Array.from(this.devices.values()).map((d) => d.toJSON()),
             links: Array.from(this.links.values())
                 .filter((l) => l.cable !== CABLE_TYPES.WIRELESS)
@@ -2403,6 +2420,7 @@ export class NetworkSimulator {
         const sim = new NetworkSimulator({
             ...(json.settings || {}),
             zones: json.zones || [],
+            notes: json.notes || [],
         });
         for (const devSpec of (json.devices || [])) {
             sim.addDevice(devSpec);

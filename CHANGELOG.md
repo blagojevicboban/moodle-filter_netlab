@@ -1,15 +1,18 @@
-# Changelog
+# Changelog — filter_netlab
 
-## 0.3.0 (2026-12-02)
-- Added **RIPv2** (Bellman-Ford hop count, AD 120) and **eBGP** (Autonomous Systems, AS-Path loop prevention, AD 20) dynamic routing engines (`router rip`, `router bgp`, `show ip bgp`).
-- Added **GRE Tunnel** (`Tunnel0`) encapsulation & decapsulation across ISP networks without private routes, visible in Simulation Mode.
-- Added **Syslog** (UDP/514, `logging host`), **TFTP** (UDP/69, `copy running-config tftp`), **Email (SMTP/25 & POP3/110)** (`mail send` / `mail inbox`), and inline **Packet Sniffer** (`sniffer` device with live capture table).
-- Added 4 new lab presets (#19–#22, 22 total), grading assertions (`bgp_peer`, `tftp_file`, `sniffer_captured`), and 32 passing unit tests.
+## 0.4.0 - 2026-12-02 (stable)
+- **Grading engine**: added 10 new assertion types (`config_line`, `acl`, `static_route`, `etherchannel`, `port_security`, `rip_config`, `nat_config`, `gre_tunnel`, `device_count`, `link_count`) — 28 total.
+- **IOS CLI & Config**: added `show interfaces`, `show startup-config`, `show history`, `reload`, `erase startup-config`, `line console/vty` mode, `banner motd`, `service password-encryption`, `ip domain-name`, `ip default-gateway`, extended `ping` (`repeat`/`size`/`source`), multi-word `?` help, full-line `Tab` completion, complete `running-config` output (RIP, BGP, HSRP, EtherChannel, Port Security, GRE, `username`, `logging`, `line`), and persistent `startup-config` snapshots.
+- **Workspace & Hardware**: Packet Tracer-style port picker when cabling, device model catalog (`1941`, `2911`, `4321`, `2960-24TT`, `3560-24PS`), Physical tab with hot-swap-protected expansion modules (`HWIC-2T`, `HWIC-4ESW`, `GLC-SX-MMD`, `WIC-1ENET`), full device toolbar (`L3 Switch`, `Hub`, `Laptop`, `Phone`, `Cloud`, `Fiber`), Undo/Redo, Zoom/Pan, canvas notes, JSON import, keyboard navigation/ARIA, and localized preset titles.
+- **CCNA & IPv6 Protocols**: EIGRP (AD 90 + static redistribution), VRRP Master/Backup failover, CDP and LLDP neighbor tables, RSTP (`rapid-pvst`) + PortFast + BPDU Guard (`err-disabled`), OSPF DR/BDR & `O E2` redistribution, IPv6 SLAAC/RA autoconfiguration, and OSPFv3 dynamic routing.
+- **Simulation Mode**: Complex PDU launcher, PDU Pass/Fail scenario list, playback speed selector (`0.5x`–`4x`), structured OSI Layer 1–7 inspector, and device event filter.
+- Expanded CI matrix to 5 Moodle/PHP/DB combinations (Moodle 4.5 to 5.3, MariaDB and PostgreSQL).
 
-## 0.2.0 (2026-12-02)
-- Added **Wi-Fi / Wireless** (`ap`, `smartphone`, SSID + Open/WPA2-PSK, dynamic wireless links, DHCP over Wi-Fi).
-- Added **HSRP** Active/Standby gateway redundancy, **EtherChannel (LACP)**, **Switch Port Security** (sticky + `err-disabled`), and **SSH** over TCP/22.
-- Added Power ON/OFF toggle, Simulation Mode protocol filter checkboxes, and JSON/SVG export buttons.
+## 0.3.0 - 2026-12-02 (stable)
+- Added RIPv2, eBGP, GRE Tunnel, inline Packet Sniffer, Syslog, TFTP, and SMTP/POP3 Email (22 presets).
 
-## 0.1.0 (2026-12-02)
-- Initial release of `filter_netlab`, `tiny_netlab`, and `qtype_netlab` with L1–L7 simulator, GUI + Network OS CLI, Simulation Mode, 14 presets, and deterministic Grading Engine with partial credit and VLSM checks.
+## 0.2.0 - 2026-12-01 (stable)
+- Added Wi-Fi (WPA2-PSK), HSRP, EtherChannel (LACP), Port Security, and SSH.
+
+## 0.1.0 - 2026-12-01 (stable)
+- Initial release of client-side L1–L7 network simulator filter with 14 CCNA presets.

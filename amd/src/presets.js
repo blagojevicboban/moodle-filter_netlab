@@ -829,3 +829,47 @@ export const NETLAB_PRESETS = {
         },
     },
 };
+
+const PRESET_TITLES_EN = {
+    basic_lan: 'Basic LAN (Switch + 3 PCs)',
+    static_routing: 'Static Routing (2 Routers, 3 Networks)',
+    vlsm_three_subnets: 'VLSM Subnetting (/26, /27, /30)',
+    vlan_trunk_two_switches: 'VLAN + 802.1Q Trunk (2 Switches)',
+    router_on_a_stick: 'VLAN + Router-on-a-Stick',
+    l3_switch_svi: 'L3 Switch Inter-VLAN Routing (SVI)',
+    stp_triangle: 'STP (802.1D) Loop Prevention',
+    ospf_triangle: 'OSPFv2 Dynamic Routing (3 Routers)',
+    nat_pat_isp: 'NAT / PAT Overload to ISP',
+    extended_acl_http: 'Extended ACL (Block HTTP, Allow Ping)',
+    dhcp_dns_http_acl: 'DHCP Relay + DNS + HTTP + ACL',
+    ipv6_dual_stack: 'IPv6 Dual-Stack + NDP + EUI-64',
+    troubleshooting_lab: 'Troubleshooting Lab 1 (Router & Gateway)',
+    troubleshooting_vlan: 'Troubleshooting Lab 2 (VLAN & Trunk)',
+    wifi_wpa2_dhcp: 'Wi-Fi (WPA2-PSK) + DHCP + Web Server',
+    hsrp_failover: 'HSRP Gateway Redundancy (Active/Standby)',
+    etherchannel_lacp: 'EtherChannel (LACP) Link Aggregation',
+    port_security_ssh: 'Port Security + SSH Management',
+    ripv2_chain: 'RIPv2 Dynamic Routing (Hop Count)',
+    ebgp_two_as: 'eBGP Between Two Autonomous Systems',
+    gre_tunnel_isp: 'GRE Tunnel (Site-to-Site over ISP)',
+    syslog_tftp_mail_sniffer: 'Packet Sniffer + Syslog + TFTP + Email',
+};
+
+/**
+ * Return a localized preset title (Serbian for `sr*` pages, English otherwise).
+ *
+ * @param {string} key
+ * @param {string} [lang]
+ * @returns {string}
+ */
+export function getPresetTitle(key, lang) {
+    const activeLang = (lang || (typeof document !== 'undefined' ? document.documentElement?.lang : '') || 'en').toLowerCase();
+    const preset = NETLAB_PRESETS[key];
+    if (!preset) {
+        return key;
+    }
+    if (activeLang.startsWith('sr')) {
+        return preset.title;
+    }
+    return PRESET_TITLES_EN[key] || preset.title;
+}
