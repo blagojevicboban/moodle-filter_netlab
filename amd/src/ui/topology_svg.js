@@ -22,6 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {str} from '../strings.js';
+
 /* eslint-disable quote-props, max-len, no-nested-ternary, complexity */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -141,7 +143,7 @@ export class TopologyCanvas {
         this.view = {x: 0, y: 0, w: 960, h: 520};
         this.svg.setAttribute('tabindex', '0');
         this.svg.setAttribute('role', 'application');
-        this.svg.setAttribute('aria-label', 'NetLab network topology canvas');
+        this.svg.setAttribute('aria-label', str('ui_netlab_network_topology_canvas'));
         this.applyViewBox();
 
         this.zonesLayer = svgEl('g', {class: 'netlab-layer-zones'});
@@ -234,7 +236,7 @@ export class TopologyCanvas {
             lines.push(`GW6: ${dev.ipv6DefaultGateway}`);
         }
         if (dev.stpStatus?.isRoot) {
-            lines.push(`STP: Root Bridge (prio ${dev.stpPriority})`);
+            lines.push(str('ui_stp_root_bridge_prio', {stpPriority: dev.stpPriority}));
         }
         for (const iface of dev.interfaces.values()) {
             if (dev.isSwitch() && !iface.linkId && !iface.isSvi) {

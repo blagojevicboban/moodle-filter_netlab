@@ -148,7 +148,7 @@ Teaching computer networking traditionally requires either expensive physical ra
 ---
 
 ## 4. Classroom Organization & 90-Minute Lab Workflow
-1. **0–15 min (Concept & Simulation Mode):** Project one of the 14 presets in *Simulation Mode* and step through the packet headers together.
+1. **0–15 min (Concept & Simulation Mode):** Project one of the 22 presets in *Simulation Mode* and step through the packet headers together.
 2. **15–55 min (Guided Practice in Moodle Page):** Students explore the embedded lab, inspect `show` outputs, and test breaking/fixing links.
 3. **55–85 min (Auto-Graded Quiz Assessment):** Students solve a `qtype_netlab` troubleshooting or VLSM task with immediate per-assertion feedback.
 4. **85–90 min (Debrief):** Review common drop reasons from the Simulation Event List.

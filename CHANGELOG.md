@@ -1,5 +1,11 @@
 # Changelog — filter_netlab
 
+## 0.4.1 - 2026-12-02 (stable)
+- All texts of the workspace (toolbar, tool hints, status messages, inspector, simulation panel, dialogs) are language strings in `lang/en`, `lang/sr_lt` and `lang/sr_cr`; the English text is also the fallback of the standalone demo.
+- The new `filter_netlab/langload` module loads them; `tiny_netlab` and `qtype_netlab` use it before they build a workspace.
+- Removed the emoji from the toolbar buttons.
+- Added `tests/js/strings.test.mjs`: every string used by the workspace exists in all three languages with the same placeholders.
+
 ## 0.4.0 - 2026-12-02 (stable)
 - **Grading engine**: added 10 new assertion types (`config_line`, `acl`, `static_route`, `etherchannel`, `port_security`, `rip_config`, `nat_config`, `gre_tunnel`, `device_count`, `link_count`) — 28 total.
 - **IOS CLI & Config**: added `show interfaces`, `show startup-config`, `show history`, `reload`, `erase startup-config`, `line console/vty` mode, `banner motd`, `service password-encryption`, `ip domain-name`, `ip default-gateway`, extended `ping` (`repeat`/`size`/`source`), multi-word `?` help, full-line `Tab` completion, complete `running-config` output (RIP, BGP, HSRP, EtherChannel, Port Security, GRE, `username`, `logging`, `line`), and persistent `startup-config` snapshots.

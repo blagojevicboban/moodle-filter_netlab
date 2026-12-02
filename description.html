@@ -1,18 +1,59 @@
-<p>Interactive, zero-install, 100% client-side computer network simulator for Moodle (CCNA 1/2 sandbox) with L1-L7 packet simulation, Cisco-like IOS CLI, modular hardware slots, and 22 built-in labs.</p>
-<p><strong>Live demo:</strong> <a href="https://demo.codelabedu.com">https://demo.codelabedu.com</a></p>
-<p><strong>What's New in v0.4.0</strong></p>
-<ul>
-<li><strong>Hardware models and port picker:</strong> Exact port selection dialog when cabling, device models (1941, 2911, 4321, 2960-24TT, 3560-24PS), Physical tab with expansion modules (HWIC-2T, HWIC-4ESW, GLC-SX-MMD, WIC-1ENET), and full toolbar (L3 Switch, Hub, Laptop, Phone, Cloud, Fiber).</li>
-<li><strong>Extended IOS CLI:</strong> <code>show interfaces</code>, <code>reload</code>, <code>erase startup-config</code>, persistent <code>startup-config</code>, <code>line console/vty</code>, <code>banner motd</code>, <code>service password-encryption</code>, multi-word <code>?</code> help, full-line Tab completion, extended <code>ping</code>, and complete <code>running-config</code>.</li>
-<li><strong>CCNA and IPv6 protocols:</strong> EIGRP with redistribution, VRRP failover, CDP/LLDP neighbors, RSTP + PortFast + BPDU Guard, OSPF DR/BDR and redistribution, IPv6 SLAAC/RA, and OSPFv3.</li>
-<li><strong>Simulation upgrades:</strong> Complex PDU launcher, PDU Pass/Fail list, playback speed (0.5x-4x), OSI Layer 1-7 inspector, device filter, Undo/Redo, Zoom/Pan, canvas notes, and JSON import.</li>
-<li><strong>28 grading assertion types:</strong> Added <code>config_line</code>, ACL, static route, EtherChannel, port security, RIP, NAT, GRE, device count, and link count checks.</li>
-</ul>
-<p><strong>The NetLab Plugin Family</strong></p>
-<ul>
-<li><strong>NetLab Network Simulator Filter</strong> (<code>filter_netlab</code>, this plugin) — Core simulator engine, IOS CLI, 22 presets, and grader.</li>
-<li><strong>Tiny NetLab Network Simulator</strong> (<code>tiny_netlab</code>) — TinyMCE editor integration.</li>
-<li><strong>NetLab Network Simulation Question Type</strong> (<code>qtype_netlab</code>) — Auto-graded network lab questions.</li>
-</ul>
-<p><strong>Requirements</strong></p>
-<p>Moodle 4.5 to 5.3 and PHP 8.2+. Enable the filter under Site administration &gt; Plugins &gt; Filters &gt; Manage filters.</p>
+<div>
+  <p><strong>NetLab Viewer: Network Simulator in Moodle Pages</strong></p>
+  <p><em>A Cisco-style network simulator that runs in the browser: build, configure and test networks with a device CLI and packet-by-packet simulation, with no installation.</em></p>
+  <div>
+    <a href="https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml" target="_blank" rel="noreferrer noopener"><img src="https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml/badge.svg" alt="Moodle Plugin CI"></a>
+    <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
+    <a href="https://github.com/blagojevicboban/moodle-filter_netlab" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License GPL v3"></a>
+  </div>
+
+  <p><strong>Live demo:</strong> try NetLab on <a href="https://demo.codelabedu.com" target="_blank" rel="noreferrer noopener">demo.codelabedu.com</a> as a guest. Sign in with <strong>teacher</strong> or <strong>student</strong> (password <strong>Demo-2026</strong>) to edit pages and take the quizzes. The same demo has the CodeLab, Algorithm and AISim plugins. Reset nightly. More about the whole family: <a href="https://codelabedu.com" target="_blank" rel="noreferrer noopener">codelabedu.com</a>.</p>
+
+  <hr>
+  <p><strong>What's New in v0.4.1</strong></p>
+  <ul>
+    <li><strong>Translated interface:</strong> every text of the workspace is now a language string, in English, Serbian Latin and Serbian Cyrillic, and the toolbar has no emoji.</li>
+    <li><strong>Hardware and cabling:</strong> pick the exact port on both devices when cabling, choose device models (1941, 2911, 4321, 2960-24TT, 3560-24PS) and add expansion modules on a Physical tab; the toolbar now has L3 switch, hub, laptop, phone, cloud and fiber.</li>
+    <li><strong>Longer CLI:</strong> show interfaces, reload, erase startup-config, a saved startup-config, line console and vty, banner, service password-encryption, extended ping, help with ? for every word and Tab completion of the whole line, and a complete running-config.</li>
+    <li><strong>More protocols:</strong> EIGRP with redistribution, VRRP, CDP and LLDP, RSTP with PortFast and BPDU Guard, OSPF with DR and BDR, IPv6 SLAAC and OSPFv3.</li>
+    <li><strong>Simulation:</strong> Complex PDU, a PDU list with pass and fail, playback speed 0.5x to 4x, an OSI layer 1 to 7 inspector, a filter by device, Undo and Redo, zoom and pan, notes on the canvas and JSON import.</li>
+    <li><strong>Grading:</strong> 28 kinds of checks for the NetLab question type (10 new).</li>
+  </ul>
+
+  <hr>
+  <p><strong>Core features</strong></p>
+  <ul>
+    <li><strong>Devices and cables:</strong> PC, laptop, phone, server, hub, switch, L3 switch, router, access point, sniffer and cloud, with straight, crossover, serial and fiber cables.</li>
+    <li><strong>Layer 2:</strong> VLANs, 802.1Q trunks, router-on-a-stick, SVI, STP and RSTP, EtherChannel, port security.</li>
+    <li><strong>Layer 3 and services:</strong> static routes, RIPv2, OSPF, EIGRP, eBGP, ACLs, NAT and PAT, DHCP with relay, DNS, HTTP, SSH, syslog, TFTP, email, HSRP, VRRP, GRE and IPv6.</li>
+    <li><strong>Cisco-style CLI:</strong> user, privileged and configuration modes, abbreviations, ? help, Tab completion and history.</li>
+    <li><strong>Packet simulation:</strong> real-time and simulation mode, animated packets, an event list with protocol filters and a layer-by-layer inspector, and drop reasons such as ACL, VLAN or no route.</li>
+    <li><strong>22 ready labs:</strong> LAN, VLAN, STP, OSPF, static routing, VLSM, NAT, ACLs, IPv6, Wi-Fi, HSRP, EtherChannel, port security, RIPv2, eBGP, GRE, sniffer and two troubleshooting labs.</li>
+    <li><strong>Export:</strong> topology as JSON or SVG.</li>
+  </ul>
+
+  <hr>
+  <p><strong>The NetLab plugins</strong></p>
+  <ul>
+    <li><strong><a href="https://marketplace.moodle.com/plugins/filter_netlab" target="_blank" rel="noreferrer noopener">NetLab Viewer</a></strong> (this plugin): runs the simulator in pages, books and quiz text.</li>
+    <li><strong><a href="https://marketplace.moodle.com/plugins/tiny_netlab" target="_blank" rel="noreferrer noopener">NetLab for TinyMCE</a></strong>: inserts and edits topologies in the editor.</li>
+    <li><strong><a href="https://marketplace.moodle.com/plugins/qtype_netlab" target="_blank" rel="noreferrer noopener">NetLab question type</a></strong>: network lab questions graded with tests.</li>
+  </ul>
+
+  <hr>
+  <p><strong>Requirements</strong></p>
+  <ul>
+    <li><strong>Moodle:</strong> 4.5 LTS to 5.3, PHP 8.2 or newer.</li>
+    <li><strong>Enable the filter:</strong> Site administration, Plugins, Filters, Manage filters. For topologies edited by teachers, install <code>tiny_netlab</code>.</li>
+    <li><strong>No server needed:</strong> the simulator runs in the browser of the student.</li>
+  </ul>
+
+  <hr>
+  <p><strong>Privacy</strong></p>
+  <p>The simulator runs in the browser and sends nothing to a server. The filter stores no personal data. Implements the Moodle Privacy API.</p>
+
+  <hr>
+  <p>Developed by <strong>Boban Blagojevi&#263;</strong>. Languages: en, sr_lt, sr_cr.<br>
+    Source and issues: <a href="https://github.com/blagojevicboban/moodle-filter_netlab" target="_blank" rel="noreferrer noopener">github.com/blagojevicboban/moodle-filter_netlab</a><br>
+    Licensed under the GNU GPL v3 or later.</p>
+</div>

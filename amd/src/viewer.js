@@ -23,11 +23,13 @@
  */
 
 import {NetLabWorkspace} from './ui/workspace.js';
+import {load} from 'filter_netlab/langload';
 
 /**
  * Initialize all unmounted NetLab simulator widgets in the document.
  */
-export function init() {
+export async function init() {
+    await load();
     const nodes = document.querySelectorAll('[data-netlab]:not([data-netlab-mounted])');
     for (const node of nodes) {
         node.setAttribute('data-netlab-mounted', '1');
