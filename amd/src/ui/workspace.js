@@ -105,7 +105,7 @@ export class NetLabWorkspace {
         this.playbackEvents = [];
         this.playbackIndex = 0;
         this.playbackTimer = null;
-        this.protocolFilter = new Set(['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH']);
+        this.protocolFilter = new Set(['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3']);
 
         this.buildShell();
 
@@ -283,6 +283,7 @@ export class NetLabWorkspace {
             addToolBtn('add:switch', '+ Switch', 'Add L2 Switch to canvas');
             addToolBtn('add:router', '+ Router', 'Add Router to canvas');
             addToolBtn('add:ap', '+ Wi-Fi AP', 'Add Wireless Access Point to canvas');
+            addToolBtn('add:sniffer', '+ Sniffer', 'Add inline Packet Sniffer tap to canvas');
             addToolBtn('add:server', '+ Server', 'Add Server to canvas');
             addToolBtn('cable:straight', '— Straight', 'Connect with straight-through cable');
             addToolBtn('cable:crossover', '⋯ Cross', 'Connect with crossover cable');
@@ -728,6 +729,37 @@ export class NetLabWorkspace {
             }, 'WPA2 password');
         }
 
+        // Sniffer captured packets panel.
+        if (dev.type === 'sniffer') {
+            container.appendChild(el('h4', {className: 'netlab-section-title', text: `Captured Packets (${dev.capturedPackets.length})`}));
+            const capPre = el('pre', {
+                className: 'netlab-pdu-detail',
+                text: dev.capturedPackets.length === 0
+                    ? 'No packets captured yet. Send a Ping/HTTP/GRE packet across this link.'
+                    : dev.capturedPackets.map((c, i) => `#${i + 1} ${c.time}ms [${c.inPort}] ${c.protocol} ${c.frame.l3?.srcIp || c.frame.l2?.srcMac} -> ${c.frame.l3?.dstIp || c.frame.l2?.dstMac}`).join('\n'),
+            });
+            container.appendChild(capPre);
+            return;
+        }
+
+        // Server Services summary (Syslog logs, TFTP files, Mailboxes).
+        if (dev.type === 'server' && (dev.syslogLogs.length > 0 || (dev.tftp && Object.keys(dev.tftp.files).length > 0) || dev.mail)) {
+            if (dev.syslogLogs.length > 0) {
+                container.appendChild(el('h4', {className: 'netlab-section-title', text: `Syslog (${dev.syslogLogs.length})`}));
+                container.appendChild(el('pre', {
+                    className: 'netlab-pdu-detail',
+                    text: dev.syslogLogs.map((l) => `[${l.time}ms] ${l.host} %${l.severity}: ${l.message}`).join('\n'),
+                }));
+            }
+            if (dev.tftp && Object.keys(dev.tftp.files).length > 0) {
+                container.appendChild(el('h4', {className: 'netlab-section-title', text: 'TFTP Files'}));
+                container.appendChild(el('pre', {
+                    className: 'netlab-pdu-detail',
+                    text: Object.keys(dev.tftp.files).join('\n'),
+                }));
+            }
+        }
+
         container.appendChild(el('h4', {className: 'netlab-section-title', text: 'Interfaces'}));
 
         for (const iface of dev.interfaces.values()) {
@@ -1014,7 +1046,7 @@ export class NetLabWorkspace {
 
         const filterBar = el('div', {className: 'netlab-sim-controls'}, [
             el('span', {text: 'Filter:'}),
-            ...['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH'].map((proto) => {
+            ...['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3'].map((proto) => {
                 const chk = el('input', {
                     attrs: {type: 'checkbox', ...(this.protocolFilter.has(proto) ? {checked: 'checked'} : {})},
                     on: {

@@ -99,6 +99,9 @@ export class HostPromptSession {
             case 'ssh':
                 return this.cmdSsh(tokens.slice(1));
 
+            case 'mail':
+                return this.cmdMail(tokens.slice(1));
+
             default:
                 return `'${tokens[0]}' is not recognized as an internal or external command. Type 'help'.`;
         }
@@ -284,5 +287,32 @@ export class HostPromptSession {
             return `SSH failed: ${res.error}`;
         }
         return `Connected via SSH to ${res.hostname} (${ip}) as ${user}.`;
+    }
+
+    /**
+     * Handle `mail send <serverIp> <to> <subject> <body>` and `mail inbox <serverIp> <user>`.
+     *
+     * @param {string[]} args
+     * @returns {string}
+     */
+    cmdMail(args) {
+        const sub = (args[0] || '').toLowerCase();
+        if (sub === 'send' && args.length >= 4) {
+            const [serverIp, to, subject] = [args[1], args[2], args[3]];
+            const body = args.slice(4).join(' ') || '(empty)';
+            const res = this.sim.sendMail(this.device.id, serverIp, to, subject, body);
+            return res.success ? `Mail sent to ${to} via ${serverIp}.` : `Mail error: ${res.error}`;
+        }
+        if (sub === 'inbox' && args.length >= 3) {
+            const res = this.sim.fetchMail(this.device.id, args[1], args[2]);
+            if (!res.success) {
+                return `POP3 error: could not reach mail server ${args[1]}.`;
+            }
+            if (res.messages.length === 0) {
+                return `Inbox for ${args[2]} is empty.`;
+            }
+            return res.messages.map((m, i) => `#${i + 1} From: ${m.from} | Subject: ${m.subject} | ${m.body}`).join('\n');
+        }
+        return 'Usage: mail send <serverIp> <to> <subject> [body]  OR  mail inbox <serverIp> <user>';
     }
 }

@@ -660,4 +660,172 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+
+    ripv2_chain: {
+        title: '19. RIPv2 dinamičko rutiranje (Hop Count)',
+        description: 'Tri rutera razmenjuju rute pomoću RIPv2 (AD 120, metrika = broj skokova). Proveri: show ip route.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 75, y: 210, defaultGateway: '10.1.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.1.0.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'R1-RIP', type: 'router', x: 220, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.1.0.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.12.0.1', mask: '255.255.255.252', adminUp: true},
+                    ],
+                    rip: {version: 2, networks: ['10.0.0.0']},
+                },
+                {
+                    id: 'R2', hostname: 'R2-RIP', type: 'router', x: 380, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.12.0.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.23.0.1', mask: '255.255.255.252', adminUp: true},
+                    ],
+                    rip: {version: 2, networks: ['10.0.0.0']},
+                },
+                {
+                    id: 'R3', hostname: 'R3-RIP', type: 'router', x: 540, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.23.0.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.3.0.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                    rip: {version: 2, networks: ['10.0.0.0']},
+                },
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 685, y: 210, defaultGateway: '10.3.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.3.0.10', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'R2:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L3', from: 'R2:GigabitEthernet0/1', to: 'R3:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L4', from: 'R3:GigabitEthernet0/1', to: 'PC2:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    ebgp_two_as: {
+        title: '20. eBGP između dva autonomna sistema (AS 65001 ↔ AS 65002)',
+        description: 'Granični ruteri R1 (AS 65001) i ISP (AS 65002) razmenjuju prefikse preko eBGP-a. Proveri: show ip bgp.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [
+                {id: 'zAS1', label: 'AS 65001 (Kompanija)', x: 35, y: 110, w: 300, h: 205, color: '#dbeafe'},
+                {id: 'zAS2', label: 'AS 65002 (ISP)', x: 425, y: 110, w: 300, h: 205, color: '#fef3c7'},
+            ],
+            devices: [
+                {id: 'PC1', hostname: 'PC-AS1', type: 'pc', x: 115, y: 215, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'R1-AS65001', type: 'router', x: 265, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '192.168.1.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '198.51.100.1', mask: '255.255.255.252', adminUp: true},
+                    ],
+                    bgp: {asNumber: 65001, neighbors: [{ip: '198.51.100.2', remoteAs: 65002}], networks: [{network: '192.168.1.0', mask: '255.255.255.0'}]},
+                },
+                {
+                    id: 'ISP', hostname: 'ISP-AS65002', type: 'router', x: 495, y: 215,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '198.51.100.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '203.0.113.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                    bgp: {asNumber: 65002, neighbors: [{ip: '198.51.100.1', remoteAs: 65001}], networks: [{network: '203.0.113.0', mask: '255.255.255.0'}]},
+                },
+                {id: 'SRV', hostname: 'CloudSrv', type: 'server', x: 645, y: 215, defaultGateway: '203.0.113.1', interfaces: [{name: 'FastEthernet0', ip: '203.0.113.50', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'ISP:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L3', from: 'ISP:GigabitEthernet0/1', to: 'SRV:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    gre_tunnel_isp: {
+        title: '21. GRE Tunel (Site-to-Site preko javnog ISP-a)',
+        description: 'Privatne mreže 10.1.0.0/24 i 10.2.0.0/24 komuniciraju kroz GRE Tunnel0 preko ISP-a koji uopšte nema rute za 10.x.x.x!',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [{id: 'zISP', label: 'Javni ISP (bez privatnih ruta)', x: 300, y: 120, w: 160, h: 170, color: '#fee2e2'}],
+            devices: [
+                {id: 'PC1', hostname: 'HQ-PC', type: 'pc', x: 80, y: 210, defaultGateway: '10.1.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.1.0.10', mask: '255.255.255.0'}]},
+                {
+                    id: 'R1', hostname: 'HQ-Router', type: 'router', x: 215, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.1.0.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '198.51.100.1', mask: '255.255.255.252', adminUp: true},
+                        {name: 'Tunnel0', ip: '172.16.99.1', mask: '255.255.255.252', tunnelSource: '198.51.100.1', tunnelDestination: '203.0.113.2', adminUp: true},
+                    ],
+                    staticRoutes: [
+                        {network: '203.0.113.0', mask: '255.255.255.252', nextHop: '198.51.100.2'},
+                        {network: '10.2.0.0', mask: '255.255.255.0', iface: 'Tunnel0'},
+                    ],
+                },
+                {
+                    id: 'ISP', hostname: 'ISP', type: 'cloud', x: 380, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '198.51.100.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '203.0.113.1', mask: '255.255.255.252', adminUp: true},
+                    ],
+                },
+                {
+                    id: 'R2', hostname: 'Branch-R', type: 'router', x: 545, y: 210,
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '203.0.113.2', mask: '255.255.255.252', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.2.0.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'Tunnel0', ip: '172.16.99.2', mask: '255.255.255.252', tunnelSource: '203.0.113.2', tunnelDestination: '198.51.100.1', adminUp: true},
+                    ],
+                    staticRoutes: [
+                        {network: '198.51.100.0', mask: '255.255.255.252', nextHop: '203.0.113.1'},
+                        {network: '10.1.0.0', mask: '255.255.255.0', iface: 'Tunnel0'},
+                    ],
+                },
+                {id: 'PC2', hostname: 'Branch-PC', type: 'pc', x: 680, y: 210, defaultGateway: '10.2.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.2.0.10', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'R1:GigabitEthernet0/1', to: 'ISP:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L3', from: 'ISP:GigabitEthernet0/1', to: 'R2:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L4', from: 'R2:GigabitEthernet0/1', to: 'PC2:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+
+    syslog_tftp_mail_sniffer: {
+        title: '22. Packet Sniffer + Syslog + TFTP + Email (SMTP/POP3)',
+        description: 'Inline Sniffer hvata sve pakete na linku! Na R1 probaj copy run tftp 10.50.0.50 r1.cfg, a na PC1 mail send/inbox.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 95, y: 210, defaultGateway: '10.50.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.50.0.10', mask: '255.255.255.0'}]},
+                {id: 'SNF', hostname: 'Sniffer1', type: 'sniffer', x: 265, y: 210},
+                {
+                    id: 'R1', hostname: 'R1', type: 'router', x: 435, y: 210,
+                    syslogServer: '10.60.0.50',
+                    interfaces: [
+                        {name: 'GigabitEthernet0/0', ip: '10.50.0.1', mask: '255.255.255.0', adminUp: true},
+                        {name: 'GigabitEthernet0/1', ip: '10.60.0.1', mask: '255.255.255.0', adminUp: true},
+                    ],
+                },
+                {
+                    id: 'SRV', hostname: 'OpsServer', type: 'server', x: 635, y: 210,
+                    defaultGateway: '10.60.0.1',
+                    interfaces: [{name: 'FastEthernet0', ip: '10.60.0.50', mask: '255.255.255.0'}],
+                    syslogEnabled: true,
+                    tftp: {enabled: true, files: {}},
+                    mail: {enabled: true, domain: 'tsp.edu.rs', mailboxes: {}},
+                },
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SNF:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SNF:FastEthernet0/2', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L3', from: 'R1:GigabitEthernet0/1', to: 'SRV:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
 };

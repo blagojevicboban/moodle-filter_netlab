@@ -48,6 +48,7 @@ export const DEVICE_TYPES = Object.freeze({
     SWITCH: 'switch',
     L3SWITCH: 'l3switch',
     AP: 'ap',
+    SNIFFER: 'sniffer',
     ROUTER: 'router',
     CLOUD: 'cloud',
 });
@@ -78,6 +79,10 @@ const DEFAULT_PORTS = {
     ap: [
         {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', mode: 'access'},
         {name: 'Wireless0', speed: 54, media: 'wireless', mode: 'access'},
+    ],
+    sniffer: [
+        {name: 'FastEthernet0/1', speed: 1000, media: 'copper'},
+        {name: 'FastEthernet0/2', speed: 1000, media: 'copper'},
     ],
     hub: Array.from({length: 6}, (_, i) => ({name: `FastEthernet0/${i + 1}`, speed: 100, media: 'copper'})),
     switch: [
@@ -147,6 +152,9 @@ export function canonicalInterfaceName(name) {
     }
     if (prefix === 'lo' || prefix === 'loopback') {
         return `Loopback${num}`;
+    }
+    if (prefix === 'tu' || prefix === 'tun' || prefix === 'tunnel') {
+        return `Tunnel${num}`;
     }
     return trimmed;
 }
@@ -230,6 +238,11 @@ export class NetworkInterface {
             errDisabled: Boolean(opts.portSecurity.errDisabled),
             violationCount: opts.portSecurity.violationCount ?? 0,
         } : null;
+
+        // GRE Tunnel interface fields (e.g. Tunnel0).
+        this.isTunnel = /^Tunnel\d+$/i.test(this.name);
+        this.tunnelSource = opts.tunnelSource || null;
+        this.tunnelDestination = opts.tunnelDestination || null;
 
         this.ipv6 = null;
         this.ipv6Prefix = null;
@@ -350,6 +363,10 @@ export class NetworkInterface {
                 violation: this.portSecurity.violation,
                 allowedMacs: [...this.portSecurity.allowedMacs],
             };
+        }
+        if (this.isTunnel) {
+            out.tunnelSource = this.tunnelSource;
+            out.tunnelDestination = this.tunnelDestination;
         }
         return out;
     }
@@ -576,6 +593,31 @@ export class Device {
         this.sshEnabled = Boolean(opts.sshEnabled);
         this.enableSecret = opts.enableSecret || null;
         this.users = opts.users ? {...opts.users} : {};
+
+        // RIPv2, eBGP, Syslog, TFTP, Mail, and Sniffer capture state.
+        this.rip = opts.rip ? {
+            version: opts.rip.version ?? 2,
+            networks: Array.isArray(opts.rip.networks) ? [...opts.rip.networks] : [],
+        } : null;
+        this.bgp = opts.bgp ? {
+            asNumber: Number(opts.bgp.asNumber),
+            neighbors: Array.isArray(opts.bgp.neighbors) ? opts.bgp.neighbors.map((n) => ({...n})) : [],
+            networks: Array.isArray(opts.bgp.networks) ? opts.bgp.networks.map((n) => ({...n})) : [],
+        } : null;
+        this.bgpPeers = [];
+        this.syslogServer = opts.syslogServer || null;
+        this.syslogEnabled = Boolean(opts.syslogEnabled);
+        this.syslogLogs = [];
+        this.tftp = opts.tftp ? {
+            enabled: opts.tftp.enabled !== false,
+            files: opts.tftp.files ? {...opts.tftp.files} : {},
+        } : null;
+        this.mail = opts.mail ? {
+            enabled: opts.mail.enabled !== false,
+            domain: opts.mail.domain || 'netlab.local',
+            mailboxes: opts.mail.mailboxes ? JSON.parse(JSON.stringify(opts.mail.mailboxes)) : {},
+        } : null;
+        this.capturedPackets = [];
 
         if (Array.isArray(opts.staticRoutes)) {
             for (const r of opts.staticRoutes) {
@@ -1195,6 +1237,24 @@ export class Device {
         }
         if (Object.keys(this.users).length > 0) {
             out.users = {...this.users};
+        }
+        if (this.rip) {
+            out.rip = {...this.rip};
+        }
+        if (this.bgp) {
+            out.bgp = {...this.bgp};
+        }
+        if (this.syslogServer) {
+            out.syslogServer = this.syslogServer;
+        }
+        if (this.syslogEnabled) {
+            out.syslogEnabled = true;
+        }
+        if (this.tftp) {
+            out.tftp = {...this.tftp};
+        }
+        if (this.mail) {
+            out.mail = {...this.mail};
         }
         return out;
     }

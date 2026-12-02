@@ -364,6 +364,14 @@ export class IosSession {
         if (cmd === 'traceroute') {
             return this.handleTraceroute(tokens.slice(1));
         }
+        if (cmd === 'copy' && isPrefix(tokens[1], 'running-config') && isPrefix(tokens[2], 'tftp') && tokens[3]) {
+            const serverIp = tokens[3];
+            const filename = tokens[4] || `${this.device.hostname}-confg`;
+            const res = this.sim.tftpUpload(this.device.id, serverIp, filename, generateRunningConfig(this.device));
+            return res.success
+                ? `!\n[OK - copied running-config to tftp://${serverIp}/${filename}]`
+                : `%Error opening tftp://${serverIp}/${filename} (${res.error})`;
+        }
         if (cmd === 'write' || (cmd === 'copy' && isPrefix(tokens[1], 'running-config') && isPrefix(tokens[2], 'startup-config'))) {
             this.startupConfig = generateRunningConfig(this.device);
             return 'Building configuration...\n[OK]';
@@ -390,7 +398,7 @@ export class IosSession {
         const args = negated ? tokens.slice(1) : tokens;
         const cmd = matchKeyword(args[0], [
             'hostname', 'interface', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
-            'username', 'enable', 'exit', 'end',
+            'username', 'enable', 'logging', 'exit', 'end',
         ]);
 
         if (cmd === 'exit' || cmd === 'end') {
@@ -413,13 +421,19 @@ export class IosSession {
             return '';
         }
 
+        if (cmd === 'logging' && (isPrefix(args[1], 'host') || parseIPv4(args[1]) !== null)) {
+            const ip = isPrefix(args[1], 'host') ? args[2] : args[1];
+            this.device.syslogServer = negated ? null : ip;
+            return '';
+        }
+
         if (cmd === 'interface' && args[1]) {
             const rawName = args.slice(1).join('');
             const canon = canonicalInterfaceName(rawName);
             let iface = this.device.getInterface(canon);
             if (!iface) {
-                // Allow dynamic creation of subinterfaces (g0/0.10), SVIs (Vlan10), and Loopbacks.
-                if (/^(GigabitEthernet|FastEthernet|Serial).+\.\d+$/.test(canon) || /^(Vlan|Loopback)\d+$/.test(canon)) {
+                // Allow dynamic creation of subinterfaces (g0/0.10), SVIs (Vlan10), Loopbacks, and Tunnels.
+                if (/^(GigabitEthernet|FastEthernet|Serial).+\.\d+$/.test(canon) || /^(Vlan|Loopback|Tunnel)\d+$/.test(canon)) {
                     iface = new NetworkInterface({name: canon, adminUp: true});
                     this.device.interfaces.set(iface.name, iface);
                 } else {
@@ -468,6 +482,35 @@ export class IosSession {
             if (!this.device.ospf) {
                 this.device.ospf = {processId: pid, routerId: null, referenceBandwidth: 100, networks: [], passiveInterfaces: []};
             }
+            this.activeRouterProto = 'ospf';
+            this.mode = 'config-router';
+            return '';
+        }
+
+        if (cmd === 'router' && isPrefix(args[1], 'rip')) {
+            if (negated) {
+                this.device.rip = null;
+                this.sim.converge();
+                return '';
+            }
+            if (!this.device.rip) {
+                this.device.rip = {version: 2, networks: []};
+            }
+            this.activeRouterProto = 'rip';
+            this.mode = 'config-router';
+            return '';
+        }
+
+        if (cmd === 'router' && isPrefix(args[1], 'bgp') && args[2]) {
+            if (negated) {
+                this.device.bgp = null;
+                this.sim.converge();
+                return '';
+            }
+            if (!this.device.bgp) {
+                this.device.bgp = {asNumber: Number(args[2]), neighbors: [], networks: []};
+            }
+            this.activeRouterProto = 'bgp';
             this.mode = 'config-router';
             return '';
         }
@@ -661,7 +704,7 @@ export class IosSession {
         const args = negated ? tokens.slice(1) : tokens;
         const cmd = matchKeyword(args[0], [
             'ip', 'ipv6', 'shutdown', 'description', 'encapsulation', 'switchport',
-            'standby', 'channel-group', 'interface', 'router', 'vlan', 'exit', 'end',
+            'standby', 'channel-group', 'tunnel', 'interface', 'router', 'vlan', 'exit', 'end',
         ]);
 
         // Cisco IOS allows jumping directly from (config-if)# to another interface, router, or vlan.
@@ -712,6 +755,17 @@ export class IosSession {
             iface.channelGroup = negated ? null : (Number(args[1]) || 1);
             this.sim.converge();
             return '';
+        }
+
+        if (cmd === 'tunnel' && args[1] && args[2]) {
+            if (isPrefix(args[1], 'source')) {
+                iface.tunnelSource = parseIPv4(args[2]) !== null ? args[2] : canonicalInterfaceName(args[2]);
+                return '';
+            }
+            if (isPrefix(args[1], 'destination')) {
+                iface.tunnelDestination = args[2];
+                return '';
+            }
         }
 
         if (cmd === 'description') {
@@ -842,7 +896,9 @@ export class IosSession {
      * @returns {string}
      */
     execRouterConfig(tokens) {
-        const cmd = matchKeyword(tokens[0], ['router-id', 'network', 'passive-interface', 'interface', 'exit', 'end']);
+        const cmd = matchKeyword(tokens[0], [
+            'router-id', 'network', 'passive-interface', 'version', 'neighbor', 'interface', 'exit', 'end',
+        ]);
         if (cmd === 'interface') {
             this.mode = 'config';
             return this.execGlobalConfig(tokens);
@@ -854,6 +910,30 @@ export class IosSession {
         if (cmd === 'end') {
             this.mode = 'priv';
             return '';
+        }
+        if (this.activeRouterProto === 'rip') {
+            if (cmd === 'version' && tokens[1]) {
+                this.device.rip.version = Number(tokens[1]) || 2;
+                return '';
+            }
+            if (cmd === 'network' && tokens[1]) {
+                this.device.rip.networks.push(tokens[1]);
+                this.sim.converge();
+                return '';
+            }
+        }
+        if (this.activeRouterProto === 'bgp') {
+            if (cmd === 'neighbor' && tokens[1] && isPrefix(tokens[2], 'remote-as') && tokens[3]) {
+                this.device.bgp.neighbors.push({ip: tokens[1], remoteAs: Number(tokens[3])});
+                this.sim.converge();
+                return '';
+            }
+            if (cmd === 'network' && tokens[1]) {
+                const mask = isPrefix(tokens[2], 'mask') && tokens[3] ? tokens[3] : '255.255.255.0';
+                this.device.bgp.networks.push({network: tokens[1], mask});
+                this.sim.converge();
+                return '';
+            }
         }
         if (cmd === 'router-id' && tokens[1] && parseIPv4(tokens[1]) !== null) {
             this.device.ospf.routerId = tokens[1];
@@ -1002,7 +1082,14 @@ export class IosSession {
         }
 
         if (sub === 'ip') {
-            const sub2 = matchKeyword(args[1], ['interface', 'route', 'ospf', 'nat', 'arp']);
+            const sub2 = matchKeyword(args[1], ['interface', 'route', 'ospf', 'bgp', 'nat', 'arp']);
+            if (sub2 === 'bgp') {
+                const lines = ['BGP table (AS ' + (this.device.bgp?.asNumber || '-') + ')', 'Neighbor        AS      State'];
+                for (const p of (this.device.bgpPeers || [])) {
+                    lines.push(`${p.neighborIp.padEnd(16)}${String(p.remoteAs).padEnd(8)}${p.state}`);
+                }
+                return lines.join('\n');
+            }
             if (sub2 === 'interface') {
                 const lines = ['Interface                  IP-Address      OK? Status                Protocol'];
                 for (const iface of this.device.interfaces.values()) {

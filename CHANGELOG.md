@@ -1,9 +1,15 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+- Added **RIPv2** (Bellman-Ford hop count, AD 120) and **eBGP** (Autonomous Systems, AS-Path loop prevention, AD 20) dynamic routing engines (`router rip`, `router bgp`, `show ip bgp`).
+- Added **GRE Tunnel** (`Tunnel0`) encapsulation & decapsulation across ISP networks without private routes, visible in Simulation Mode.
+- Added **Syslog** (UDP/514, `logging host`), **TFTP** (UDP/69, `copy running-config tftp`), **Email (SMTP/25 & POP3/110)** (`mail send` / `mail inbox`), and inline **Packet Sniffer** (`sniffer` device with live capture table).
+- Added 4 new lab presets (#19–#22, 22 total), grading assertions (`bgp_peer`, `tftp_file`, `sniffer_captured`), and 32 passing unit tests.
+
+## 0.2.0 (2026-12-02)
+- Added **Wi-Fi / Wireless** (`ap`, `smartphone`, SSID + Open/WPA2-PSK, dynamic wireless links, DHCP over Wi-Fi).
+- Added **HSRP** Active/Standby gateway redundancy, **EtherChannel (LACP)**, **Switch Port Security** (sticky + `err-disabled`), and **SSH** over TCP/22.
+- Added Power ON/OFF toggle, Simulation Mode protocol filter checkboxes, and JSON/SVG export buttons.
+
 ## 0.1.0 (2026-12-02)
-- Initial release of the `netlab` Moodle plugin family (`filter_netlab`, `tiny_netlab`, `qtype_netlab`).
-- 100% client-side discrete-event network simulator covering L1–L7: Ethernet II, Switch CAM learning, VLAN & IEEE 802.1Q Trunking, Router-on-a-Stick, L3 Switch SVI, IEEE 802.1D STP, IPv4 & IPv6 (NDP/EUI-64), Static Routing, OSPFv2, NAT/PAT Overload, Standard & Extended ACLs, DHCPv4 (+ Relay), DNS, and HTTP over TCP.
-- Hybrid GUI Config + Network OS CLI terminal (modes, abbreviations, `?` help, `Tab` completion, live `show running-config`) and Host Desktop (Command Prompt, DHCP Renew, Web Browser).
-- Realtime & Simulation Mode with animated PDU envelopes, Event List, L2–L7 OSI/PDU Details Inspector, hover tooltips, and multi-protocol PDU tools (Ping/IPv6, HTTP, DHCP).
-- 14 built-in routing, switching, subnetting (VLSM), and troubleshooting lab presets.
-- Deterministic Grading Engine with partial credit and non-overlapping VLSM validation.
+- Initial release of `filter_netlab`, `tiny_netlab`, and `qtype_netlab` with L1–L7 simulator, GUI + Network OS CLI, Simulation Mode, 14 presets, and deterministic Grading Engine with partial credit and VLSM checks.

@@ -101,6 +101,13 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'sniffer') {
+        g.appendChild(svgEl('rect', {x: -20, y: -16, width: 40, height: 32, rx: 6, fill: '#7c3aed', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('circle', {cx: -2, cy: -2, r: 7, fill: 'none', stroke: '#ffffff', 'stroke-width': 2}));
+        g.appendChild(svgEl('line', {x1: 3, y1: 3, x2: 10, y2: 10, stroke: '#ffffff', 'stroke-width': 2.4, 'stroke-linecap': 'round'}));
+        return g;
+    }
+
     if (type === 'server') {
         g.appendChild(svgEl('rect', {x: -16, y: -22, width: 32, height: 44, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
         g.appendChild(svgEl('rect', {x: -11, y: -15, width: 22, height: 6, rx: 1, fill: '#94a3b8'}));

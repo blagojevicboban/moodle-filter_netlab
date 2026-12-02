@@ -223,6 +223,26 @@ function evaluateSingleTest(sim, test) {
             return {passed, detail: passed ? `SSH ${test.src} -> ${test.dst}: OK` : `SSH ${test.src} -> ${test.dst}: ${res.error || 'mismatch'}`};
         }
 
+        case 'bgp_peer': {
+            const dev = sim.getDevice(test.device);
+            const count = dev?.bgpPeers?.filter((p) => p.state === 'Established').length ?? 0;
+            const min = test.expectMinPeers ?? 1;
+            return {passed: count >= min, detail: `${test.device} has ${count} Established BGP peer(s) (required >= ${min})`};
+        }
+
+        case 'tftp_file': {
+            const srv = sim.getDevice(test.server);
+            const has = Boolean(srv?.tftp?.files && Object.prototype.hasOwnProperty.call(srv.tftp.files, test.filename));
+            return {passed: has, detail: `TFTP ${test.server} file '${test.filename}': ${has ? 'present' : 'missing'}`};
+        }
+
+        case 'sniffer_captured': {
+            const snf = sim.getDevice(test.device);
+            const count = snf?.capturedPackets?.length ?? 0;
+            const min = test.minPackets ?? 1;
+            return {passed: count >= min, detail: `Sniffer ${test.device} captured ${count} packet(s) (required >= ${min})`};
+        }
+
         case 'vlsm': {
             const parent = parseCIDR(test.parentCidr);
             if (!parent) {

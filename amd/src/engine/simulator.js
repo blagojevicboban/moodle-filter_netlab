@@ -28,6 +28,7 @@ import {formatIPv6, parseIPv6} from './ipv6.js';
 import {
     cloneFrame,
     createArpFrame,
+    createIPv4Frame,
     createIcmpFrame,
     createIcmpv6Frame,
     createTcpFrame,
@@ -37,6 +38,7 @@ import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './devic
 import {convergeStp} from './protocols/stp.js';
 import {convergeOspf} from './protocols/ospf.js';
 import {convergeHsrp} from './protocols/hsrp.js';
+import {convergeBgp, convergeRip} from './protocols/rip_bgp.js';
 import {evaluateAcl} from './protocols/acl.js';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat.js';
 import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services.js';
@@ -251,6 +253,8 @@ export class NetworkSimulator {
         this.convergeWireless();
         const stp = convergeStp(this);
         convergeOspf(this);
+        convergeRip(this);
+        convergeBgp(this);
         const hsrp = convergeHsrp(this);
         return {stp, hsrp};
     }
@@ -335,6 +339,9 @@ export class NetworkSimulator {
         if (iface.parentInterface) {
             const parent = device.getInterface(iface.parentInterface);
             return Boolean(parent && this.isLinkUp(device, parent));
+        }
+        if (iface.isTunnel) {
+            return Boolean(iface.tunnelSource && iface.tunnelDestination);
         }
         // L3 Switch SVI (VlanX) is up if at least one physical port in that VLAN is up.
         if (iface.isSvi) {
@@ -555,6 +562,16 @@ export class NetworkSimulator {
         });
 
         if (dev.type === DEVICE_TYPES.HUB) {
+            this.processHub(dev, iface, frame);
+            return;
+        }
+        if (dev.type === DEVICE_TYPES.SNIFFER) {
+            dev.capturedPackets.push({
+                time: this.now,
+                inPort: iface.name,
+                protocol: frame.payload?.protocol || frame.l2?.etherType,
+                frame: cloneFrame(frame),
+            });
             this.processHub(dev, iface, frame);
             return;
         }
@@ -1037,6 +1054,125 @@ export class NetworkSimulator {
     processLocalIPv4(dev, localIface, frame) {
         if (frame.l3.nextProto === 'ICMP' && frame.payload) {
             this.processIcmpForSelf(dev, frame);
+            return;
+        }
+
+        // GRE Tunnel decapsulation.
+        if (frame.l3.nextProto === 'GRE' && frame.payload?.innerFrame) {
+            const tun = Array.from(dev.interfaces.values()).find(
+                (i) => i.isTunnel && i.adminUp && i.tunnelDestination === frame.l3.srcIp
+            );
+            if (tun) {
+                this.recordTrace({
+                    action: 'gre-decap',
+                    deviceId: dev.id,
+                    iface: tun.name,
+                    packetId: frame.id,
+                    protocol: 'GRE',
+                    reason: `Decapsulated GRE tunnel from ${frame.l3.srcIp}`,
+                    frame: cloneFrame(frame),
+                });
+                this.processIPv4(dev, tun, cloneFrame(frame.payload.innerFrame));
+            }
+            return;
+        }
+
+        // Syslog (UDP/514).
+        if (frame.l3.nextProto === 'UDP' && frame.l4?.dstPort === 514 && frame.payload?.protocol === 'SYSLOG') {
+            if (dev.syslogEnabled) {
+                dev.syslogLogs.push({
+                    time: this.now,
+                    fromIp: frame.l3.srcIp,
+                    host: frame.payload.host || frame.l3.srcIp,
+                    severity: frame.payload.severity || 'INFO',
+                    message: frame.payload.message || '',
+                });
+            }
+            return;
+        }
+
+        // TFTP (UDP/69).
+        if (frame.l3.nextProto === 'UDP' && frame.payload?.protocol === 'TFTP') {
+            if (frame.payload.op === 'write' && frame.l4?.dstPort === 69 && dev.tftp?.enabled) {
+                dev.tftp.files[frame.payload.filename] = frame.payload.content;
+                const ack = createUdpFrame({
+                    srcMac: localIface.mac,
+                    srcIp: localIface.ip,
+                    dstIp: frame.l3.srcIp,
+                    srcPort: 69,
+                    dstPort: frame.l4.srcPort,
+                    payload: {protocol: 'TFTP', op: 'ack', filename: frame.payload.filename},
+                    meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
+                });
+                const rt = dev.lookupRoute(frame.l3.srcIp, (d, i) => this.isLinkUp(d, i));
+                if (rt) {
+                    this.sendIPv4ViaRoute(dev, ack, rt);
+                }
+            } else if (frame.payload.op === 'ack') {
+                this.appInbox.push({
+                    protocol: 'TFTP',
+                    deviceId: dev.id,
+                    flowId: frame.meta?.flowId,
+                    filename: frame.payload.filename,
+                    success: true,
+                });
+            }
+            return;
+        }
+
+        // Email (SMTP UDP/TCP 25 & POP3 110).
+        if (frame.payload?.protocol === 'SMTP' || frame.payload?.protocol === 'POP3') {
+            if (frame.payload.op === 'send' && dev.mail?.enabled) {
+                const box = frame.payload.to.toLowerCase();
+                if (!dev.mail.mailboxes[box]) {
+                    dev.mail.mailboxes[box] = [];
+                }
+                dev.mail.mailboxes[box].push({
+                    from: frame.payload.from,
+                    to: box,
+                    subject: frame.payload.subject,
+                    body: frame.payload.body,
+                    time: this.now,
+                });
+                const ok = createUdpFrame({
+                    srcMac: localIface.mac,
+                    srcIp: localIface.ip,
+                    dstIp: frame.l3.srcIp,
+                    srcPort: 25,
+                    dstPort: frame.l4.srcPort,
+                    payload: {protocol: 'SMTP', op: 'ok', to: box},
+                    meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
+                });
+                const rt = dev.lookupRoute(frame.l3.srcIp, (d, i) => this.isLinkUp(d, i));
+                if (rt) {
+                    this.sendIPv4ViaRoute(dev, ok, rt);
+                }
+            } else if (frame.payload.op === 'ok') {
+                this.appInbox.push({protocol: 'SMTP', deviceId: dev.id, flowId: frame.meta?.flowId, success: true});
+            } else if (frame.payload.op === 'fetch' && dev.mail?.enabled) {
+                const box = frame.payload.user.toLowerCase();
+                const messages = dev.mail.mailboxes[box] || [];
+                const resp = createUdpFrame({
+                    srcMac: localIface.mac,
+                    srcIp: localIface.ip,
+                    dstIp: frame.l3.srcIp,
+                    srcPort: 110,
+                    dstPort: frame.l4.srcPort,
+                    payload: {protocol: 'POP3', op: 'messages', messages},
+                    meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
+                });
+                const rt = dev.lookupRoute(frame.l3.srcIp, (d, i) => this.isLinkUp(d, i));
+                if (rt) {
+                    this.sendIPv4ViaRoute(dev, resp, rt);
+                }
+            } else if (frame.payload.op === 'messages') {
+                this.appInbox.push({
+                    protocol: 'POP3',
+                    deviceId: dev.id,
+                    flowId: frame.meta?.flowId,
+                    messages: frame.payload.messages || [],
+                });
+            }
             return;
         }
 
@@ -1625,6 +1761,48 @@ export class NetworkSimulator {
             return;
         }
 
+        // GRE Tunnel encapsulation: wrap inner IPv4 packet inside outer GRE packet.
+        if (outIface.isTunnel) {
+            const srcIf = dev.getInterface(outIface.tunnelSource);
+            const outerSrcIp = srcIf?.ip || outIface.tunnelSource;
+            const outerDstIp = outIface.tunnelDestination;
+            const outerRt = dev.lookupRoute(outerDstIp, (d, i) => this.isLinkUp(d, i));
+            if (!outerSrcIp || !outerDstIp || !outerRt) {
+                this.recordTrace({
+                    action: 'drop',
+                    deviceId: dev.id,
+                    iface: outIface.name,
+                    packetId: frame.id,
+                    protocol: 'GRE',
+                    reason: `No route to GRE tunnel destination ${outerDstIp}`,
+                    frame: cloneFrame(frame),
+                });
+                return;
+            }
+            const outerOut = dev.getInterface(outerRt.outIface);
+            const greFrame = createIPv4Frame({
+                srcMac: outerOut.mac,
+                dstMac: BROADCAST_MAC,
+                srcIp: outerSrcIp,
+                dstIp: outerDstIp,
+                ttl: 64,
+                nextProto: 'GRE',
+                payload: {protocol: 'GRE', innerFrame: cloneFrame(frame)},
+                meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
+            });
+            this.recordTrace({
+                action: 'gre-encap',
+                deviceId: dev.id,
+                iface: outIface.name,
+                packetId: greFrame.id,
+                protocol: 'GRE',
+                reason: `Encapsulated into GRE tunnel ${outerSrcIp} -> ${outerDstIp}`,
+                frame: cloneFrame(greFrame),
+            });
+            this.sendIPv4ViaRoute(dev, greFrame, outerRt);
+            return;
+        }
+
         if (outIface.media === 'serial') {
             frame.l2.srcMac = outIface.mac;
             frame.l2.dstMac = BROADCAST_MAC;
@@ -2047,6 +2225,149 @@ export class NetworkSimulator {
             hostname: res.hostname || null,
             error: res.authenticated ? null : 'Authentication failed',
         };
+    }
+
+    /**
+     * Send a Syslog message (UDP/514) from a device to its configured `syslogServer`.
+     *
+     * @param {string} srcDeviceId
+     * @param {string} severity
+     * @param {string} message
+     * @returns {boolean}
+     */
+    sendSyslog(srcDeviceId, severity, message) {
+        const dev = this.getDevice(srcDeviceId);
+        if (!dev || !dev.poweredOn || !dev.syslogServer) {
+            return false;
+        }
+        const rt = dev.lookupRoute(dev.syslogServer, (d, i) => this.isLinkUp(d, i));
+        if (!rt) {
+            return false;
+        }
+        const outIf = dev.getInterface(rt.outIface);
+        if (!outIf?.ip) {
+            return false;
+        }
+        const pkt = createUdpFrame({
+            srcMac: outIf.mac,
+            srcIp: outIf.ip,
+            dstIp: dev.syslogServer,
+            srcPort: this.ephemeralPortSeq++,
+            dstPort: 514,
+            payload: {protocol: 'SYSLOG', host: dev.hostname, severity, message},
+            meta: {flowId: `syslog-${this.now}`, originDevice: dev.id, createdAt: this.now},
+        });
+        this.sendIPv4ViaRoute(dev, pkt, rt);
+        this.runUntilIdle();
+        return true;
+    }
+
+    /**
+     * Upload a file (e.g. running-config) to a TFTP server over UDP/69.
+     *
+     * @param {string} srcDeviceId
+     * @param {string} serverIp
+     * @param {string} filename
+     * @param {string} content
+     * @returns {{success: boolean, error: string|null}}
+     */
+    tftpUpload(srcDeviceId, serverIp, filename, content) {
+        const dev = this.getDevice(srcDeviceId);
+        if (!dev || !dev.poweredOn || parseIPv4(serverIp) === null) {
+            return {success: false, error: 'Invalid device or TFTP server IP'};
+        }
+        const rt = dev.lookupRoute(serverIp, (d, i) => this.isLinkUp(d, i));
+        if (!rt) {
+            return {success: false, error: `No route to ${serverIp}`};
+        }
+        const outIf = dev.getInterface(rt.outIface);
+        const flowId = `tftp-${srcDeviceId}-${filename}-${this.now}`;
+        const inboxBefore = this.appInbox.length;
+        const pkt = createUdpFrame({
+            srcMac: outIf.mac,
+            srcIp: outIf.ip,
+            dstIp: serverIp,
+            srcPort: this.ephemeralPortSeq++,
+            dstPort: 69,
+            payload: {protocol: 'TFTP', op: 'write', filename, content},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now},
+        });
+        this.sendIPv4ViaRoute(dev, pkt, rt);
+        this.runUntilIdle();
+        const res = this.appInbox.slice(inboxBefore).find((m) => m.protocol === 'TFTP' && m.flowId === flowId);
+        return {success: Boolean(res?.success), error: res?.success ? null : 'TFTP upload timed out'};
+    }
+
+    /**
+     * Send an email via SMTP (port 25) from a client device to a mail server.
+     *
+     * @param {string} srcDeviceId
+     * @param {string} serverIp
+     * @param {string} to
+     * @param {string} subject
+     * @param {string} body
+     * @returns {{success: boolean, error: string|null}}
+     */
+    sendMail(srcDeviceId, serverIp, to, subject, body) {
+        const dev = this.getDevice(srcDeviceId);
+        if (!dev || !dev.poweredOn || parseIPv4(serverIp) === null) {
+            return {success: false, error: 'Invalid device or mail server IP'};
+        }
+        const rt = dev.lookupRoute(serverIp, (d, i) => this.isLinkUp(d, i));
+        if (!rt) {
+            return {success: false, error: `No route to ${serverIp}`};
+        }
+        const outIf = dev.getInterface(rt.outIface);
+        const flowId = `smtp-${srcDeviceId}-${this.now}`;
+        const inboxBefore = this.appInbox.length;
+        const pkt = createUdpFrame({
+            srcMac: outIf.mac,
+            srcIp: outIf.ip,
+            dstIp: serverIp,
+            srcPort: this.ephemeralPortSeq++,
+            dstPort: 25,
+            payload: {protocol: 'SMTP', op: 'send', from: `${dev.hostname.toLowerCase()}@netlab`, to, subject, body},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now},
+        });
+        this.sendIPv4ViaRoute(dev, pkt, rt);
+        this.runUntilIdle();
+        const res = this.appInbox.slice(inboxBefore).find((m) => m.protocol === 'SMTP' && m.flowId === flowId);
+        return {success: Boolean(res?.success), error: res?.success ? null : 'SMTP send timed out'};
+    }
+
+    /**
+     * Fetch mailbox messages via POP3 (port 110) from a mail server.
+     *
+     * @param {string} srcDeviceId
+     * @param {string} serverIp
+     * @param {string} user
+     * @returns {{success: boolean, messages: Array<object>}}
+     */
+    fetchMail(srcDeviceId, serverIp, user) {
+        const dev = this.getDevice(srcDeviceId);
+        if (!dev || !dev.poweredOn || parseIPv4(serverIp) === null) {
+            return {success: false, messages: []};
+        }
+        const rt = dev.lookupRoute(serverIp, (d, i) => this.isLinkUp(d, i));
+        if (!rt) {
+            return {success: false, messages: []};
+        }
+        const outIf = dev.getInterface(rt.outIface);
+        const flowId = `pop3-${srcDeviceId}-${this.now}`;
+        const inboxBefore = this.appInbox.length;
+        const pkt = createUdpFrame({
+            srcMac: outIf.mac,
+            srcIp: outIf.ip,
+            dstIp: serverIp,
+            srcPort: this.ephemeralPortSeq++,
+            dstPort: 110,
+            payload: {protocol: 'POP3', op: 'fetch', user},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now},
+        });
+        this.sendIPv4ViaRoute(dev, pkt, rt);
+        this.runUntilIdle();
+        const res = this.appInbox.slice(inboxBefore).find((m) => m.protocol === 'POP3' && m.flowId === flowId);
+        return {success: Boolean(res), messages: res?.messages || []};
     }
 
     /**
