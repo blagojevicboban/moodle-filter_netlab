@@ -32,6 +32,7 @@ import {HostPromptSession} from '../cli/host_prompt';
 import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
 import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
+import {fullscreenButton} from '../fullscreen';
 
 /**
  * Create a DOM element safely without innerHTML.
@@ -559,6 +560,12 @@ export class NetLabWorkspace {
             },
         });
         this.toolbarEl.appendChild(svgBtn);
+        // Full screen: made once, so a redraw of the toolbar keeps its state.
+        if (!this.fullscreenBtn) {
+            this.fullscreenBtn = fullscreenButton({root: this.root, label: str('ui_fullscreen'),
+                exitLabel: str('ui_exitfullscreen'), className: 'netlab-btn'});
+        }
+        this.toolbarEl.appendChild(this.fullscreenBtn);
     }
 
     /**

@@ -463,3 +463,26 @@
 .netlab-workspace .netlab-context-item.is-danger {
     color: #b91c1c;
 }
+
+/* Full screen of the workspace (filter_netlab/fullscreen), when the browser cannot do it itself. */
+html.netlab-noscroll,
+html.netlab-noscroll body {
+    overflow: hidden;
+}
+
+.netlab-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    margin: 0;
+    overflow: auto;
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.netlab-workspace.netlab-fullscreen .netlab-main-grid {
+    min-height: 70vh;
+}
+
+.netlab-workspace.netlab-fullscreen .netlab-svg {
+    min-height: 68vh;
+}

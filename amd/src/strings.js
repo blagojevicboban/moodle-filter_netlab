@@ -43,6 +43,8 @@ export const STR = {
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',
     'ui_interfaces': 'Interfaces',
     'ui_go': 'Go',
+    'ui_fullscreen': 'Full screen',
+    'ui_exitfullscreen': 'Exit full screen',
     'ui_play': 'Play',
     'ui_pause': 'Pause',
     'ui_step': 'Step',
