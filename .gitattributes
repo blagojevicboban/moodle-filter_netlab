@@ -13,3 +13,4 @@ docs export-ignore
 tests export-ignore
 lang/sr_lt export-ignore
 lang/sr_cr export-ignore
+TODO.md export-ignore
