@@ -1693,6 +1693,108 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+    vm_network_modes: {
+        title: 'Virtuelne mašine: režimi mreže',
+        description: 'Na računaru HV rade VM-ovi u režimima bridged, NAT, host-only i internal. Sa PC1, sa svake VM i sa HV pinguj ostale: koga vidi LAN, a ko vidi LAN? Komanda vms na HV.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 70},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 170, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'HV', hostname: 'HV', type: 'hypervisor', x: 420, y: 170, interfaces: [{name: 'Vlan1', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'VM-BR', hostname: 'VM-BR', type: 'server', x: 90, y: 340, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.30', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'bridged'}},
+                {id: 'VM-NAT', hostname: 'VM-NAT', type: 'server', x: 240, y: 340, defaultGateway: '10.0.2.2', interfaces: [{name: 'FastEthernet0', ip: '10.0.2.15', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'nat'}},
+                {id: 'VM-HO', hostname: 'VM-HO', type: 'server', x: 390, y: 340, defaultGateway: '192.168.56.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.56.101', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'hostonly'}},
+                {id: 'VM-IN1', hostname: 'VM-IN1', type: 'server', x: 540, y: 340, interfaces: [{name: 'FastEthernet0', ip: '172.16.0.1', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'internal', network: 'lab'}},
+                {id: 'VM-IN2', hostname: 'VM-IN2', type: 'server', x: 690, y: 340, interfaces: [{name: 'FastEthernet0', ip: '172.16.0.2', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'internal', network: 'lab'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'HV:GigabitEthernet0/1', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    vm_bridged_service: {
+        title: 'Dijagnostika VM: veb server koji LAN ne vidi',
+        description: 'Veb server na VM WEB treba da otvori PC1 na http://192.168.1.30/. Pronađi zašto ne radi i ispravi režim mreže virtuelne mašine.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 70},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 170, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'HV', hostname: 'HV', type: 'hypervisor', x: 420, y: 170, interfaces: [{name: 'Vlan1', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'WEB', hostname: 'WEB', type: 'server', x: 420, y: 340, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.30', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>WEB</h1>'}}, vm: {host: 'HV', mode: 'hostonly'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'HV:GigabitEthernet0/1', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    vm_nat_forward: {
+        title: 'VM iza NAT-a: prosleđivanje porta',
+        description: 'VM WEB je u NAT režimu. Objavi njen veb server na portu 8080 računara HV (podešavanje VM: Prosleđeni portovi 8080:80), pa na PC1: curl -i http://192.168.1.20:8080/.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 70},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 170, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'HV', hostname: 'HV', type: 'hypervisor', x: 420, y: 170, interfaces: [{name: 'Vlan1', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'WEB', hostname: 'WEB', type: 'server', x: 420, y: 340, defaultGateway: '10.0.2.2', interfaces: [{name: 'FastEthernet0', ip: '10.0.2.15', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>WEB</h1>'}}, vm: {host: 'HV', mode: 'nat'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'HV:GigabitEthernet0/1', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    vm_internal_lab: {
+        title: 'Umrežavanje VM-ova: internal mreža sa DHCP-om',
+        description: 'Serverska VM SRV-VM deli adrese, a klijentska VM KLIJENT ih ne dobija. Stavi obe u internal mrežu lab, pa na KLIJENT: ipconfig /renew i ping 172.16.0.1.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 70},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 170, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'HV', hostname: 'HV', type: 'hypervisor', x: 420, y: 170, interfaces: [{name: 'Vlan1', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'SRV-VM', hostname: 'SRV-VM', type: 'server', x: 330, y: 340, interfaces: [{name: 'FastEthernet0', ip: '172.16.0.1', mask: '255.255.255.0'}], dhcp: {enabled: true, pools: [{network: '172.16.0.0', mask: '255.255.255.0', startIp: '172.16.0.50', endIp: '172.16.0.60'}]}, vm: {host: 'HV', mode: 'internal', network: 'lab'}},
+                {id: 'KLIJENT', hostname: 'KLIJENT', type: 'server', x: 520, y: 340, vm: {host: 'HV', mode: 'nat'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'HV:GigabitEthernet0/1', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    vm_vs_container: {
+        title: 'VM i kontejneri: deljeno jezgro i mapiranje portova',
+        description: 'Na HV rade jedna VM i dva kontejnera (docker ps, vms). Kontejneri slušaju na portu 80 iza NAT-a: objavi web1 na portu 8081 i web2 na portu 8082 računara HV i proveri sa PC1.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 70},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 170, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'HV', hostname: 'HV', type: 'hypervisor', x: 420, y: 170, interfaces: [{name: 'Vlan1', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'VM1', hostname: 'VM1', type: 'server', x: 250, y: 340, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.30', mask: '255.255.255.0'}], vm: {host: 'HV', mode: 'bridged'}},
+                {id: 'WEB1', hostname: 'WEB1', type: 'server', x: 420, y: 340, defaultGateway: '10.0.2.2', interfaces: [{name: 'FastEthernet0', ip: '10.0.2.101', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>web1</h1>'}}, vm: {host: 'HV', mode: 'nat', kind: 'container'}},
+                {id: 'WEB2', hostname: 'WEB2', type: 'server', x: 580, y: 340, defaultGateway: '10.0.2.2', interfaces: [{name: 'FastEthernet0', ip: '10.0.2.102', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>web2</h1>'}}, vm: {host: 'HV', mode: 'nat', kind: 'container'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'HV:GigabitEthernet0/1', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
 };
 
 const PRESET_TITLES_EN = {
@@ -1751,6 +1853,11 @@ const PRESET_TITLES_EN = {
     http_load_test: 'Load Test of a Web Service',
     file_service_ftp: 'File Service: FTP (Active and Passive)',
     email_imap: 'User Services: IMAP next to POP3',
+    vm_network_modes: 'Virtual Machines: Network Modes',
+    vm_bridged_service: 'VM Troubleshooting: a Web Server the LAN Cannot See',
+    vm_nat_forward: 'A VM behind NAT: Port Forwarding',
+    vm_internal_lab: 'Connecting VMs: an Internal Network with DHCP',
+    vm_vs_container: 'VMs and Containers: a Shared Kernel and Port Mapping',
 };
 
 const PRESET_DESCRIPTIONS_EN = {
@@ -1809,6 +1916,11 @@ const PRESET_DESCRIPTIONS_EN = {
     http_load_test: 'On PC1: ab -n 100 -c 1 http://192.168.1.100/, then with -c 10 and -c 50. Watch requests per second, response time and failures: the bottleneck is 2 workers of 50 ms.',
     file_service_ftp: 'On PC1: ftp 192.168.1.100 ana tajna123 ls, then put domaci.txt Done. Compare passive and active mode in Simulation mode (ports 21 and 20).',
     email_imap: 'On PC1: mail imap 192.168.1.100 ana@skola.rs (a new message is marked N), then mail move 192.168.1.100 ana@skola.rs 1 School.',
+    vm_network_modes: 'Virtual machines on HV run in bridged, NAT, host-only and internal mode. Ping from PC1, from every VM and from HV: whom does the LAN see, and who sees the LAN? Command vms on HV.',
+    vm_bridged_service: 'PC1 should open the web server of the VM WEB at http://192.168.1.30/. Find why it fails and correct the network mode of the virtual machine.',
+    vm_nat_forward: 'The VM WEB is in NAT mode. Publish its web server on port 8080 of the computer HV (VM settings: Forwarded ports 8080:80), then on PC1: curl -i http://192.168.1.20:8080/.',
+    vm_internal_lab: 'The server VM SRV-VM hands out addresses but the client VM KLIJENT gets none. Put both into the internal network lab, then on KLIJENT: ipconfig /renew and ping 172.16.0.1.',
+    vm_vs_container: 'HV runs one VM and two containers (docker ps, vms). The containers listen on port 80 behind NAT: publish web1 on port 8081 and web2 on port 8082 of HV and check from PC1.',
 };
 
 /**

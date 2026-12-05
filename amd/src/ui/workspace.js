@@ -36,6 +36,7 @@ import {fullscreenButton} from '../fullscreen';
 import {buildSubnetPanel} from './subnet_panel';
 import {buildCablePanel} from './cable_panel';
 import {renderServices} from './services_panel';
+import {renderVm} from './vm_panel';
 
 const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
     'FTP', 'IMAP'];
@@ -516,6 +517,7 @@ export class NetLabWorkspace {
             addToolBtn('add:sniffer', str('ui_sniffer'), str('ui_add_inline_packet_sniffer_tap'));
             addToolBtn('add:server', str('ui_server'), str('ui_add_server_to_canvas'));
             addToolBtn('add:cloud', str('ui_cloud'), str('ui_add_wan_cloud_to_canvas'));
+            addToolBtn('add:hypervisor', '+ Hypervisor', str('ui_add_hypervisor_to_canvas'));
             addToolBtn('add:note', str('ui_note'), str('ui_place_a_text_note_on'));
             addToolBtn('cable:straight', str('ui_straight'), str('ui_connect_with_straight_through_cable'));
             addToolBtn('cable:crossover', str('ui_cross'), str('ui_connect_with_crossover_cable'));
@@ -752,6 +754,7 @@ export class NetLabWorkspace {
         const prefixMap = {
             pc: 'PC', laptop: 'LAP', smartphone: 'PHN', switch: 'SW', router: 'R',
             server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
+            hypervisor: 'HV',
         };
         const pref = prefixMap[type] || 'DEV';
         let num = 1;
@@ -796,7 +799,7 @@ export class NetLabWorkspace {
             this.renderInspector();
         };
         const items = [{label: str('ui_ctx_config'), run: () => open('config')}];
-        items.push(dev.isHost()
+        items.push(dev.isHost() || dev.type === 'hypervisor'
             ? {label: str('ui_ctx_desktop'), run: () => open('desktop')}
             : {label: str('ui_ctx_cli'), run: () => open('cli')});
         if (DEVICE_MODELS[dev.type]) {
@@ -1065,9 +1068,10 @@ export class NetLabWorkspace {
         // Default: Select device and open inspector.
         this.selectedDeviceId = deviceId;
         this.canvas.selectedDeviceId = deviceId;
-        if (dev.isHost() && this.inspectorTab === 'cli') {
+        const hasDesktop = dev.isHost() || dev.type === 'hypervisor';
+        if (hasDesktop && this.inspectorTab === 'cli') {
             this.inspectorTab = 'desktop';
-        } else if (!dev.isHost() && this.inspectorTab === 'desktop') {
+        } else if (!hasDesktop && this.inspectorTab === 'desktop') {
             this.inspectorTab = 'cli';
         }
         this.canvas.render(this.sim);
@@ -1172,7 +1176,7 @@ export class NetLabWorkspace {
             mediaNeeded = 'fiber';
         }
         const listPorts = (d) => Array.from(d.interfaces.values())
-            .filter((i) => !i.isSvi && !i.parentInterface && !i.isTunnel
+            .filter((i) => !i.isSvi && !i.parentInterface && !i.isTunnel && !i.name.startsWith('Virtual')
                 && (cable === CABLE_TYPES.FIBER ? (i.media === 'fiber' || i.media === 'copper') : i.media === mediaNeeded));
 
         const srcPorts = listPorts(srcDev);
@@ -1307,7 +1311,8 @@ export class NetLabWorkspace {
         const tabs = [
             ...(DEVICE_MODELS[dev.type] ? [{id: 'physical', label: str('ui_physical')}] : []),
             {id: 'config', label: str('ui_config')},
-            ...(dev.isHost() ? [{id: 'desktop', label: str('ui_desktop')}] : [{id: 'cli', label: 'CLI'}]),
+            ...(dev.isHost() || dev.type === 'hypervisor'
+                ? [{id: 'desktop', label: str('ui_desktop')}] : [{id: 'cli', label: 'CLI'}]),
             ...(hasServices ? [{id: 'services', label: str('ui_services')}] : []),
         ];
         const tabBar = el('div', {className: 'netlab-tabs'}, tabs.map((t) => el('button', {
@@ -1446,7 +1451,7 @@ export class NetLabWorkspace {
             }
         });
 
-        if (dev.isHost()) {
+        if (dev.isHost() || dev.type === 'hypervisor') {
             addField(str('ui_default_gateway'), dev.defaultGateway, (v) => {
                 dev.defaultGateway = v || null;
             }, 'e.g. 192.168.1.1');
@@ -1467,6 +1472,19 @@ export class NetLabWorkspace {
                 dev.wireless.security = v ? 'wpa2' : 'open';
             }, str('ui_wpa2_password'));
         }
+
+        renderVm(container, dev, {
+            sim: this.sim,
+            readOnly: this.options.readOnly,
+            change: (apply) => {
+                this.pushUndo();
+                apply();
+                this.sim.converge();
+                this.canvas.render(this.sim);
+                this.notifyChange();
+            },
+            redraw: () => this.renderInspector(),
+        });
 
         // Sniffer captured packets panel.
         if (dev.type === 'sniffer') {
@@ -1502,6 +1520,9 @@ export class NetLabWorkspace {
         container.appendChild(el('h4', {className: 'netlab-section-title', text: str('ui_interfaces')}));
 
         for (const iface of dev.interfaces.values()) {
+            if (iface.name.startsWith('Virtual')) {
+                continue;
+            }
             // For switches with 26 ports, only show connected or non-default ports to keep GUI clean.
             if (dev.isSwitch() && !iface.linkId && !iface.isSvi && iface.mode === 'access' && iface.accessVlan === 1) {
                 continue;

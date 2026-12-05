@@ -302,6 +302,21 @@ export const STR = {
     'ui_srv_ftpfiles': 'Files: name = content',
     'ui_srv_anonymous': 'Allow anonymous login (read only)',
     'ui_srv_mailboxes': 'Mailboxes',
+    'ui_add_hypervisor_to_canvas': 'Add a computer with a hypervisor to the canvas',
+    'ui_vm_host': 'Runs on hypervisor',
+    'ui_vm_none': 'Physical computer',
+    'ui_vm_kind': 'Kind',
+    'ui_vm_kind_vm': 'Virtual machine (its own kernel)',
+    'ui_vm_kind_container': 'Container (shares the kernel of the host)',
+    'ui_vm_mode': 'Network mode',
+    'ui_vm_mode_nat': 'NAT: reaches out, hidden from the LAN',
+    'ui_vm_mode_bridged': 'Bridged: a computer of the LAN',
+    'ui_vm_mode_hostonly': 'Host-only: only the host and its guests',
+    'ui_vm_mode_internal': 'Internal: only guests of the same network',
+    'ui_vm_network': 'Name of the internal network',
+    'ui_vm_forwards': 'Forwarded ports host:guest',
+    'ui_vm_guests': 'Virtual machines on this computer',
+    'ui_vm_noguests': 'No virtual machines yet. Add a computer and choose this hypervisor in its settings.',
 };
 /* eslint-enable max-len */
 

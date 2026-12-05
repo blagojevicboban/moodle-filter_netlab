@@ -693,7 +693,8 @@ function evaluateSingleTest(sim, test) {
 
         case 'link_count': {
             const all = sim.links instanceof Map ? Array.from(sim.links.values()) : (sim.links || []);
-            const filtered = test.cableType ? all.filter((l) => l.cableType === test.cableType) : all;
+            const cables = all.filter((l) => l.cable !== 'virtual');
+            const filtered = test.cableType ? cables.filter((l) => (l.cable || l.cableType) === test.cableType) : cables;
             const count = filtered.length;
             const min = test.min !== undefined ? Number(test.min) : 0;
             const max = test.max !== undefined ? Number(test.max) : Infinity;
@@ -702,6 +703,18 @@ function evaluateSingleTest(sim, test) {
                 passed,
                 detail: `${test.cableType || 'All'} link count=${count} (expected ${min}..${Number.isFinite(max) ? max : '*'})`,
             };
+        }
+
+        case 'vm_network': {
+            const vm = sim.getDevice(test.vm)?.vm;
+            const passed = Boolean(vm) && ['host', 'mode', 'network', 'kind'].every((k) => !test[k] || vm[k] === test[k]);
+            return {passed, detail: `${test.vm}: ${vm ? `${vm.kind || 'vm'} in ${vm.mode} mode` : 'not a virtual machine'}`};
+        }
+
+        case 'vm_forward': {
+            const forwards = sim.getDevice(test.vm)?.vm?.forwards || [];
+            const passed = forwards.some((f) => f.hostPort === Number(test.hostPort) && f.port === Number(test.port || 80));
+            return {passed, detail: `${test.vm}: host port ${test.hostPort} ${passed ? 'forwarded' : 'not forwarded'}`};
         }
 
         default:

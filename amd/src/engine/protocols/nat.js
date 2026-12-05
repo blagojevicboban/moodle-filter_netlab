@@ -46,6 +46,15 @@ export function translateInsideToOutside(dev, inIface, outIface, frame, now) {
 
     // 1. Static NAT rules take highest priority.
     for (const rule of (dev.nat.staticRules || [])) {
+        if (rule.outsidePort !== undefined) {
+            // A forwarded port: only the answers of that port take the address and port of the host.
+            if (rule.insideLocal === srcIp && frame.l4?.srcPort === rule.insidePort) {
+                frame.l3.srcIp = rule.insideGlobal;
+                frame.l4.srcPort = rule.outsidePort;
+                return forwarded(dev, rule, proto, frame.l3.dstIp, now);
+            }
+            continue;
+        }
         if (rule.insideLocal === srcIp) {
             frame.l3.srcIp = rule.insideGlobal;
             return recordTranslation(dev, {
@@ -108,6 +117,22 @@ export function translateInsideToOutside(dev, inIface, outIface, frame, now) {
 }
 
 /**
+ * Record the translation of a forwarded port.
+ *
+ * @param {object} dev
+ * @param {object} rule
+ * @param {string} proto
+ * @param {string} outside address of the other side
+ * @param {number} now
+ * @returns {object}
+ */
+function forwarded(dev, rule, proto, outside, now) {
+    return recordTranslation(dev, {type: 'forward', protocol: proto, insideLocal: rule.insideLocal,
+        insideGlobal: rule.insideGlobal, outsideLocal: outside, outsideGlobal: outside, localPort: rule.insidePort,
+        globalPort: rule.outsidePort, createdAt: now});
+}
+
+/**
  * Reverse-translate a packet returning from an outside interface toward the inside network.
  *
  * @param {object} dev Router device
@@ -145,8 +170,14 @@ export function translateOutsideToInside(dev, inIface, frame) {
 
     // 2. Check configured static NAT rules (allows unsolicited inbound connections to static-NAT servers).
     for (const rule of (dev.nat.staticRules || [])) {
+        if (rule.outsidePort !== undefined && frame.l4?.dstPort !== rule.outsidePort) {
+            continue;
+        }
         if (rule.insideGlobal === dstIp) {
             frame.l3.dstIp = rule.insideLocal;
+            if (rule.outsidePort !== undefined) {
+                frame.l4.dstPort = rule.insidePort;
+            }
             return rule;
         }
     }
