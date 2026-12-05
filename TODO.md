@@ -29,23 +29,6 @@ Stavke označene **[dizajn]** traže odobrenje maintainera pre koda.
 
 Procena: **S** do 2 dana, **M** 3–5 dana, **L** više od nedelju dana.
 
-### N5: Mrežna bezbednost za ZIS (`0.8.0`, L) **[dizajn]**
-
-Dogovor iz `moodle-filter_cyberlab/TODO.md` C6: mrežni napadi i zaštita idu u NetLab jer ima uređaje, ACL, NAT i
-sniffer.
-
-- **Uređaj Napadač** (Kali) sa podskupom alata: `nmap` (ping sweep, `-sS`, `-sV`, otvoreni portovi prema servisima
-  uređaja, **decoy** `-D` koje IDS vidi), `arpspoof` (ARP spoofing i MITM: saobraćaj žrtve ide preko napadača,
-  vidljivo u snifferu), `macchanger`, `hping3` (SYN flood u malom, vidi se na serveru).
-- **Zaštita**: port security (postoji), **DHCP snooping**, **Dynamic ARP Inspection**, ACL i stateful firewall uređaj
-  (ASA podskup ili „Firewall“ uređaj sa zonama inside/outside/DMZ), **IDS** koji beleži skeniranje.
-- **Proksi server** za klijente (direktni, sa filtriranjem po domenu).
-- **Bežična bezbednost**: WPA2-PSK postoji; dodati WEP (i pokazati zašto ga sniffer razbija), skrivanje SSID-a, MAC
-  filter (i zašto je slab).
-- **Preseti „Zaštita IS IV“**: `firewall_dmz`, `port_scan_ids`, `arp_mitm`, `dhcp_snooping`, `proxy_filter`,
-  `wifi_hardening`.
-- Etika: napadački alati rade samo nad uređajima u topologiji; opis preseta to naglašava.
-
 ### N6: Preseti po planu i banka pitanja (S)
 
 - Grupa **„Računarske mreže III (plan 2024)“** redom vežbi iz plana: analiza rada mreže (sniffer), adresiranje i

@@ -76,6 +76,23 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'firewall') {
+        g.appendChild(svgEl('rect', {x: -26, y: -18, width: 52, height: 36, rx: 3, fill: '#b91c1c', stroke: '#0f172a',
+            'stroke-width': 1.8}));
+        g.appendChild(svgEl('path', {d: 'M -26 -6 H 26 M -26 6 H 26 M -9 -18 V -6 M 9 -6 V 6 M -9 6 V 18',
+            stroke: '#fecaca', 'stroke-width': 1.6, fill: 'none'}));
+        return g;
+    }
+
+    if (type === 'attacker') {
+        g.appendChild(svgEl('rect', {x: -21, y: -18, width: 42, height: 28, rx: 3, fill: '#111827', stroke: '#dc2626',
+            'stroke-width': 2}));
+        g.appendChild(svgEl('path', {d: 'M -13 -11 L -5 -4 L -13 3 M -1 4 H 11', stroke: '#f87171', 'stroke-width': 2.2,
+            fill: 'none'}));
+        g.appendChild(svgEl('path', {d: 'M -8 10 L 8 10 L 12 17 L -12 17 Z', fill: '#334155'}));
+        return g;
+    }
+
     if (type === 'hypervisor') {
         g.appendChild(svgEl('rect', {x: -26, y: -20, width: 52, height: 40, rx: 5, fill: '#4338ca', stroke: '#0f172a',
             'stroke-width': 1.8}));

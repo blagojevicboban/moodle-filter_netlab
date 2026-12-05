@@ -23,6 +23,7 @@
  */
 
 /* eslint-disable complexity, max-len, quote-props, no-nested-ternary */
+import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
 import {parseIPv6} from '../engine/ipv6';
 import {NetworkInterface, canonicalInterfaceName} from '../engine/device';
@@ -586,6 +587,11 @@ export class IosSession {
     execGlobalConfig(tokens) {
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
+        const security = securityGlobal(this.device, args, negated);
+        if (security !== null) {
+            this.sim.converge();
+            return security;
+        }
         const cmd = matchKeyword(args[0], [
             'hostname', 'interface', 'line', 'banner', 'service', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
             'username', 'enable', 'logging', 'exit', 'end',
@@ -959,6 +965,10 @@ export class IosSession {
         const iface = this.currentIface;
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
+        const security = securityInterface(this.device, iface, args, negated);
+        if (security !== null) {
+            return security;
+        }
         const cmd = matchKeyword(args[0], [
             'ip', 'ipv6', 'shutdown', 'description', 'encapsulation', 'switchport',
             'standby', 'channel-group', 'tunnel', 'interface', 'router', 'vlan', 'exit', 'end',
@@ -1327,6 +1337,10 @@ export class IosSession {
      * @returns {string}
      */
     handleShow(args) {
+        const security = securityShow(this.device, args);
+        if (security !== null) {
+            return security;
+        }
         const sub = matchKeyword(args[0], [
             'running-config', 'startup-config', 'interfaces', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree',
             'access-lists', 'standby', 'vrrp', 'cdp', 'lldp', 'port-security', 'etherchannel', 'history', 'version',

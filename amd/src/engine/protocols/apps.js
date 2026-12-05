@@ -37,7 +37,8 @@ export function listens(dev, port) {
     return (port === 80 && Boolean(dev.http?.enabled))
         || (port === 22 && dev.sshEnabled)
         || (port === 21 && Boolean(dev.ftp?.enabled))
-        || (port === 143 && Boolean(dev.mail?.enabled));
+        || (port === 143 && Boolean(dev.mail?.enabled))
+        || Boolean(dev.forwardProxy?.enabled && port === (dev.forwardProxy.port || 8080));
 }
 
 /**

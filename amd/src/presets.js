@@ -1795,6 +1795,126 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+    firewall_dmz: {
+        title: 'Firewall i DMZ: objavi samo veb server',
+        description: 'Na FW dozvoli spolja samo HTTP ka serveru WEB u DMZ: firewall permit tcp outside dmz 80. SSH i unutrašnja mreža ostaju zatvoreni. Proveri sa OUT i show firewall.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'FW', hostname: 'FW', type: 'firewall', x: 380, y: 170, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, zone: 'outside', ip: '203.0.113.1', mask: '255.255.255.0'}, {name: 'GigabitEthernet0/1', adminUp: true, zone: 'inside', ip: '192.168.1.1', mask: '255.255.255.0'}, {name: 'GigabitEthernet0/2', adminUp: true, zone: 'dmz', ip: '172.16.0.1', mask: '255.255.255.0'}]},
+                {id: 'OUT', hostname: 'OUT', type: 'pc', x: 110, y: 170, defaultGateway: '203.0.113.1', interfaces: [{name: 'FastEthernet0', ip: '203.0.113.9', mask: '255.255.255.0'}]},
+                {id: 'IN', hostname: 'IN', type: 'pc', x: 650, y: 90, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'WEB', hostname: 'WEB', type: 'server', x: 650, y: 300, defaultGateway: '172.16.0.1', interfaces: [{name: 'FastEthernet0', ip: '172.16.0.10', mask: '255.255.255.0'}], http: {enabled: true}, sshEnabled: true},
+            ],
+            links: [
+                {id: 'L1', from: 'OUT:FastEthernet0', to: 'FW:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'IN:FastEthernet0', to: 'FW:GigabitEthernet0/1', cable: 'crossover'},
+                {id: 'L3', from: 'WEB:FastEthernet0', to: 'FW:GigabitEthernet0/2', cable: 'crossover'},
+            ],
+        },
+    },
+    port_scan_ids: {
+        title: 'Skeniranje portova i IDS',
+        description: 'Na SW1 uključi IDS (ids enable). Sa KALI: nmap -sn 192.168.1.0/24, nmap -sV 192.168.1.20, pa sa mamcima -D 192.168.1.50. Pročitaj show ids na SW1. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 140, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 380, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}], http: {enabled: true}, ftp: {enabled: true}, sshEnabled: true},
+                {id: 'KALI', hostname: 'KALI', type: 'attacker', x: 620, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.66', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'KALI:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+            ],
+        },
+    },
+    arp_mitm: {
+        title: 'ARP spoofing i ARP inspekcija',
+        description: 'Sa KALI: arpspoof -t 192.168.1.10 192.168.1.1, na PC1 otvori curl http://192.168.1.1/ i pogledaj tcpdump na KALI. Zatim na SW1: ip arp inspection binding za PC1 i GW (adrese i MAC iz ipconfig /all) i proveri ponovo. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 140, y: 290, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', mac: '02:00:00:00:00:10', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'GW', hostname: 'GW', type: 'server', x: 380, y: 290, interfaces: [{name: 'FastEthernet0', mac: '02:00:00:00:00:01', ip: '192.168.1.1', mask: '255.255.255.0'}], http: {enabled: true}},
+                {id: 'KALI', hostname: 'KALI', type: 'attacker', x: 620, y: 290, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.66', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'GW:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'KALI:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+            ],
+        },
+    },
+    dhcp_snooping: {
+        title: 'Lažni DHCP server i DHCP snooping',
+        description: 'PC1 dobija adresu od lažnog servera na KALI (pogledaj gateway). Na SW1 uključi ip dhcp snooping i na portu ka SRV ip dhcp snooping trust, pa ipconfig /renew. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 140, y: 290},
+                {id: 'KALI', hostname: 'KALI', type: 'attacker', x: 380, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.66', mask: '255.255.255.0'}], dhcp: {enabled: true, pools: [{network: '192.168.1.0', mask: '255.255.255.0', startIp: '192.168.1.200', endIp: '192.168.1.210', defaultRouter: '192.168.1.66'}]}},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 620, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.2', mask: '255.255.255.0'}], dhcp: {enabled: true, pools: [{network: '192.168.1.0', mask: '255.255.255.0', startIp: '192.168.1.50', endIp: '192.168.1.60', defaultRouter: '192.168.1.1'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'KALI:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+            ],
+        },
+    },
+    proxy_filter: {
+        title: 'Proksi server sa filtriranjem domena',
+        description: 'Na PC1 (Config) postavi HTTP proxy 192.168.1.5:8080, a na PROXY (Servisi) blokiraj domen igre.rs. Proveri curl -i http://www.skola.rs/ i http://www.igre.rs/, pa pročitaj dnevnik proksija.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 140, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.20'},
+                {id: 'PROXY', hostname: 'PROXY', type: 'server', x: 380, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.5', mask: '255.255.255.0'}], dnsServer: '192.168.1.20', forwardProxy: {enabled: true, port: 8080, blocked: []}},
+                {id: 'WEB', hostname: 'WEB', type: 'server', x: 620, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}], http: {enabled: true}, dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.20'}, {name: 'www.igre.rs', type: 'A', value: '192.168.1.20'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PROXY:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'WEB:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+            ],
+        },
+    },
+    wifi_hardening: {
+        title: 'Zaštita bežične mreže: WEP, skriven SSID, MAC filter',
+        description: 'Mreža Skola koristi WEP. Sa KALI: airodump-ng i aircrack-ng Skola. Prebaci AP i LAP na WPA2 sa jakom lozinkom i proveri opet; isprobaj i skriven SSID i MAC filter (macchanger pokazuje zašto su slabi). Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'AP', hostname: 'AP', type: 'ap', x: 250, y: 200, wireless: {ssid: 'Skola', security: 'wep', passphrase: 'abcde'}},
+                {id: 'LAP', hostname: 'LAP', type: 'laptop', x: 90, y: 310, wireless: {ssid: 'Skola', security: 'wep', passphrase: 'abcde'}, interfaces: [{name: 'Wireless0', ip: '192.168.1.30', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'KALI', hostname: 'KALI', type: 'attacker', x: 330, y: 320},
+            ],
+            links: [
+                {id: 'L1', from: 'AP:GigabitEthernet0/0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
 };
 
 const PRESET_TITLES_EN = {
@@ -1858,6 +1978,12 @@ const PRESET_TITLES_EN = {
     vm_nat_forward: 'A VM behind NAT: Port Forwarding',
     vm_internal_lab: 'Connecting VMs: an Internal Network with DHCP',
     vm_vs_container: 'VMs and Containers: a Shared Kernel and Port Mapping',
+    firewall_dmz: 'Firewall and DMZ: Publish Only the Web Server',
+    port_scan_ids: 'Port Scanning and an IDS',
+    arp_mitm: 'ARP Spoofing and ARP Inspection',
+    dhcp_snooping: 'A Rogue DHCP Server and DHCP Snooping',
+    proxy_filter: 'A Proxy Server that Filters Domains',
+    wifi_hardening: 'Hardening a Wireless Network: WEP, Hidden SSID, MAC Filter',
 };
 
 const PRESET_DESCRIPTIONS_EN = {
@@ -1921,6 +2047,12 @@ const PRESET_DESCRIPTIONS_EN = {
     vm_nat_forward: 'The VM WEB is in NAT mode. Publish its web server on port 8080 of the computer HV (VM settings: Forwarded ports 8080:80), then on PC1: curl -i http://192.168.1.20:8080/.',
     vm_internal_lab: 'The server VM SRV-VM hands out addresses but the client VM KLIJENT gets none. Put both into the internal network lab, then on KLIJENT: ipconfig /renew and ping 172.16.0.1.',
     vm_vs_container: 'HV runs one VM and two containers (docker ps, vms). The containers listen on port 80 behind NAT: publish web1 on port 8081 and web2 on port 8082 of HV and check from PC1.',
+    firewall_dmz: 'On FW permit from outside only HTTP to the server WEB in the DMZ: firewall permit tcp outside dmz 80. SSH and the inside network stay closed. Check from OUT and with show firewall.',
+    port_scan_ids: 'Enable the IDS on SW1 (ids enable). On KALI: nmap -sn 192.168.1.0/24, nmap -sV 192.168.1.20, then with decoys -D 192.168.1.50. Read show ids on SW1. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
+    arp_mitm: 'On KALI: arpspoof -t 192.168.1.10 192.168.1.1, open curl http://192.168.1.1/ on PC1 and read tcpdump on KALI. Then on SW1 add ip arp inspection binding for PC1 and GW (addresses and MACs from ipconfig /all) and try again. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
+    dhcp_snooping: 'PC1 gets its address from a rogue server on KALI (look at the gateway). Enable ip dhcp snooping on SW1 and ip dhcp snooping trust on the port of SRV, then ipconfig /renew. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
+    proxy_filter: 'Set the HTTP proxy 192.168.1.5:8080 on PC1 (Config) and block the domain igre.rs on PROXY (Services). Check curl -i http://www.skola.rs/ and http://www.igre.rs/, then read the proxy log.',
+    wifi_hardening: 'The network Skola uses WEP. On KALI: airodump-ng and aircrack-ng Skola. Move AP and LAP to WPA2 with a strong passphrase and try again; also try a hidden SSID and a MAC filter (macchanger shows why they are weak). The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
 };
 
 /**

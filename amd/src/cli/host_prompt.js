@@ -25,6 +25,7 @@
 /* eslint-disable complexity */
 import {parseIPv4} from '../engine/ip';
 import {guestsOf} from '../engine/virtualization';
+import {ATTACK_HELP, attackCommand} from './attack_prompt';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -138,12 +139,17 @@ export class HostPromptSession {
         this.history.push(line);
         const tokens = splitWords(line);
         const cmd = tokens[0].toLowerCase();
+        const attack = attackCommand(this.sim, this.device, tokens);
+        if (attack !== null) {
+            return attack;
+        }
 
         switch (cmd) {
             case 'help':
             case '?':
                 return [
                     'Available commands:',
+                    ...(this.device.type === 'attacker' ? ATTACK_HELP : []),
                     '  ipconfig [/all | /renew]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',
                     '  tracert <ip>              Trace route to destination',
@@ -194,6 +200,9 @@ export class HostPromptSession {
             case 'dnslog':
                 return this.device.dnsLog.map((q) => `${q.time}ms ${q.client} ${q.type} ${q.name} -> ${q.result}`).join('\n')
                     || 'The query log is empty.';
+
+            case 'ids':
+                return this.device.idsAlerts.map((a) => `${a.time}ms ${a.text}`).join('\n') || 'No alerts.';
 
             case 'vms':
                 return listGuests(this.sim, this.device, false);
