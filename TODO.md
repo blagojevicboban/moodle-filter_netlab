@@ -29,16 +29,6 @@ Stavke označene **[dizajn]** traže odobrenje maintainera pre koda.
 
 Procena: **S** do 2 dana, **M** 3–5 dana, **L** više od nedelju dana.
 
-### N2: Kablovi i fizički sloj (`0.5.0`, S/M) **[dizajn]**
-
-- **Vežba izrade kabla**: RJ45 sa osam žica koje učenik raspoređuje po bojama (T568A, T568B), oba kraja; rezultat je
-  pravi, ukršteni ili neispravan kabl; **tester kabla** pokazuje parove (otvoren, kratak spoj, zamenjen par). Plan:
-  „izrada i testiranje mrežnih kablova“, „pravi ukrštene i prave kablove“.
-- Izbor kabla prema zahtevu (dužina, brzina, smetnje): UTP Cat5e/Cat6, STP, koaksijalni, optika (single/multi mode)
-  sa ograničenjem dužine; link ne radi ako je kabl predugačak.
-- **Topologije**: preseti `topology_bus` (hub/koaks), `topology_ring`, `topology_star`, `topology_extended_star`,
-  `topology_mesh`, sa pitanjem šta se desi kad padne jedna veza.
-
 ### N3: Internet servisi (`0.6.0`, L)
 
 - **DNS**: zapisi MX, NS, AAAA, PTR, SOA, TXT; više DNS servera u hijerarhiji (root → `.rs` → `skola.rs`), rekurzivni

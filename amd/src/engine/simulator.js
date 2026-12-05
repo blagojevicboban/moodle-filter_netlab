@@ -23,6 +23,7 @@
  */
 
 /* eslint-disable complexity */
+import {effectiveCable, linkFault} from './cabling';
 import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip';
 import {formatIPv6, parseIPv6} from './ipv6';
 import {
@@ -234,6 +235,8 @@ export class NetworkSimulator {
             cable,
             locked: Boolean(opts.locked),
             latencyMs: opts.latencyMs ?? this.settings.linkLatencyMs,
+            wiring: opts.wiring ? JSON.parse(JSON.stringify(opts.wiring)) : null,
+            media: opts.media ? {...opts.media} : null,
         };
         ifaceA.linkId = linkId;
         ifaceB.linkId = linkId;
@@ -407,8 +410,11 @@ export class NetworkSimulator {
         if (!peerIface || !peerIface.adminUp) {
             return false;
         }
+        if (linkFault(link)) {
+            return false;
+        }
         if (this.settings.strictCabling) {
-            const check = validateCable(device, iface, peerDev, peerIface, link.cable);
+            const check = validateCable(device, iface, peerDev, peerIface, effectiveCable(link));
             if (!check.valid) {
                 return false;
             }
@@ -2440,6 +2446,8 @@ export class NetworkSimulator {
                     to: `${l.b.deviceId}:${l.b.iface}`,
                     cable: l.cable,
                     locked: l.locked,
+                    ...(l.wiring ? {wiring: JSON.parse(JSON.stringify(l.wiring))} : {}),
+                    ...(l.media ? {media: {...l.media}} : {}),
                 })),
         };
     }
@@ -2468,7 +2476,7 @@ export class NetworkSimulator {
                 devB,
                 canonicalInterfaceName(ifaceB),
                 linkSpec.cable || CABLE_TYPES.STRAIGHT,
-                {id: linkSpec.id, locked: linkSpec.locked}
+                {id: linkSpec.id, locked: linkSpec.locked, wiring: linkSpec.wiring, media: linkSpec.media}
             );
         }
         return sim;

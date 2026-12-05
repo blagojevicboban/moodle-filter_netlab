@@ -28,6 +28,7 @@
 import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
 import {ipClass, ipScope, neededPrefix} from './engine/subnet';
 import {NetworkSimulator} from './engine/simulator';
+import {findLink, linkFault, testCable} from './engine/cabling';
 import {generateRunningConfig} from './cli/running_config';
 
 /**
@@ -372,6 +373,33 @@ function evaluateSingleTest(sim, test) {
                 assignedCidrs.push(cidrStr);
             }
             return {passed: true, detail: `VLSM verified (${assignedCidrs.join(', ')}) inside ${test.parentCidr}`};
+        }
+
+        case 'cable_wiring': {
+            const link = findLink(sim, test.from, test.to);
+            if (!link?.wiring) {
+                return {passed: false, detail: `No wired cable between ${test.from} and ${test.to}`};
+            }
+            const result = testCable(link.wiring);
+            const passed = result.type === (test.expect || 'straight')
+                && (!test.standard || result.standards.includes(test.standard));
+            return {
+                passed,
+                detail: `Cable ${test.from} - ${test.to} is ${result.type} (${result.standards.map((s) => s || '-').join(' / ')})`,
+            };
+        }
+
+        case 'cable_media': {
+            const link = findLink(sim, test.from, test.to);
+            const wanted = String(test.category || '').split(',').map((s) => s.trim()).filter(Boolean);
+            const found = link?.media?.category || null;
+            const passed = Boolean(found) && (!wanted.length || wanted.includes(found)) && !linkFault(link);
+            return {
+                passed,
+                detail: found
+                    ? `Cable ${test.from} - ${test.to} is ${found}, ${link.media.length || 0} m${linkFault(link) ? ' (too long)' : ''}`
+                    : `No cable category chosen between ${test.from} and ${test.to}`,
+            };
         }
 
         case 'ip_class': {

@@ -524,3 +524,61 @@ html.netlab-noscroll body {
     font-size: 12px;
     overflow-wrap: anywhere;
 }
+
+.netlab-cable-plug {
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+.netlab-cable-pin {
+    display: grid;
+    grid-template-columns: 52px 22px 1fr;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.netlab-wire {
+    display: inline-block;
+    width: 20px;
+    height: 12px;
+    border: 1px solid #334155;
+    background: #fff;
+}
+
+.netlab-wire-o {
+    background: #ea580c;
+}
+
+.netlab-wire-g {
+    background: #16a34a;
+}
+
+.netlab-wire-b {
+    background: #2563eb;
+}
+
+.netlab-wire-br {
+    background: #78350f;
+}
+
+.netlab-wire-wo {
+    background: repeating-linear-gradient(45deg, #fff, #fff 4px, #ea580c 4px, #ea580c 7px);
+}
+
+.netlab-wire-wg {
+    background: repeating-linear-gradient(45deg, #fff, #fff 4px, #16a34a 4px, #16a34a 7px);
+}
+
+.netlab-wire-wb {
+    background: repeating-linear-gradient(45deg, #fff, #fff 4px, #2563eb 4px, #2563eb 7px);
+}
+
+.netlab-wire-wbr {
+    background: repeating-linear-gradient(45deg, #fff, #fff 4px, #78350f 4px, #78350f 7px);
+}
+
+.netlab-wire-none {
+    background: #cbd5e1;
+}
