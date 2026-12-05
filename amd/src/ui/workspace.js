@@ -34,6 +34,7 @@ import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
 import {fullscreenButton} from '../fullscreen';
 import {buildSubnetPanel} from './subnet_panel';
+import {buildCablePanel} from './cable_panel';
 
 /**
  * Ports of a UDP datagram, or ports, flags and numbers of a TCP segment.
@@ -158,9 +159,11 @@ export class NetLabWorkspace {
         this.root.appendChild(this.toolbarEl);
         this.root.appendChild(this.statusBannerEl);
         this.calcPanelEl = el('div', {className: 'netlab-calc-wrap is-hidden'});
+        this.cablePanelEl = el('div', {className: 'netlab-calc-wrap is-hidden'});
 
         this.root.appendChild(this.mainGridEl);
         this.root.appendChild(this.calcPanelEl);
+        this.root.appendChild(this.cablePanelEl);
         this.root.appendChild(this.simPanelEl);
 
         this.canvas = new TopologyCanvas(svg, {
@@ -184,6 +187,7 @@ export class NetLabWorkspace {
         this.renderToolbar();
         this.renderInspector();
         this.renderSimPanel();
+        this.cablePanelEl.firstChild?.refresh();
     }
 
     /**
@@ -483,6 +487,13 @@ export class NetLabWorkspace {
             }));
         }
 
+        this.toolbarEl.appendChild(el('button', {
+            className: 'netlab-btn',
+            text: str('ui_cables'),
+            attrs: {type: 'button', title: str('ui_cable_title')},
+            on: {click: () => this.toggleCables()},
+        }));
+
         // Realtime vs Simulation Mode toggle.
         const modeBtn = el('button', {
             className: `netlab-btn netlab-btn-mode${this.simMode === 'simulation' ? ' is-sim' : ''}`,
@@ -609,6 +620,29 @@ export class NetLabWorkspace {
             return;
         }
         this.calcPanelEl.classList.toggle('is-hidden');
+    }
+
+    /**
+     * Show or hide the cable panel.
+     */
+    toggleCables() {
+        if (this.cablePanelEl.firstChild) {
+            this.cablePanelEl.textContent = '';
+            this.cablePanelEl.classList.add('is-hidden');
+            return;
+        }
+        this.cablePanelEl.appendChild(buildCablePanel({
+            sim: () => this.sim,
+            readOnly: this.options.readOnly,
+            beforeChange: () => this.pushUndo(),
+            afterChange: () => {
+                this.sim.converge();
+                this.canvas.render(this.sim);
+                this.notifyChange();
+            },
+            close: () => this.toggleCables(),
+        }));
+        this.cablePanelEl.classList.remove('is-hidden');
     }
 
     /**
