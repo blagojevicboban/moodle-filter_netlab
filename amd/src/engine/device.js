@@ -722,14 +722,20 @@ export class Device {
             enabled: opts.dhcp.enabled !== false,
             excludedAddresses: Array.isArray(opts.dhcp.excludedAddresses) ? [...opts.dhcp.excludedAddresses] : [],
             pools: Array.isArray(opts.dhcp.pools) ? opts.dhcp.pools.map((p) => ({leases: {}, ...p})) : [],
+            reservations: Array.isArray(opts.dhcp.reservations) ? opts.dhcp.reservations.map((r) => ({...r})) : [],
         } : null;
         this.dns = opts.dns ? {
             enabled: opts.dns.enabled !== false,
             records: Array.isArray(opts.dns.records) ? opts.dns.records.map((r) => ({...r})) : [],
+            recursion: Boolean(opts.dns.recursion),
+            rootHints: Array.isArray(opts.dns.rootHints) ? [...opts.dns.rootHints] : [],
         } : null;
         this.http = opts.http ? {
+            ...JSON.parse(JSON.stringify(opts.http)),
             enabled: opts.http.enabled !== false,
             pages: opts.http.pages ? {...opts.http.pages} : {'/': '<h1>NetLab Web Server</h1>'},
+            files: opts.http.files ? {...opts.http.files} : {},
+            log: Array.isArray(opts.http.log) ? [...opts.http.log] : [],
         } : null;
 
         // IPv6 routing settings.
@@ -786,6 +792,18 @@ export class Device {
             domain: opts.mail.domain || 'netlab.local',
             mailboxes: opts.mail.mailboxes ? JSON.parse(JSON.stringify(opts.mail.mailboxes)) : {},
         } : null;
+        this.ftp = opts.ftp ? {
+            enabled: opts.ftp.enabled !== false,
+            anonymous: Boolean(opts.ftp.anonymous),
+            users: {...(opts.ftp.users || {})},
+            files: {...(opts.ftp.files || {})},
+        } : null;
+        // Runtime state of the services.
+        this.openPorts = new Set();
+        this.dnsCache = new Map();
+        this.dnsLog = [];
+        this.dhcpLog = [];
+        this.proxyTurns = new Map();
         this.capturedPackets = [];
 
         if (Array.isArray(opts.staticRoutes)) {
@@ -1530,6 +1548,9 @@ export class Device {
         }
         if (this.mail) {
             out.mail = {...this.mail};
+        }
+        if (this.ftp) {
+            out.ftp = {...this.ftp};
         }
         return out;
     }

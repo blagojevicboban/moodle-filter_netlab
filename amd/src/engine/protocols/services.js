@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Application-layer network services: DHCPv4 (+ Relay), DNS, and HTTP over TCP.
+ * DHCPv4 leases: pools, excluded addresses, reservations by MAC address and the lease options.
  *
  * @module     filter_netlab/engine/protocols/services
  * @copyright  2026 Boban Blagojevic
@@ -22,7 +22,7 @@
  */
 
 /* eslint-disable no-bitwise, complexity */
-import {formatIPv4, parseIPv4, sameSubnet, subnetInfo} from '../ip';
+import {formatIPv4, normalizeMac, parseIPv4, sameSubnet, subnetInfo} from '../ip';
 
 /**
  * Allocate or return an existing DHCPv4 lease from a server/router's DHCP pools.
@@ -37,6 +37,10 @@ export function allocateDhcpLease(dhcpDev, clientMac, gatewayIp) {
         return null;
     }
     const excluded = new Set(dhcpDev.dhcp.excludedAddresses || []);
+    const reserved = (dhcpDev.dhcp.reservations || [])
+        .map((r) => ({ip: r.ip, mac: normalizeMac(r.mac)}))
+        .filter((r) => r.mac);
+    const mine = reserved.find((r) => r.mac === normalizeMac(clientMac));
 
     for (const pool of (dhcpDev.dhcp.pools || [])) {
         const info = subnetInfo(pool.network, pool.mask ?? pool.prefix ?? 24);
@@ -50,25 +54,30 @@ export function allocateDhcpLease(dhcpDev, clientMac, gatewayIp) {
         if (!pool.leases) {
             pool.leases = {};
         }
+        const offer = (ip) => ({
+            ip,
+            mask: info.mask,
+            prefix: info.prefix,
+            defaultRouter: pool.defaultRouter || null,
+            dnsServer: pool.dnsServer || null,
+            leaseSeconds: pool.leaseSeconds || 86400,
+            poolName: pool.name || 'default',
+        });
+        if (mine && sameSubnet(mine.ip, info.network, info.prefix)) {
+            pool.leases[mine.ip] = clientMac;
+            return offer(mine.ip);
+        }
 
         // Return existing lease for this MAC if still present.
-        for (const [leasedIp, mac] of Object.entries(pool.leases)) {
-            if (mac === clientMac) {
-                return {
-                    ip: leasedIp,
-                    mask: info.mask,
-                    prefix: info.prefix,
-                    defaultRouter: pool.defaultRouter || null,
-                    dnsServer: pool.dnsServer || null,
-                    poolName: pool.name || 'default',
-                };
-            }
+        const held = Object.entries(pool.leases).find(([, mac]) => mac === clientMac);
+        if (held) {
+            return offer(held[0]);
         }
 
         // Find first free IP in pool range.
         const startInt = pool.startIp ? parseIPv4(pool.startIp) : (info.networkInt + 1) >>> 0;
         const endInt = pool.endIp ? parseIPv4(pool.endIp) : (info.broadcastInt - 1) >>> 0;
-        const usedIps = new Set(Object.keys(pool.leases));
+        const usedIps = new Set([...Object.keys(pool.leases), ...reserved.map((r) => r.ip)]);
         if (pool.defaultRouter) {
             usedIps.add(pool.defaultRouter);
         }
@@ -84,73 +93,9 @@ export function allocateDhcpLease(dhcpDev, clientMac, gatewayIp) {
                 continue;
             }
             pool.leases[candidate] = clientMac;
-            return {
-                ip: candidate,
-                mask: info.mask,
-                prefix: info.prefix,
-                defaultRouter: pool.defaultRouter || null,
-                dnsServer: pool.dnsServer || null,
-                poolName: pool.name || 'default',
-            };
+            return offer(candidate);
         }
     }
 
     return null;
-}
-
-/**
- * Resolve a DNS record on a DNS server device.
- *
- * @param {object} dnsDev
- * @param {string} hostname
- * @param {string} [recordType='A']
- * @returns {{found: boolean, hostname: string, type: string, value: string|null}}
- */
-export function resolveDnsRecord(dnsDev, hostname, recordType = 'A') {
-    if (!dnsDev.dns || !dnsDev.dns.enabled) {
-        return {found: false, hostname, type: recordType, value: null};
-    }
-    const target = hostname.trim().toLowerCase();
-    const records = dnsDev.dns.records || [];
-
-    // Direct match.
-    const direct = records.find(
-        (r) => r.name.toLowerCase() === target && r.type.toUpperCase() === recordType.toUpperCase()
-    );
-    if (direct) {
-        return {found: true, hostname: target, type: direct.type.toUpperCase(), value: direct.value};
-    }
-
-    // CNAME indirection (1 hop).
-    const cname = records.find(
-        (r) => r.name.toLowerCase() === target && r.type.toUpperCase() === 'CNAME'
-    );
-    if (cname) {
-        const chained = records.find(
-            (r) => r.name.toLowerCase() === cname.value.toLowerCase() && r.type.toUpperCase() === recordType.toUpperCase()
-        );
-        if (chained) {
-            return {found: true, hostname: target, type: chained.type.toUpperCase(), value: chained.value};
-        }
-    }
-
-    return {found: false, hostname: target, type: recordType, value: null};
-}
-
-/**
- * Serve an HTTP GET request from a Server device.
- *
- * @param {object} httpDev
- * @param {string} [path='/']
- * @returns {{status: number, body: string}}
- */
-export function serveHttpPage(httpDev, path = '/') {
-    if (!httpDev.http || !httpDev.http.enabled) {
-        return {status: 503, body: 'HTTP service disabled'};
-    }
-    const pages = httpDev.http.pages || {'/': '<h1>NetLab Web Server</h1>'};
-    if (Object.prototype.hasOwnProperty.call(pages, path)) {
-        return {status: 200, body: pages[path]};
-    }
-    return {status: 404, body: '404 Not Found'};
 }

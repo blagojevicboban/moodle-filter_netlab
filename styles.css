@@ -582,3 +582,8 @@ html.netlab-noscroll body {
 .netlab-wire-none {
     background: #cbd5e1;
 }
+
+.netlab-field-error {
+    color: #b91c1c;
+    font-size: 12px;
+}

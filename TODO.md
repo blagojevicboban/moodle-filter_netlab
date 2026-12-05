@@ -29,26 +29,6 @@ Stavke označene **[dizajn]** traže odobrenje maintainera pre koda.
 
 Procena: **S** do 2 dana, **M** 3–5 dana, **L** više od nedelju dana.
 
-### N3: Internet servisi (`0.6.0`, L)
-
-- **DNS**: zapisi MX, NS, AAAA, PTR, SOA, TXT; više DNS servera u hijerarhiji (root → `.rs` → `skola.rs`), rekurzivni
-  resolver i iterativni upiti vidljivi u Simulation mode-u; keš sa TTL; `nslookup -type=mx`, `nslookup` ka zadatom
-  serveru; dnevnik upita na serveru (plan: „monitoring DNS servisa, dijagnostika“). Preset `dns_hierarchy`,
-  `dns_mail_mx`, `troubleshooting_dns` (pogrešan zapis).
-- **DHCP**: DORA poruke sa poljima (xid, yiaddr, opcije 1, 3, 6, 51), dnevnik dodela (lease tabela), rezervacija po MAC
-  adresi, iscrpljen opseg; preseti `dhcp_dora`, `troubleshooting_dhcp` (pogrešan gateway, prazan pool, relay).
-- **HTTP server**: metode GET, POST, PUT, DELETE, HEAD; statusni kodovi 200, 201, 301, 302, 304, 400, 401, 403, 404,
-  500, 503; zaglavlja (`Host`, `Content-Type`, `Content-Encoding`, `Cache-Control`); **virtuelni hostovi** po imenu
-  (`Host` zaglavlje) i **DocumentRoot** sa poddirektorijumima; **dnevnik pristupa** (combined format) koji učenik čita da
-  nađe problem; klijent `curl -i -X POST -d` na PC-u i prozor „pregledač“ sa adresnom trakom. Plan RM: „virtuelni host“,
-  „dnevnik pristupa“; Veb programiranje: „vrste HTTP zahteva“, „statusni kodovi“.
-- **Reverzni proksi**: server sa ulogom proksija (`proxy_pass` ka unutrašnjim serverima, opciono balansiranje); preset
-  `reverse_proxy` (veza sa Docker Compose zadatkom u ShellLab-u). Direktni proksi za klijente u ZIS (N5).
-- **Test opterećenja**: alat na PC-u (`ab -n 100 -c 10` podskup) koji meri vreme odziva servera sa ograničenim brojem
-  istovremenih konekcija; pokazuje usko grlo (plan: „test opterećenja web servisa“). **[dizajn]**: da li modelovati
-  vreme odziva ili samo propusnost.
-- **FTP** (aktivni i pasivni, portovi 20/21), **IMAP** uz postojeći POP3; preset `file_service_ftp`, `email_imap`.
-
 ### N4: Virtualizacija (`0.7.0`, M) **[dizajn]**
 
 - Uređaj **Hipervizor** (host) u kome su VM-ovi; virtuelni svič i režimi mreže **NAT, bridged, host-only, internal**

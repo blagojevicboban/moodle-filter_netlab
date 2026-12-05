@@ -35,6 +35,84 @@ import {str} from '../strings';
 import {fullscreenButton} from '../fullscreen';
 import {buildSubnetPanel} from './subnet_panel';
 import {buildCablePanel} from './cable_panel';
+import {renderServices} from './services_panel';
+
+const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
+    'FTP', 'IMAP'];
+
+/**
+ * The fields of a DNS, DHCP, HTTP or FTP message that the event list shows.
+ *
+ * @param {object} payload
+ * @returns {string}
+ */
+function messageSummary(payload) {
+    const summaries = {DHCP: dhcpSummary, DNS: dnsSummary, HTTP: httpSummary, FTP: ftpSummary};
+    const summary = summaries[payload?.protocol];
+    return summary ? summary(payload, String(payload.op || '').toUpperCase()) : '';
+}
+
+/**
+ * Fields of a DHCP message.
+ *
+ * @param {object} payload
+ * @param {string} op
+ * @returns {string}
+ */
+function dhcpSummary(payload, op) {
+    const options = Object.entries(payload.options || {}).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join(' ');
+    return [`DHCP${op}`, payload.xid ? `xid=${payload.xid}` : '', payload.yiaddr ? `yiaddr=${payload.yiaddr}` : '',
+        options ? `options ${options}` : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * Question or answer of a DNS message.
+ *
+ * @param {object} payload
+ * @param {string} op
+ * @returns {string}
+ */
+function dnsSummary(payload, op) {
+    const name = `${payload.hostname} ${payload.recordType || payload.type || ''}`.trim();
+    if (op === 'QUERY') {
+        return `QUERY ${name} (${payload.recursion === false ? 'iterative' : 'recursive'})`;
+    }
+    const referral = payload.referral ? `referral ${payload.referral.zone} -> ${payload.referral.ip}` : 'NXDOMAIN';
+    return `RESPONSE ${name}: ${payload.found ? payload.value : referral}`;
+}
+
+/**
+ * Method and path, or the status of an HTTP message.
+ *
+ * @param {object} payload
+ * @param {string} op
+ * @returns {string}
+ */
+function httpSummary(payload, op) {
+    return op === 'REQUEST' ? `${payload.method} ${payload.path}` : `${payload.status || ''}`;
+}
+
+/**
+ * Command or reply of an FTP message.
+ *
+ * @param {object} payload
+ * @param {string} op
+ * @returns {string}
+ */
+function ftpSummary(payload, op) {
+    return op === 'REQUEST' ? `${payload.command || ''} ${payload.name || ''}`.trim() : payload.text || `${payload.code || ''}`;
+}
+
+/**
+ * Transport and application fields of a frame in the event list.
+ *
+ * @param {object} frame
+ * @returns {string}
+ */
+function eventDetail(frame) {
+    const parts = [frame?.l4 ? transportSummary(frame.l4) : '', messageSummary(frame?.payload)].filter(Boolean);
+    return parts.map((part) => ` | ${part}`).join('');
+}
 
 /**
  * Ports of a UDP datagram, or ports, flags and numbers of a TCP segment.
@@ -123,7 +201,7 @@ export class NetLabWorkspace {
         this.playbackEvents = [];
         this.playbackIndex = 0;
         this.playbackTimer = null;
-        this.protocolFilter = new Set(['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3']);
+        this.protocolFilter = new Set(PROTOCOLS);
 
         this.buildShell();
 
@@ -1222,10 +1300,15 @@ export class NetLabWorkspace {
         ]);
 
         // Tabs.
+        const hasServices = dev.type === 'server' || dev.type === 'router';
+        if (this.inspectorTab === 'services' && !hasServices) {
+            this.inspectorTab = 'config';
+        }
         const tabs = [
             ...(DEVICE_MODELS[dev.type] ? [{id: 'physical', label: str('ui_physical')}] : []),
             {id: 'config', label: str('ui_config')},
             ...(dev.isHost() ? [{id: 'desktop', label: str('ui_desktop')}] : [{id: 'cli', label: 'CLI'}]),
+            ...(hasServices ? [{id: 'services', label: str('ui_services')}] : []),
         ];
         const tabBar = el('div', {className: 'netlab-tabs'}, tabs.map((t) => el('button', {
             className: `netlab-tab${this.inspectorTab === t.id ? ' is-active' : ''}`,
@@ -1244,6 +1327,18 @@ export class NetLabWorkspace {
             this.renderPhysicalTab(body, dev);
         } else if (this.inspectorTab === 'config') {
             this.renderConfigTab(body, dev);
+        } else if (this.inspectorTab === 'services') {
+            renderServices(body, dev, {
+                readOnly: this.options.readOnly,
+                change: (apply) => {
+                    this.pushUndo();
+                    apply();
+                    this.sim.converge();
+                    this.canvas.render(this.sim);
+                    this.notifyChange();
+                },
+                redraw: () => this.renderInspector(),
+            });
         } else if (this.inspectorTab === 'cli') {
             this.renderCliTab(body, dev);
         } else {
@@ -1827,7 +1922,7 @@ export class NetLabWorkspace {
 
         const filterBar = el('div', {className: 'netlab-sim-controls'}, [
             el('span', {text: str('ui_filter')}),
-            ...['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3'].map((proto) => {
+            ...PROTOCOLS.map((proto) => {
                 const chk = el('input', {
                     attrs: {type: 'checkbox', ...(this.protocolFilter.has(proto) ? {checked: 'checked'} : {})},
                     on: {
@@ -1860,7 +1955,7 @@ export class NetLabWorkspace {
             }
             const row = el('div', {
                 className: `netlab-event-row${idx === this.playbackIndex - 1 ? ' is-current' : ''}${ev.action === 'drop' ? ' is-drop' : ''}`,
-                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''}${ev.frame?.l4 ? ` | ${transportSummary(ev.frame.l4)}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
+                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''}${eventDetail(ev.frame)}${ev.reason ? ` — ${ev.reason}` : ''}`,
                 on: {
                     click: () => {
                         pduDetailEl.textContent = '';
