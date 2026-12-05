@@ -33,6 +33,21 @@ import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
 import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
 import {fullscreenButton} from '../fullscreen';
+import {buildSubnetPanel} from './subnet_panel';
+
+/**
+ * Ports of a UDP datagram, or ports, flags and numbers of a TCP segment.
+ *
+ * @param {object} l4
+ * @returns {string}
+ */
+function transportSummary(l4) {
+    const ports = `${l4.srcPort} -> ${l4.dstPort}`;
+    if (l4.protocol !== 'TCP') {
+        return ports;
+    }
+    return `${ports} [${(l4.flags || []).join(',')}] seq=${l4.seq} ack=${l4.ack}`;
+}
 
 /**
  * Create a DOM element safely without innerHTML.
@@ -142,7 +157,10 @@ export class NetLabWorkspace {
 
         this.root.appendChild(this.toolbarEl);
         this.root.appendChild(this.statusBannerEl);
+        this.calcPanelEl = el('div', {className: 'netlab-calc-wrap is-hidden'});
+
         this.root.appendChild(this.mainGridEl);
+        this.root.appendChild(this.calcPanelEl);
         this.root.appendChild(this.simPanelEl);
 
         this.canvas = new TopologyCanvas(svg, {
@@ -296,6 +314,10 @@ export class NetLabWorkspace {
         this.canvas.selectedDeviceId = null;
         this.canvas.pendingSourceId = null;
         this.canvas.render(this.sim);
+        if (this.sim.settings.hideCalculator) {
+            this.calcPanelEl.classList.add('is-hidden');
+        }
+        this.renderToolbar();
         this.renderInspector();
         this.renderSimPanel();
     }
@@ -452,6 +474,15 @@ export class NetLabWorkspace {
             on: {click: () => this.canvas.resetView()},
         }));
 
+        if (!this.sim?.settings.hideCalculator) {
+            this.toolbarEl.appendChild(el('button', {
+                className: 'netlab-btn',
+                text: str('ui_calc'),
+                attrs: {type: 'button', title: str('ui_calc_open')},
+                on: {click: () => this.toggleCalculator()},
+            }));
+        }
+
         // Realtime vs Simulation Mode toggle.
         const modeBtn = el('button', {
             className: `netlab-btn netlab-btn-mode${this.simMode === 'simulation' ? ' is-sim' : ''}`,
@@ -566,6 +597,18 @@ export class NetLabWorkspace {
                 exitLabel: str('ui_exitfullscreen'), className: 'netlab-btn'});
         }
         this.toolbarEl.appendChild(this.fullscreenBtn);
+    }
+
+    /**
+     * Show or hide the subnet calculator.
+     */
+    toggleCalculator() {
+        if (!this.calcPanelEl.firstChild) {
+            this.calcPanelEl.appendChild(buildSubnetPanel(() => this.toggleCalculator()));
+            this.calcPanelEl.classList.remove('is-hidden');
+            return;
+        }
+        this.calcPanelEl.classList.toggle('is-hidden');
     }
 
     /**
@@ -1603,7 +1646,7 @@ export class NetLabWorkspace {
             {num: 7, name: str('ui_application'), detail: f.payload ? `${f.payload.protocol || ev.protocol || 'DATA'}: ${JSON.stringify(f.payload)}` : '-'},
             {num: 6, name: str('ui_presentation'), detail: f.payload ? str('ui_encoding_mime_tls_framing') : '-'},
             {num: 5, name: str('ui_session'), detail: f.meta?.flowId ? str('ui_flow', {flowId: f.meta.flowId}) : '-'},
-            {num: 4, name: str('ui_transport'), detail: f.l4 ? `${f.l4.protocol}: ${f.l4.srcPort} -> ${f.l4.dstPort}${f.l4.flags ? ` [${f.l4.flags.join(',')}]` : ''}` : '-'},
+            {num: 4, name: str('ui_transport'), detail: f.l4 ? `${f.l4.protocol}: ${transportSummary(f.l4)}` : '-'},
             {num: 3, name: str('ui_network'), detail: f.l3 ? `IPv${f.l3.version}: ${f.l3.srcIp} -> ${f.l3.dstIp} | TTL=${f.l3.ttl} | Proto=${f.l3.nextProto}` : '-'},
             {num: 2, name: str('ui_data_link'), detail: f.l2 ? `Ethernet: ${f.l2.srcMac} -> ${f.l2.dstMac} | Type=${f.l2.etherType}${f.l2.vlanId ? ` | VLAN=${f.l2.vlanId}` : ''}` : '-'},
             {num: 1, name: str('ui_physical'), detail: `Device ${ev.deviceId} Port ${ev.iface || '-'} (${ev.action.toUpperCase()}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''})`},
@@ -1783,7 +1826,7 @@ export class NetLabWorkspace {
             }
             const row = el('div', {
                 className: `netlab-event-row${idx === this.playbackIndex - 1 ? ' is-current' : ''}${ev.action === 'drop' ? ' is-drop' : ''}`,
-                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
+                text: `${String(ev.time).padStart(3)}ms | ${ev.deviceId} (${ev.iface || '-'}) | ${ev.protocol || 'L2'} | ${ev.action}${ev.toDeviceId ? ` -> ${ev.toDeviceId}` : ''}${ev.frame?.l4 ? ` | ${transportSummary(ev.frame.l4)}` : ''}${ev.reason ? ` — ${ev.reason}` : ''}`,
                 on: {
                     click: () => {
                         pduDetailEl.textContent = '';

@@ -136,6 +136,7 @@ export class NetworkSimulator {
             strictCabling: Boolean(options.strictCabling),
             linkLatencyMs: options.linkLatencyMs ?? 1,
             maxEvents: options.maxEvents ?? 3000,
+            ...(options.hideCalculator ? {hideCalculator: true} : {}),
         };
         /** @type {Map<string, Device>} */
         this.devices = new Map();
@@ -1379,6 +1380,11 @@ export class NetworkSimulator {
      */
     processTcpForSelf(dev, localIface, frame) {
         const flags = frame.l4.flags || [];
+        // Sequence numbers: a SYN and a FIN take one number, data takes its length.
+        const length = frame.payload && frame.payload.protocol !== 'TCP' ? JSON.stringify(frame.payload).length : 0;
+        const taken = length + (flags.includes('SYN') || flags.includes('FIN') ? 1 : 0);
+        const mySeq = flags.includes('ACK') ? frame.l4.ack : 5000;
+        const myAck = (frame.l4.seq || 0) + taken;
         const sendTcp = (dstIp, srcPort, dstPort, replyFlags, payload = null) => {
             const rt = dev.lookupRoute(dstIp, (d, i) => this.isLinkUp(d, i));
             if (!rt) {
@@ -1392,6 +1398,8 @@ export class NetworkSimulator {
                 srcPort,
                 dstPort,
                 flags: replyFlags,
+                seq: mySeq,
+                ack: myAck,
                 payload,
                 meta: {
                     flowId: frame.meta?.flowId,
@@ -1417,6 +1425,8 @@ export class NetworkSimulator {
 
         // Client side: SYN-ACK -> send ACK + HTTP GET or SSH Auth.
         if (flags.includes('SYN') && flags.includes('ACK')) {
+            // Third step of the handshake, then the request on the open connection.
+            sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK'], {protocol: 'TCP'});
             if (frame.l4.srcPort === 22) {
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, 22, ['ACK', 'PSH'], {
                     protocol: 'SSH',
@@ -2194,6 +2204,7 @@ export class NetworkSimulator {
             srcPort: this.ephemeralPortSeq++,
             dstPort: 80,
             flags: ['SYN'],
+            seq: 1000,
             payload: {protocol: 'TCP'},
             meta: {flowId, originDevice: dev.id, createdAt: this.now, httpPath: path},
         });
@@ -2243,6 +2254,7 @@ export class NetworkSimulator {
             srcPort: this.ephemeralPortSeq++,
             dstPort: 22,
             flags: ['SYN'],
+            seq: 1000,
             payload: {protocol: 'TCP'},
             meta: {flowId, originDevice: dev.id, createdAt: this.now, sshUser: username, sshPass: password},
         });
