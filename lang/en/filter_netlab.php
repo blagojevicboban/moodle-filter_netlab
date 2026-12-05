@@ -52,6 +52,7 @@ $string['ui_ap_mode_bridge'] = 'Wireless bridge between two networks';
 $string['ui_ap_mode_client'] = 'Client of another access point';
 $string['ui_ap_mode_repeater'] = 'Repeater';
 $string['ui_application'] = 'Application';
+$string['ui_attacker'] = '+ Attacker';
 $string['ui_cable'] = 'Cable ({$a->cable}):';
 $string['ui_cable_category'] = 'Category';
 $string['ui_cable_choose'] = 'Cable';

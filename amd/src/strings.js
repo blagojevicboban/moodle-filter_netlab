@@ -339,6 +339,7 @@ export const STR = {
     'ui_ap_mode_repeater': 'Repeater',
     'ui_ap_mode_client': 'Client of another access point',
     'ui_ap_mode_bridge': 'Wireless bridge between two networks',
+    'ui_attacker': '+ Attacker',
 };
 /* eslint-enable max-len */
 

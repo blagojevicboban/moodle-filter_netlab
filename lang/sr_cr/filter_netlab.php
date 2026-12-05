@@ -52,6 +52,7 @@ $string['ui_ap_mode_bridge'] = 'Бежични мост између две мр
 $string['ui_ap_mode_client'] = 'Клијент друге приступне тачке';
 $string['ui_ap_mode_repeater'] = 'Репетитор';
 $string['ui_application'] = 'Апликациони';
+$string['ui_attacker'] = '+ Нападач';
 $string['ui_cable'] = 'Кабл ({$a->cable}):';
 $string['ui_cable_category'] = 'Категорија';
 $string['ui_cable_choose'] = 'Кабл';
