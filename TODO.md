@@ -29,17 +29,6 @@ Stavke označene **[dizajn]** traže odobrenje maintainera pre koda.
 
 Procena: **S** do 2 dana, **M** 3–5 dana, **L** više od nedelju dana.
 
-### N1: Adresiranje i podmrežavanje (`0.5.0`, M)
-
-- **Kalkulator podmreže** (panel): adresa/prefiks → mreža, broadcast, opseg hostova, broj hostova, klasa, javna ili
-  privatna, binarni prikaz sa granicom maske; VLSM planer (lista zahteva za broj hostova → raspored blokova).
-- **Lične vrednosti u qtype**: server generiše mrežu i zahteve po učeniku (`{net:...}` u tekstu pitanja); provera da
-  topologija učenika koristi baš te podmreže bez preklapanja i sa najmanjim gubitkom adresnog prostora (plan:
-  „obratiti pažnju na uštedu adresnog prostora“). Nova provera `vlsm_plan` (ili proširenje postojeće VLSM provere).
-- **TCP i UDP**: u Simulation mode-u prikaz SYN, SYN-ACK, ACK sa brojevima sekvenci i portovima; preset
-  `tcp_handshake` (HTTP ka serveru) i `udp_dns` (DNS upit bez rukovanja).
-- **Preseti**: `subnet_fixed` (fiksna maska), `subnet_vlsm_personal`, `ipv4_classes`, `public_private_nat`.
-
 ### N2: Kablovi i fizički sloj (`0.5.0`, S/M) **[dizajn]**
 
 - **Vežba izrade kabla**: RJ45 sa osam žica koje učenik raspoređuje po bojama (T568A, T568B), oba kraja; rezultat je

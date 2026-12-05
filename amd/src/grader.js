@@ -26,8 +26,105 @@
 
 /* eslint-disable complexity, max-len */
 import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
+import {ipClass, ipScope, neededPrefix} from './engine/subnet';
 import {NetworkSimulator} from './engine/simulator';
 import {generateRunningConfig} from './cli/running_config';
+
+/**
+ * A ping target may be an address or the id of a device, for exercises where the student chooses the addresses.
+ *
+ * @param {NetworkSimulator} sim
+ * @param {string} target
+ * @returns {string}
+ */
+function targetAddress(sim, target) {
+    const device = sim.getDevice(target);
+    if (!device) {
+        return target;
+    }
+    return Array.from(device.interfaces.values()).find((i) => i.ip)?.ip || target;
+}
+
+/**
+ * Check one subnet of an address plan: every listed interface shares one subnet of the right size inside the block.
+ *
+ * @param {NetworkSimulator} sim
+ * @param {object} test
+ * @param {object} base parsed block
+ * @param {object} wanted {hosts, devices: ['PC1:FastEthernet0']}
+ * @param {Set<string>} used addresses already taken
+ * @returns {{error: string|null, cidr: string|null}}
+ */
+function checkPlannedSubnet(sim, test, base, wanted, used) {
+    const fail = (error) => ({error, cidr: null});
+    const refs = wanted.devices || [];
+    const needed = neededPrefix(Math.max(Number(wanted.hosts) || 0, refs.length));
+    let cidr = null;
+    for (const ref of refs) {
+        const [deviceId, ifaceName] = String(ref).split(':');
+        const iface = sim.getDevice(deviceId)?.getInterface(ifaceName || 'FastEthernet0');
+        const info = iface?.ip && iface?.mask ? subnetInfo(iface.ip, iface.mask) : null;
+        if (!info) {
+            return fail(`Missing IP/mask on ${ref}`);
+        }
+        const mine = `${info.network}/${info.prefix}`;
+        if (cidr && cidr !== mine) {
+            return fail(`${ref} is in ${mine}, the others in ${cidr}`);
+        }
+        cidr = mine;
+        if (info.networkInt < base.networkInt || info.broadcastInt > base.broadcastInt) {
+            return fail(`${ref}: ${mine} is outside ${base.network}/${base.prefix}`);
+        }
+        if (info.ipInt === info.networkInt || info.ipInt === info.broadcastInt) {
+            return fail(`${ref}: ${info.ip} is the network or broadcast address`);
+        }
+        if (used.has(info.ip)) {
+            return fail(`Address ${info.ip} is used twice`);
+        }
+        used.add(info.ip);
+        if (test.fixedPrefix) {
+            if (info.prefix !== Number(test.fixedPrefix) || info.prefix > needed) {
+                return fail(`${ref}: expected the fixed mask /${test.fixedPrefix}, got /${info.prefix}`);
+            }
+        } else if (info.prefix > needed) {
+            return fail(`${ref}: /${info.prefix} is too small for ${wanted.hosts} hosts`);
+        } else if (test.optimal !== false && info.prefix < needed) {
+            return fail(`${ref}: /${info.prefix} wastes addresses, /${needed} is enough for ${wanted.hosts} hosts`);
+        }
+    }
+    return cidr ? {error: null, cidr} : fail('A subnet of the plan lists no interfaces');
+}
+
+/**
+ * Check a whole address plan (fixed or variable length masks) inside a block.
+ *
+ * @param {NetworkSimulator} sim
+ * @param {object} test {base, subnets: [{hosts, devices}], fixedPrefix, optimal}
+ * @returns {{passed: boolean, detail: string}}
+ */
+function evaluateAddressPlan(sim, test) {
+    const base = parseCIDR(test.base);
+    if (!base) {
+        return {passed: false, detail: `Invalid base block: ${test.base}`};
+    }
+    const used = new Set();
+    const assigned = [];
+    for (const wanted of (test.subnets || [])) {
+        const res = checkPlannedSubnet(sim, test, base, wanted, used);
+        if (res.error) {
+            return {passed: false, detail: res.error};
+        }
+        const clash = assigned.find((other) => subnetsOverlap(other, res.cidr));
+        if (clash) {
+            return {passed: false, detail: `Subnets overlap: ${clash} and ${res.cidr}`};
+        }
+        assigned.push(res.cidr);
+    }
+    if (!assigned.length) {
+        return {passed: false, detail: 'The address plan lists no subnets'};
+    }
+    return {passed: true, detail: `Address plan verified: ${assigned.join(', ')}`};
+}
 
 /**
  * Evaluate a single grading assertion against a converged NetworkSimulator.
@@ -40,7 +137,7 @@ function evaluateSingleTest(sim, test) {
     switch (test.type) {
         case 'ping': {
             const expect = test.expectSuccess !== false;
-            const res = sim.ping(test.src, test.dst, {count: test.count ?? 2});
+            const res = sim.ping(test.src, targetAddress(sim, test.dst), {count: test.count ?? 2});
             const passed = res.success === expect;
             return {
                 passed,
@@ -276,6 +373,25 @@ function evaluateSingleTest(sim, test) {
             }
             return {passed: true, detail: `VLSM verified (${assignedCidrs.join(', ')}) inside ${test.parentCidr}`};
         }
+
+        case 'ip_class': {
+            const iface = sim.getDevice(test.device)?.getInterface(test.iface || 'FastEthernet0');
+            const found = iface?.ip ? ipClass(iface.ip) : null;
+            const scope = iface?.ip ? ipScope(iface.ip) : null;
+            const passed = Boolean(found)
+                && (!test.ipClass || found === test.ipClass)
+                && (!test.scope || scope === test.scope)
+                && (!test.mask || iface.mask === test.mask);
+            return {
+                passed,
+                detail: found
+                    ? `${test.device}: ${iface.ip}/${iface.mask} is a ${scope} class ${found} address`
+                    : `${test.device} has no IPv4 address`,
+            };
+        }
+
+        case 'vlsm_plan':
+            return evaluateAddressPlan(sim, test);
 
         case 'config_line': {
             const dev = sim.getDevice(test.device);

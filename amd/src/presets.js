@@ -1169,6 +1169,128 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+    tcp_handshake: {
+        title: 'TCP: trostruko rukovanje (SYN, SYN-ACK, ACK)',
+        description: 'Uključi Simulation mode i pošalji HTTP PDU sa PC1 na SRV: u listi događaja prate se SYN, SYN-ACK i ACK sa brojevima sekvenci i portovima.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 270, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.100'},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 270, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], http: {enabled: true}, dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.100'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    udp_dns: {
+        title: 'UDP: DNS upit bez rukovanja',
+        description: 'U Simulation mode-u pošalji DNS PDU sa PC1 za www.skola.rs: jedan UDP upit i jedan odgovor, bez rukovanja. Uporedi sa HTTP PDU (TCP).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 270, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.100'},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 270, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], http: {enabled: true}, dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.100'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    subnet_fixed: {
+        title: 'Podmrežavanje: fiksna maska (/26)',
+        description: 'Blok 192.168.50.0/24 podeli na jednake podmreže /26: dodeli adrese interfejsima R1 g0/0 i g0/1 i računarima PC1 i PC2 (sa gateway-em) tako da se vide.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'R1', hostname: 'R1', type: 'router', x: 370, y: 90, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true}, {name: 'GigabitEthernet0/1', adminUp: true}]},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 170, y: 260},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 570, y: 260},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'R1:GigabitEthernet0/1', cable: 'crossover'},
+            ],
+        },
+    },
+    subnet_vlsm_personal: {
+        title: 'Podmrežavanje: VLSM plan (3 LAN-a)',
+        description: 'Blok 10.20.0.0/22 podeli VLSM-om: LAN A 200 hostova (R1 g0/0, PC1), LAN B 100 (R1 g0/1, PC2), LAN C 50 (R1 g0/2, PC3). Ne rasipaj adrese. U pitanju tipa NetLab blok i brojevi mogu biti lični za svakog učenika.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false, hideCalculator: true},
+            zones: [],
+            devices: [
+                {id: 'R1', hostname: 'R1', type: 'router', x: 380, y: 80, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true}, {name: 'GigabitEthernet0/1', adminUp: true}, {name: 'GigabitEthernet0/2', adminUp: true}]},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 150, y: 280},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 380, y: 280},
+                {id: 'PC3', hostname: 'PC3', type: 'pc', x: 610, y: 280},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'R1:GigabitEthernet0/0', cable: 'crossover'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'R1:GigabitEthernet0/1', cable: 'crossover'},
+                {id: 'L3', from: 'PC3:FastEthernet0', to: 'R1:GigabitEthernet0/2', cable: 'crossover'},
+            ],
+        },
+    },
+    ipv4_classes: {
+        title: 'IPv4 klase adresa A, B i C',
+        description: 'Dodeli parovima računara privatne adrese klase A, B i C sa podrazumevanom maskom tako da se računari istog para vide.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false, hideCalculator: true},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 90},
+                {id: 'PC-A1', hostname: 'PC-A1', type: 'pc', x: 90, y: 280},
+                {id: 'PC-A2', hostname: 'PC-A2', type: 'pc', x: 205, y: 280},
+                {id: 'PC-B1', hostname: 'PC-B1', type: 'pc', x: 320, y: 280},
+                {id: 'PC-B2', hostname: 'PC-B2', type: 'pc', x: 435, y: 280},
+                {id: 'PC-C1', hostname: 'PC-C1', type: 'pc', x: 550, y: 280},
+                {id: 'PC-C2', hostname: 'PC-C2', type: 'pc', x: 665, y: 280},
+            ],
+            links: [
+                {id: 'L1', from: 'PC-A1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC-A2:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'PC-B1:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+                {id: 'L4', from: 'PC-B2:FastEthernet0', to: 'SW1:FastEthernet0/4', cable: 'straight'},
+                {id: 'L5', from: 'PC-C1:FastEthernet0', to: 'SW1:FastEthernet0/5', cable: 'straight'},
+                {id: 'L6', from: 'PC-C2:FastEthernet0', to: 'SW1:FastEthernet0/6', cable: 'straight'},
+            ],
+        },
+    },
+    public_private_nat: {
+        title: 'Javne i privatne adrese: zašto treba NAT',
+        description: 'PC1 i PC2 imaju privatne adrese i ne mogu do ISP-a (203.0.113.2), jer ISP nema rutu ka privatnim mrežama. Podesi PAT na R1 (inside Gi0/0, outside Gi0/1).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 250, y: 190},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 100, y: 90, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 100, y: 290, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.11', mask: '255.255.255.0'}]},
+                {id: 'R1', hostname: 'R1', type: 'router', x: 420, y: 190, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, ip: '192.168.1.1', mask: '255.255.255.0'}, {name: 'GigabitEthernet0/1', adminUp: true, ip: '203.0.113.1', mask: '255.255.255.252'}]},
+                {id: 'ISP', hostname: 'ISP', type: 'cloud', x: 610, y: 190, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, ip: '203.0.113.2', mask: '255.255.255.252'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'SW1:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L4', from: 'R1:GigabitEthernet0/1', to: 'ISP:GigabitEthernet0/0', cable: 'crossover'},
+            ],
+        },
+    },
 };
 
 const PRESET_TITLES_EN = {
@@ -1202,6 +1324,12 @@ const PRESET_TITLES_EN = {
     inter_vlan_traditional: 'Traditional Inter-VLAN Routing (One Cable per VLAN)',
     vrrp_failover: 'VRRP Gateway Redundancy (Master/Backup)',
     capstone_school: 'Project: Small School (VLAN + DHCP + NAT + ACL)',
+    tcp_handshake: 'TCP: Three-Way Handshake (SYN, SYN-ACK, ACK)',
+    udp_dns: 'UDP: DNS Query without a Handshake',
+    subnet_fixed: 'Subnetting: Fixed Length Mask (/26)',
+    subnet_vlsm_personal: 'Subnetting: VLSM Plan (3 LANs)',
+    ipv4_classes: 'IPv4 Address Classes A, B and C',
+    public_private_nat: 'Public and Private Addresses: Why NAT',
 };
 
 const PRESET_DESCRIPTIONS_EN = {
@@ -1235,6 +1363,12 @@ const PRESET_DESCRIPTIONS_EN = {
     vrrp_failover: 'R1 (priority 150, Master) and R2 (priority 100, Backup) share the virtual gateway 192.168.1.254. Power off R1 and try a ping; check show vrrp.',
     capstone_school: 'R1 connects VLAN 10 (students), VLAN 20 (teachers) and VLAN 30 (server) and reaches the ISP through PAT. Students must not reach teachers (ACL 110 on the output of Gi0/0.20; an ACL has no state, so replies are blocked too). Clients get addresses through DHCP.',
     syslog_tftp_mail_sniffer: 'An inline Sniffer captures every packet on the link! On R1 try copy run tftp 10.50.0.50 r1.cfg, and on PC1 mail send/inbox.',
+    tcp_handshake: 'Turn on Simulation mode and send an HTTP PDU from PC1 to SRV: the event list shows SYN, SYN-ACK and ACK with sequence numbers and ports.',
+    udp_dns: 'In Simulation mode send a DNS PDU from PC1 for www.skola.rs: one UDP query and one reply, no handshake. Compare with an HTTP PDU (TCP).',
+    subnet_fixed: 'Divide 192.168.50.0/24 into equal /26 subnets: address R1 g0/0 and g0/1 and PC1 and PC2 (with a gateway) so that they reach each other.',
+    subnet_vlsm_personal: 'Divide 10.20.0.0/22 with VLSM: LAN A 200 hosts (R1 g0/0, PC1), LAN B 100 (R1 g0/1, PC2), LAN C 50 (R1 g0/2, PC3). Do not waste addresses. In a NetLab question the block and the numbers can differ per student.',
+    ipv4_classes: 'Give each pair of PCs private addresses of class A, B and C with the default mask so that the two PCs of a pair reach each other.',
+    public_private_nat: 'PC1 and PC2 have private addresses and cannot reach the ISP (203.0.113.2), which has no route to private networks. Configure PAT on R1 (inside Gi0/0, outside Gi0/1).',
 };
 
 /**

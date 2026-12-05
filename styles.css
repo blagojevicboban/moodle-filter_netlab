@@ -486,3 +486,41 @@ html.netlab-noscroll body {
 .netlab-workspace.netlab-fullscreen .netlab-svg {
     min-height: 68vh;
 }
+
+.netlab-calc-wrap {
+    border-top: 1px solid var(--nl-border);
+    background: var(--nl-surface);
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.netlab-calc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.netlab-calc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 6px;
+}
+
+.netlab-calc-table {
+    width: 100%;
+    margin-top: 6px;
+    border-collapse: collapse;
+}
+
+.netlab-calc-table th,
+.netlab-calc-table td {
+    border: 1px solid var(--nl-border);
+    padding: 3px 6px;
+    text-align: left;
+    vertical-align: top;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
