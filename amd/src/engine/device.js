@@ -795,6 +795,7 @@ export class Device {
         this.wireless = opts.wireless ? {
             ssid: opts.wireless.ssid || '',
             security: opts.wireless.security || 'open', // 'open' | 'wep' | 'wpa2'
+            ...(opts.wireless.mode ? {mode: opts.wireless.mode} : {}),
             ...(opts.wireless.hidden ? {hidden: true} : {}),
             ...(opts.wireless.macFilter?.length ? {macFilter: [...opts.wireless.macFilter]} : {}),
             passphrase: opts.wireless.passphrase || '',
@@ -1576,6 +1577,7 @@ export class Device {
                 ssid: this.wireless.ssid,
                 security: this.wireless.security,
                 passphrase: this.wireless.passphrase,
+                ...(this.wireless.mode ? {mode: this.wireless.mode} : {}),
                 ...(this.wireless.hidden ? {hidden: true} : {}),
                 ...(this.wireless.macFilter?.length ? {macFilter: [...this.wireless.macFilter]} : {}),
             };

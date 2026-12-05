@@ -38,6 +38,7 @@ import {buildCablePanel} from './cable_panel';
 import {renderServices} from './services_panel';
 import {renderVm} from './vm_panel';
 import {renderSecurity} from './security_panel';
+import {groupedPresets} from '../preset_groups';
 
 const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
     'FTP', 'IMAP'];
@@ -456,12 +457,16 @@ export class NetLabWorkspace {
                     },
                 },
             });
-            for (const [key] of Object.entries(NETLAB_PRESETS)) {
-                const opt = el('option', {text: getPresetTitle(key), attrs: {value: key}});
-                if (key === (this.options.preset || 'router_on_a_stick')) {
-                    opt.selected = true;
+            for (const group of groupedPresets(Object.keys(NETLAB_PRESETS))) {
+                const box = el('optgroup', {attrs: {label: str(group.key)}});
+                for (const key of group.presets) {
+                    const opt = el('option', {text: getPresetTitle(key), attrs: {value: key}});
+                    if (key === (this.options.preset || 'router_on_a_stick')) {
+                        opt.selected = true;
+                    }
+                    box.appendChild(opt);
                 }
-                select.appendChild(opt);
+                select.appendChild(box);
             }
             this.toolbarEl.appendChild(select);
         }

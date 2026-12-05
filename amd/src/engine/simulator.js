@@ -24,7 +24,8 @@
 
 /* eslint-disable complexity */
 import {convergeVirtualization, isolationReason} from './virtualization';
-import {accepts, firewallDenies, isBlocked, observe, switchGuard} from './protocols/security';
+import {firewallDenies, isBlocked, observe, switchGuard} from './protocols/security';
+import {convergeWireless} from './wireless';
 import {resolveDnsRecord} from './protocols/dns';
 import {effectiveCable, linkFault} from './cabling';
 import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip';
@@ -295,7 +296,7 @@ export class NetworkSimulator {
      * @returns {{stp: object, hsrp: Array<object>}}
      */
     converge() {
-        this.convergeWireless();
+        convergeWireless(this);
         convergeVirtualization(this);
         convergeBpduGuard(this);
         const stp = convergeStp(this);
@@ -309,63 +310,6 @@ export class NetworkSimulator {
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);
         return {stp, hsrp, vrrp};
-    }
-
-    /**
-     * Automatically associate wireless clients (Laptop/Smartphone) with powered-on APs
-     * when SSID and security/passphrase match, managing dynamic wireless links.
-     */
-    convergeWireless() {
-        // Remove previous dynamic wireless links.
-        for (const [linkId, link] of Array.from(this.links.entries())) {
-            if (link.cable === CABLE_TYPES.WIRELESS) {
-                this.disconnect(linkId);
-            }
-        }
-        const aps = Array.from(this.devices.values()).filter(
-            (d) => d.type === DEVICE_TYPES.AP && d.poweredOn && d.wireless?.ssid
-        );
-        for (const dev of this.devices.values()) {
-            if (!dev.isHost() || !dev.poweredOn || !dev.wireless?.ssid) {
-                if (dev.wireless) {
-                    dev.wireless.associatedAp = null;
-                }
-                continue;
-            }
-            const wifiIf = dev.getInterface('Wireless0');
-            if (!wifiIf || !wifiIf.adminUp) {
-                dev.wireless.associatedAp = null;
-                continue;
-            }
-            const matchAp = aps.find((ap) => accepts(ap, dev, wifiIf.mac));
-            if (!matchAp) {
-                dev.wireless.associatedAp = null;
-                continue;
-            }
-            // Dynamically allocate a virtual wireless port on the AP for this client.
-            const apPortName = `Wireless0/${dev.id}`;
-            if (!matchAp.getInterface(apPortName)) {
-                const base = matchAp.getInterface('Wireless0');
-                matchAp.interfaces.set(apPortName, {
-                    name: apPortName,
-                    mac: base?.mac || '02:00:5e:ff:00:01',
-                    speed: 54,
-                    duplex: 'half',
-                    media: 'wireless',
-                    adminUp: true,
-                    linkId: null,
-                    mode: 'access',
-                    accessVlan: base?.accessVlan ?? 1,
-                    stpState: 'forwarding',
-                    toJSON: () => ({name: apPortName}),
-                });
-            }
-            const apPort = matchAp.getInterface(apPortName);
-            apPort.linkId = null;
-            wifiIf.linkId = null;
-            this.connect(dev.id, wifiIf.name, matchAp.id, apPortName, CABLE_TYPES.WIRELESS, {id: `W-${dev.id}-${matchAp.id}`});
-            dev.wireless.associatedAp = matchAp.id;
-        }
     }
 
     /**

@@ -331,6 +331,14 @@ export const STR = {
     'ui_srv_blocked': 'Blocked domains, one per line',
     'ui_srv_proxylog': 'Proxy log',
     'ui_srv_syncookies': 'SYN cookies (survive a SYN flood)',
+    'ui_group_rm3': 'Computer networks III (curriculum 2024)',
+    'ui_group_zis': 'Protection of information systems',
+    'ui_group_other': 'Other network exercises',
+    'ui_ap_mode': 'Access point mode',
+    'ui_ap_mode_ap': 'Access point',
+    'ui_ap_mode_repeater': 'Repeater',
+    'ui_ap_mode_client': 'Client of another access point',
+    'ui_ap_mode_bridge': 'Wireless bridge between two networks',
 };
 /* eslint-enable max-len */
 
