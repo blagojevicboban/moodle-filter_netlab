@@ -53,6 +53,8 @@ export const DEVICE_TYPES = Object.freeze({
     ROUTER: 'router',
     CLOUD: 'cloud',
     HYPERVISOR: 'hypervisor',
+    FIREWALL: 'firewall',
+    ATTACKER: 'attacker',
 });
 
 export const CABLE_TYPES = Object.freeze({
@@ -166,6 +168,15 @@ export const DEVICE_MODELS = Object.freeze({
 });
 
 const DEFAULT_PORTS = {
+    attacker: [
+        {name: 'FastEthernet0', speed: 1000, media: 'copper'},
+        {name: 'Wireless0', speed: 54, media: 'wireless'},
+    ],
+    firewall: [
+        {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', adminUp: true, zone: 'outside'},
+        {name: 'GigabitEthernet0/1', speed: 1000, media: 'copper', adminUp: true, zone: 'inside'},
+        {name: 'GigabitEthernet0/2', speed: 1000, media: 'copper', adminUp: true, zone: 'dmz'},
+    ],
     hypervisor: hypervisorPorts(),
     pc: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
     laptop: [
@@ -314,6 +325,9 @@ export class NetworkInterface {
         this.aclIn = opts.aclIn ? String(opts.aclIn) : null;
         this.aclOut = opts.aclOut ? String(opts.aclOut) : null;
         this.natDirection = opts.natDirection ?? null; // 'inside' | 'outside' | null
+        this.zone = opts.zone || null; // Firewall zone: 'inside' | 'outside' | 'dmz' | null.
+        this.dhcpTrust = Boolean(opts.dhcpTrust);
+        this.arpTrust = Boolean(opts.arpTrust);
         this.helperAddress = opts.helperAddress ?? null;
         this.ospfCost = opts.ospfCost ?? null;
         this.channelGroup = opts.channelGroup ?? null;
@@ -446,6 +460,11 @@ export class NetworkInterface {
         if (this.natDirection) {
             out.natDirection = this.natDirection;
         }
+        ['zone', 'dhcpTrust', 'arpTrust'].forEach((key) => {
+            if (this[key]) {
+                out[key] = this[key];
+            }
+        });
         if (this.helperAddress) {
             out.helperAddress = this.helperAddress;
         }
@@ -511,9 +530,20 @@ export class Device {
         this.dnsServer = opts.dnsServer || null;
         this.ipRouting = opts.ipRouting !== undefined
             ? Boolean(opts.ipRouting)
-            : [DEVICE_TYPES.ROUTER, DEVICE_TYPES.CLOUD, DEVICE_TYPES.HYPERVISOR].includes(this.type);
+            : [DEVICE_TYPES.ROUTER, DEVICE_TYPES.CLOUD, DEVICE_TYPES.HYPERVISOR, DEVICE_TYPES.FIREWALL].includes(this.type);
         /** @type {object|null} Settings of a virtual machine or container: {host, mode, network, kind, forwards}. */
         this.vm = opts.vm ? JSON.parse(JSON.stringify(opts.vm)) : null;
+        const setting = (value) => (value ? JSON.parse(JSON.stringify(value)) : null);
+        this.dhcpSnooping = setting(opts.dhcpSnooping);
+        this.arpInspection = setting(opts.arpInspection);
+        this.firewall = setting(opts.firewall)
+            || (this.type === DEVICE_TYPES.FIREWALL ? {enabled: true, rules: []} : null);
+        this.ids = setting(opts.ids);
+        this.forwardProxy = setting(opts.forwardProxy);
+        /** @type {string|null} Address and port of the forward proxy a client uses. */
+        this.proxy = opts.proxy || null;
+        this.synCookies = Boolean(opts.synCookies);
+        this.synBacklog = opts.synBacklog ?? 64;
 
         // Interfaces.
         this.interfaces = new Map();
@@ -573,6 +603,11 @@ export class Device {
                     if (cfg.natDirection !== undefined) {
                         existing.natDirection = cfg.natDirection;
                     }
+                    ['zone', 'dhcpTrust', 'arpTrust'].forEach((key) => {
+                        if (cfg[key] !== undefined) {
+                            existing[key] = cfg[key];
+                        }
+                    });
                     if (cfg.helperAddress !== undefined) {
                         existing.helperAddress = cfg.helperAddress;
                     }
@@ -759,7 +794,9 @@ export class Device {
         // Wireless (AP / Laptop / Smartphone) and SSH / Device Security settings.
         this.wireless = opts.wireless ? {
             ssid: opts.wireless.ssid || '',
-            security: opts.wireless.security || 'open', // 'open' | 'wpa2'
+            security: opts.wireless.security || 'open', // 'open' | 'wep' | 'wpa2'
+            ...(opts.wireless.hidden ? {hidden: true} : {}),
+            ...(opts.wireless.macFilter?.length ? {macFilter: [...opts.wireless.macFilter]} : {}),
             passphrase: opts.wireless.passphrase || '',
             associatedAp: null,
         } : null;
@@ -806,6 +843,14 @@ export class Device {
         } : null;
         // Runtime state of the services.
         this.openPorts = new Set();
+        /** Runtime state of the defences and of an attack; never saved. */
+        this.snoopedBindings = new Map();
+        this.idsAlerts = [];
+        this.idsMemory = {arp: new Map(), ports: new Map(), syns: new Map(), seen: new Set()};
+        this.connections = new Set();
+        this.firewallDrops = 0;
+        this.halfOpen = 0;
+        this.mitm = false;
         this.dnsCache = new Map();
         this.dnsLog = [];
         this.dhcpLog = [];
@@ -855,7 +900,8 @@ export class Device {
         return this.type === DEVICE_TYPES.PC
             || this.type === DEVICE_TYPES.LAPTOP
             || this.type === DEVICE_TYPES.SMARTPHONE
-            || this.type === DEVICE_TYPES.SERVER;
+            || this.type === DEVICE_TYPES.SERVER
+            || this.type === DEVICE_TYPES.ATTACKER;
     }
 
     /**
@@ -1494,6 +1540,17 @@ export class Device {
         if (this.vm) {
             out.vm = JSON.parse(JSON.stringify(this.vm));
         }
+        ['dhcpSnooping', 'arpInspection', 'firewall', 'ids', 'forwardProxy', 'proxy'].forEach((key) => {
+            if (this[key]) {
+                out[key] = JSON.parse(JSON.stringify(this[key]));
+            }
+        });
+        if (this.synCookies) {
+            out.synCookies = true;
+        }
+        if (this.synBacklog !== 64) {
+            out.synBacklog = this.synBacklog;
+        }
         if (this.dhcp) {
             out.dhcp = {...this.dhcp};
         }
@@ -1519,6 +1576,8 @@ export class Device {
                 ssid: this.wireless.ssid,
                 security: this.wireless.security,
                 passphrase: this.wireless.passphrase,
+                ...(this.wireless.hidden ? {hidden: true} : {}),
+                ...(this.wireless.macFilter?.length ? {macFilter: [...this.wireless.macFilter]} : {}),
             };
         }
         if (this.sshEnabled) {

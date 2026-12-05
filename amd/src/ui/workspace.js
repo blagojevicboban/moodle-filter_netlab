@@ -37,6 +37,7 @@ import {buildSubnetPanel} from './subnet_panel';
 import {buildCablePanel} from './cable_panel';
 import {renderServices} from './services_panel';
 import {renderVm} from './vm_panel';
+import {renderSecurity} from './security_panel';
 
 const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
     'FTP', 'IMAP'];
@@ -518,6 +519,8 @@ export class NetLabWorkspace {
             addToolBtn('add:server', str('ui_server'), str('ui_add_server_to_canvas'));
             addToolBtn('add:cloud', str('ui_cloud'), str('ui_add_wan_cloud_to_canvas'));
             addToolBtn('add:hypervisor', '+ Hypervisor', str('ui_add_hypervisor_to_canvas'));
+            addToolBtn('add:firewall', '+ Firewall', str('ui_add_firewall_to_canvas'));
+            addToolBtn('add:attacker', '+ Kali', str('ui_add_attacker_to_canvas'));
             addToolBtn('add:note', str('ui_note'), str('ui_place_a_text_note_on'));
             addToolBtn('cable:straight', str('ui_straight'), str('ui_connect_with_straight_through_cable'));
             addToolBtn('cable:crossover', str('ui_cross'), str('ui_connect_with_crossover_cable'));
@@ -754,7 +757,7 @@ export class NetLabWorkspace {
         const prefixMap = {
             pc: 'PC', laptop: 'LAP', smartphone: 'PHN', switch: 'SW', router: 'R',
             server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
-            hypervisor: 'HV',
+            hypervisor: 'HV', firewall: 'FW', attacker: 'KALI',
         };
         const pref = prefixMap[type] || 'DEV';
         let num = 1;
@@ -1460,18 +1463,25 @@ export class NetLabWorkspace {
             }, 'e.g. 10.0.2.50');
         }
 
-        if (dev.wireless || dev.type === 'ap' || dev.type === 'laptop' || dev.type === 'smartphone') {
-            if (!dev.wireless) {
-                dev.wireless = {ssid: '', security: 'open', passphrase: '', associatedAp: null};
-            }
+        if (!dev.wireless && ['ap', 'laptop', 'smartphone'].includes(dev.type)) {
+            dev.wireless = {ssid: '', security: 'open', passphrase: '', associatedAp: null};
+        }
+        if (dev.wireless) {
             addField(str('ui_wi_fi_ssid'), dev.wireless.ssid, (v) => {
                 dev.wireless.ssid = v;
             }, str('ui_e_g_school_wifi'));
-            addField(str('ui_wpa2_passphrase_blank_open'), dev.wireless.passphrase, (v) => {
-                dev.wireless.passphrase = v;
-                dev.wireless.security = v ? 'wpa2' : 'open';
-            }, str('ui_wpa2_password'));
         }
+        renderSecurity(container, dev, {
+            readOnly: this.options.readOnly,
+            change: (apply) => {
+                this.pushUndo();
+                apply();
+                this.sim.converge();
+                this.canvas.render(this.sim);
+                this.notifyChange();
+            },
+            redraw: () => this.renderInspector(),
+        });
 
         renderVm(container, dev, {
             sim: this.sim,

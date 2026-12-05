@@ -24,6 +24,8 @@
 
 /* eslint-disable complexity */
 import {convergeVirtualization, isolationReason} from './virtualization';
+import {accepts, firewallDenies, isBlocked, observe, switchGuard} from './protocols/security';
+import {resolveDnsRecord} from './protocols/dns';
 import {effectiveCable, linkFault} from './cabling';
 import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip';
 import {formatIPv6, parseIPv6} from './ipv6';
@@ -76,6 +78,8 @@ const HOST_OR_ROUTER_TYPES = new Set([
     DEVICE_TYPES.SERVER,
     DEVICE_TYPES.ROUTER,
     DEVICE_TYPES.CLOUD,
+    DEVICE_TYPES.FIREWALL,
+    DEVICE_TYPES.ATTACKER,
 ]);
 
 const SWITCH_OR_HUB_TYPES = new Set([
@@ -172,6 +176,8 @@ export class NetworkSimulator {
         /** @type {Set<string>} DHCP exchanges whose offer was already accepted. */
         this.dhcpAccepted = new Set();
         this.flowSeq = 0;
+        /** @type {Map<string, object>} Probes of an attacker, whose answers are recorded and not continued. */
+        this.scans = new Map();
     }
 
     /**
@@ -331,15 +337,7 @@ export class NetworkSimulator {
                 dev.wireless.associatedAp = null;
                 continue;
             }
-            const matchAp = aps.find((ap) => {
-                if (ap.wireless.ssid !== dev.wireless.ssid) {
-                    return false;
-                }
-                if (ap.wireless.security === 'wpa2') {
-                    return dev.wireless.security === 'wpa2' && dev.wireless.passphrase === ap.wireless.passphrase;
-                }
-                return true;
-            });
+            const matchAp = aps.find((ap) => accepts(ap, dev, wifiIf.mac));
             if (!matchAp) {
                 dev.wireless.associatedAp = null;
                 continue;
@@ -628,6 +626,7 @@ export class NetworkSimulator {
                 protocol: frame.payload?.protocol || frame.l2?.etherType,
                 frame: cloneFrame(frame),
             });
+            observe(dev, frame, this.now);
             this.processHub(dev, iface, frame);
             return;
         }
@@ -745,6 +744,14 @@ export class NetworkSimulator {
             }
         } else {
             vlan = inIface.accessVlan ?? 1;
+        }
+
+        observe(sw, frame, this.now);
+        const refused = switchGuard(sw, inIface, frame);
+        if (refused) {
+            this.recordTrace({action: 'drop', deviceId: sw.id, iface: inIface.name, packetId: frame.id,
+                protocol: frame.payload?.protocol || frame.l2?.etherType, reason: refused, frame: cloneFrame(frame)});
+            return;
         }
 
         // 3. Learn source MAC address on ingress port for this VLAN.
@@ -953,6 +960,8 @@ export class NetworkSimulator {
      * @param {object} frame
      */
     processIPv4(dev, inIface, frame) {
+        observe(dev, frame, this.now);
+
         // 1. Inbound ACL check.
         if (inIface.aclIn) {
             const aclRes = evaluateAcl(dev, inIface.aclIn, frame);
@@ -1002,7 +1011,11 @@ export class NetworkSimulator {
         }
 
         // 5. Not local: check if IP routing is enabled.
-        if (!dev.ipRouting) {
+        if (dev.mitm) {
+            dev.capturedPackets.push({time: this.now, inPort: inIface.name, protocol: working.payload?.protocol || 'IPv4',
+                frame: cloneFrame(working)});
+        }
+        if (!dev.ipRouting && !dev.mitm) {
             this.recordTrace({
                 action: 'drop',
                 deviceId: dev.id,
@@ -1070,6 +1083,12 @@ export class NetworkSimulator {
         if (isolated) {
             this.recordTrace({action: 'drop', deviceId: dev.id, iface: inIface.name, packetId: working.id,
                 protocol: working.payload?.protocol || 'IPv4', reason: isolated, frame: cloneFrame(working)});
+            return;
+        }
+        const walled = firewallDenies(dev, inIface, outIface, working);
+        if (walled) {
+            this.recordTrace({action: 'drop', deviceId: dev.id, iface: inIface.name, packetId: working.id,
+                protocol: working.payload?.protocol || 'IPv4', reason: walled, frame: cloneFrame(working)});
             return;
         }
         working.l3.ttl = nextTtl;
@@ -1444,9 +1463,21 @@ export class NetworkSimulator {
             this.sendIPv4ViaRoute(dev, seg, rt);
         };
 
+        const probe = this.scans.get(frame.meta?.flowId);
+        if (probe && probe.dev === dev) {
+            probe.flags = flags;
+            return;
+        }
+
         // Server side: SYN -> SYN-ACK (port 80 HTTP or port 22 SSH), else RST.
         if (flags.includes('SYN') && !flags.includes('ACK')) {
+            if (!dev.synCookies && dev.halfOpen >= dev.synBacklog) {
+                this.recordTrace({action: 'drop', deviceId: dev.id, iface: localIface.name, packetId: frame.id, protocol: 'TCP',
+                    reason: 'The queue of half open connections is full', frame: cloneFrame(frame)});
+                return;
+            }
             if (listens(dev, frame.l4.dstPort)) {
+                dev.halfOpen += frame.meta?.flood ? 1 : 0;
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['SYN', 'ACK'], {protocol: 'TCP'});
             } else {
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['RST', 'ACK'], {protocol: 'TCP'});
@@ -1532,6 +1563,14 @@ export class NetworkSimulator {
             return;
         }
 
+        // Server side: a request that a client sends through this forward proxy.
+        if (frame.payload?.protocol === 'HTTP' && frame.payload.op === 'request' && dev.forwardProxy?.enabled
+            && frame.l4.dstPort === (dev.forwardProxy.port || 8080)) {
+            this.forwardRequest(dev, frame, (response) => sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort,
+                ['ACK', 'FIN'], {protocol: 'HTTP', op: 'response', ...response}));
+            return;
+        }
+
         // Server side: HTTP request -> HTTP response, or on to an upstream of a reverse proxy.
         if (frame.payload?.protocol === 'HTTP' && frame.payload.op === 'request' && dev.http) {
             const {method, path, headers, body} = frame.payload;
@@ -1564,6 +1603,37 @@ export class NetworkSimulator {
     }
 
     /**
+     * Handle a request at a forward proxy: refuse a blocked name, otherwise fetch the page for the client.
+     *
+     * @param {Device} dev
+     * @param {object} frame
+     * @param {Function} answer
+     */
+    forwardRequest(dev, frame, answer) {
+        const {method, path, headers, body} = frame.payload;
+        const [name, port = '80'] = String(headers?.Host || '').split(':');
+        const log = dev.forwardProxy.log || (dev.forwardProxy.log = []);
+        if (isBlocked(dev.forwardProxy, name)) {
+            log.push(`${frame.l3.srcIp} - "${method} http://${name}${path}" 403 DENIED`);
+            answer({status: 403, body: 'Blocked by the proxy', headers: {Via: `1.1 ${dev.hostname}`}});
+            return;
+        }
+        let target = parseIPv4(name) === null ? null : name;
+        if (!target) {
+            const server = Array.from(this.devices.values())
+                .find((d) => d.findInterfaceByIp(dev.dnsServer, (x, i) => this.isLinkUp(x, i)));
+            const found = server ? resolveDnsRecord(server, name, 'A') : null;
+            target = found?.found ? found.value : null;
+        }
+        const flowId = `${frame.meta?.flowId}|forward-${++this.flowSeq}`;
+        this.proxyJobs.set(flowId, {dev, request: {method, path}, clientIp: frame.l3.srcIp, upstream: target, answer, log});
+        const request = {method, path, headers, body};
+        if (!target || !this.openTcp(dev, target, Number(port), flowId, {request})) {
+            this.answerProxy(dev, flowId, {status: 502, body: '502 Bad Gateway', headers: {}});
+        }
+    }
+
+    /**
      * Pass the response of an upstream (or a gateway error) on to the client of a reverse proxy.
      *
      * @param {Device} dev
@@ -1579,7 +1649,8 @@ export class NetworkSimulator {
         this.proxyJobs.delete(flowId);
         const passed = {status: response.status, body: response.body,
             headers: {...response.headers, Via: `1.1 ${dev.hostname}`, 'X-Upstream': job.upstream}};
-        dev.http.log.push(`${job.clientIp} - "${job.request.method} ${job.request.path}" ${response.status} -> ${job.upstream}`);
+        (job.log || dev.http.log).push(`${job.clientIp} - "${job.request.method} ${job.request.path}" `
+            + `${response.status} -> ${job.upstream}`);
         job.answer(passed);
         return true;
     }
@@ -2392,7 +2463,7 @@ export class NetworkSimulator {
             return failure('Client device offline');
         }
 
-        const [name, port = '80'] = String(host).split(':');
+        const [name, port = '80'] = String(dev.proxy || host).split(':');
         let targetIp = name;
         if (parseIPv4(name) === null) {
             const dnsRes = this.dnsLookup(clientDeviceId, name, 'A');

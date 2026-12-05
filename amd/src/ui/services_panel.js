@@ -44,6 +44,7 @@ const SERVICES = {
     http: () => ({enabled: false, pages: {'/': '<h1>NetLab Web Server</h1>'}, files: {}, log: [], vhosts: [], proxy: []}),
     ftp: () => ({enabled: false, anonymous: false, users: {}, files: {}}),
     mail: () => ({enabled: false, domain: 'netlab.local', mailboxes: {}}),
+    forwardProxy: () => ({enabled: false, port: 8080, blocked: [], log: []}),
 };
 
 /**
@@ -150,7 +151,10 @@ const SECTIONS = {
         check(str('ui_srv_writable'), http.writable, (on) => {
             http.writable = on;
         }, api),
-        log(str('ui_srv_accesslog'), http.log),
+        check(str('ui_srv_syncookies'), dev.synCookies, (on) => {
+            dev.synCookies = on;
+        }, api),
+        log(str('ui_srv_accesslog'), http.log || []),
     ],
     ftp: (dev, api) => (ftp) => [
         area(str('ui_srv_users'), text.users, ftp, 'users', api),
@@ -158,6 +162,11 @@ const SECTIONS = {
         check(str('ui_srv_anonymous'), ftp.anonymous, (on) => {
             ftp.anonymous = on;
         }, api),
+    ],
+    forwardProxy: (dev, api) => (proxy) => [
+        area(str('ui_srv_blocked'), {format: (v) => (v || []).join('\n'), parse: (v) => v.split(/\s+/).filter(Boolean)},
+            proxy, 'blocked', api),
+        log(str('ui_srv_proxylog'), proxy.log || []),
     ],
     mail: () => (mail) => [
         log(str('ui_srv_mailboxes'), Object.entries(mail.mailboxes).map(([box, list]) => `${box}: ${list.length}`)),

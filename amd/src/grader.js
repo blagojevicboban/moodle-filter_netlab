@@ -25,6 +25,8 @@
  */
 
 /* eslint-disable complexity, max-len */
+import {arpSpoof, scan} from './engine/attack';
+import {isBlocked} from './engine/protocols/security';
 import {ipInSubnet, normalizeMac, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
 import {header} from './engine/protocols/web';
 import {ipClass, ipScope, neededPrefix} from './engine/subnet';
@@ -80,6 +82,31 @@ function evaluateServiceConfig(sim, test) {
         passed = Boolean(dev?.ftp?.enabled) && Object.prototype.hasOwnProperty.call(dev.ftp.files, test.filename);
     }
     return {passed, detail: `${test.server}: ${what} ${passed ? 'present' : 'missing'}`};
+}
+
+/**
+ * Check the setting of one defence.
+ *
+ * @param {NetworkSimulator} sim
+ * @param {object} test
+ * @returns {{passed: boolean, detail: string}}
+ */
+function evaluateDefence(sim, test) {
+    const name = test.device || test.server;
+    const dev = sim.getDevice(name);
+    const iface = (port) => dev?.getInterface(port || '');
+    const checks = {
+        'dhcp_snooping': () => Boolean(dev?.dhcpSnooping?.enabled) && (!test.trustedPort || Boolean(iface(test.trustedPort)?.dhcpTrust)),
+        'arp_inspection': () => Boolean(dev?.arpInspection?.enabled),
+        'port_zone': () => iface(test.iface)?.zone === test.zone,
+        'proxy_block': () => Boolean(dev?.forwardProxy?.enabled) && isBlocked(dev.forwardProxy, test.domain),
+        'wifi_security': () => dev?.wireless?.security === (test.security || 'wpa2')
+            && (!test.hidden || Boolean(dev.wireless.hidden)) && (!test.macFilter || Boolean(dev.wireless.macFilter?.length)),
+        'syn_cookies': () => Boolean(dev?.synCookies),
+        'ids_enabled': () => Boolean(dev?.ids?.enabled),
+    };
+    const passed = checks[test.type]();
+    return {passed, detail: `${name}: ${test.type.replace(/_/g, ' ')} ${passed ? 'in place' : 'missing'}`};
 }
 
 /**
@@ -715,6 +742,37 @@ function evaluateSingleTest(sim, test) {
             const forwards = sim.getDevice(test.vm)?.vm?.forwards || [];
             const passed = forwards.some((f) => f.hostPort === Number(test.hostPort) && f.port === Number(test.port || 80));
             return {passed, detail: `${test.vm}: host port ${test.hostPort} ${passed ? 'forwarded' : 'not forwarded'}`};
+        }
+
+        case 'dhcp_snooping':
+        case 'arp_inspection':
+        case 'port_zone':
+        case 'proxy_block':
+        case 'wifi_security':
+        case 'syn_cookies':
+        case 'ids_enabled':
+            return evaluateDefence(sim, test);
+
+        case 'arp_attack': {
+            const copy = sim.constructor.fromJSON(sim.toJSON());
+            copy.converge();
+            const attacker = copy.getDevice(test.attacker);
+            const res = attacker ? arpSpoof(copy, attacker, test.victim, test.gateway) : {success: false};
+            return {
+                passed: res.success === Boolean(test.expectSuccess),
+                detail: `ARP spoofing of ${test.victim} ${res.success ? 'succeeds' : 'fails'}`,
+            };
+        }
+
+        case 'port_scan': {
+            const copy = sim.constructor.fromJSON(sim.toJSON());
+            copy.converge();
+            const attacker = copy.getDevice(test.attacker);
+            if (attacker) {
+                scan(copy, attacker, {target: test.target});
+            }
+            const seen = Boolean(copy.getDevice(test.ids)?.idsAlerts.some((a) => a.kind === 'port_scan'));
+            return {passed: seen === (test.expectDetected !== false), detail: `Port scan ${seen ? 'detected' : 'not detected'}`};
         }
 
         default:

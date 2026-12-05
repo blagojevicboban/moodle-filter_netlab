@@ -21,6 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {securityConfig, securityInterfaceConfig} from './ios_security';
+
 /* eslint-disable complexity */
 /**
  * Format an ACL address specifier back into Cisco IOS syntax.
@@ -71,6 +73,7 @@ export function generateRunningConfig(dev) {
         const shown = dev.servicePasswordEncryption ? `7 0822455D0A16` : pwd;
         lines.push(`username ${uname} secret ${shown}`);
     }
+    lines.push(...securityConfig(dev));
     if (dev.syslogServer) {
         lines.push(`logging host ${dev.syslogServer}`);
     }
@@ -134,12 +137,13 @@ export function generateRunningConfig(dev) {
             || iface.natDirection || iface.helperAddress || iface.ospfCost !== null
             || iface.isSvi || iface.parentInterface || !iface.adminUp
             || iface.channelGroup || iface.hsrp?.virtualIp || iface.portSecurity?.enabled
-            || iface.isTunnel
+            || iface.isTunnel || securityInterfaceConfig(iface).length
         );
         if (!hasConfig && dev.isSwitch()) {
             continue;
         }
         lines.push(`interface ${iface.name}`);
+        lines.push(...securityInterfaceConfig(iface));
         if (iface.description) {
             lines.push(` description ${iface.description}`);
         }
