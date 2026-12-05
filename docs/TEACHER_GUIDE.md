@@ -145,10 +145,41 @@ Teaching computer networking traditionally requires either expensive physical ra
 | `nat_active` | `device`, `minTranslations` | Verify active NAT/PAT translations |
 | `vlsm` | `parentCidr`, `requirements: [{device, iface, minHosts}]` | Verify host capacity and zero subnet overlap |
 
+### 3.5. Labs and checks added in 0.5.0
+The preset list is grouped: *Computer networks III* (41 labs), *Protection of information systems* (10) and the other
+network exercises (18). The new labs cover subnetting, cable making and testing, DNS, DHCP, web, mail and file
+services, virtualization, firewalls and attacks in a closed network, and wireless security. A bank of 34 questions in
+Serbian is in `examples/rm-3/` of `qtype_netlab` (import as *Moodle XML*).
+
+| Type | Fields | Purpose |
+|---|---|---|
+| `vlsm_plan` | `base`, `subnets`, `fixedPrefix` | A subnet plan with fixed or variable masks, without waste or overlap |
+| `ip_class` | `device`, `ipClass`, `scope` | Class and kind (private or public) of the address of an interface |
+| `cable_wiring` | `from`, `to`, `expect`, `standard` | Colour order of both ends of a cable |
+| `cable_media` | `from`, `to`, `category` | Choice of the medium for a run |
+| `dns_record` | `server`, `name`, `recordType`, `value` | A record on a DNS server |
+| `dhcp_reservation` | `server`, `ip`, `mac` | A DHCP reservation for a client |
+| `http_vhost` | `server`, `host`, `documentRoot` | A virtual host of a web server |
+| `proxy_pass` | `server`, `upstream` | Backends of a reverse proxy |
+| `ftp` | `src`, `dst`, `command`, `username`, `password`, `mode`, `expectSuccess` | A file transfer from a client |
+| `ftp_file` | `server`, `filename` | A file on an FTP server |
+| `load_test` | `src`, `url`, `requests`, `concurrency`, `minRps` | Behaviour of a web server under load |
+| `vm_network` | `vm`, `mode`, `network`, `kind` | Network mode of a virtual machine |
+| `vm_forward` | `vm`, `hostPort`, `port` | A port forward of a hypervisor |
+| `dhcp_snooping` | `device`, `trustedPort` | DHCP snooping and trusted ports of a switch |
+| `arp_inspection` | `device` | Dynamic ARP inspection of a switch |
+| `arp_attack` | `attacker`, `victim`, `gateway`, `expectSuccess` | Whether an ARP spoofing attack still succeeds |
+| `port_zone` | `device`, `iface`, `zone` | Firewall zone of an interface |
+| `port_scan` | `attacker`, `target`, `ids`, `expectDetected` | What a port scan finds |
+| `ids_enabled` | `device` | Intrusion detection is switched on |
+| `syn_cookies` | `server` | SYN cookies of a server |
+| `proxy_block` | `server`, `domain` | A site blocked by a forward proxy |
+| `wifi_security` | `device`, `security`, `hidden`, `macFilter` | Protection of a wireless network |
+
 ---
 
 ## 4. Classroom Organization & 90-Minute Lab Workflow
-1. **0–15 min (Concept & Simulation Mode):** Project one of the 30 presets in *Simulation Mode* and step through the packet headers together.
+1. **0–15 min (Concept & Simulation Mode):** Project one of the 69 presets in *Simulation Mode* and step through the packet headers together.
 2. **15–55 min (Guided Practice in Moodle Page):** Students explore the embedded lab, inspect `show` outputs, and test breaking/fixing links.
 3. **55–85 min (Auto-Graded Quiz Assessment):** Students solve a `qtype_netlab` troubleshooting or VLSM task with immediate per-assertion feedback.
 4. **85–90 min (Debrief):** Review common drop reasons from the Simulation Event List.

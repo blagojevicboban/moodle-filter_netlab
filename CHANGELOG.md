@@ -1,5 +1,17 @@
 # Changelog — filter_netlab
 
+## 0.5.0 - 2026-12-05 (stable)
+- Labs for the third year curriculum of computer networks and for the protection of information systems: 39 new presets, 69 in all, grouped in the preset list.
+- Addressing: subnet calculator and VLSM planner, TCP sequence numbers and the full handshake in the event list.
+- Cabling: making a cable wire by wire (T568A and T568B, straight and crossover), a cable tester and the choice of the medium by length and interference.
+- Services: a services panel for DNS, DHCP, web with virtual hosts, reverse proxy and load balancing, FTP and mail; DHCP DORA messages and reservations; a load test.
+- Virtualization: a hypervisor with NAT, bridged, host-only and internal networks, port forwarding, and virtual machines compared with containers.
+- Security, all inside the simulation: stateful firewall zones, DHCP snooping, ARP inspection, intrusion alerts, SYN cookies, a forward proxy, wireless security, and an attacker station with simplified scan, spoofing, flood and Wi-Fi tools.
+- Access point modes (access point, repeater, client, bridge), the getmac, netstat and pathping commands and a capstone project.
+- 22 new check types, 50 in all.
+- Fixed: the link count check now sees the cable type, and the DHCP check works for a laptop on Wi-Fi.
+- Fixed: technical words that were written in Cyrillic letters in the Serbian Cyrillic texts.
+
 ## 0.4.4 - 2026-12-02 (stable)
 - Eight new presets: EIGRP, standard ACL, static NAT with an outside host, CDP and LLDP discovery, IPv6 routing with OSPFv3 and SLAAC, traditional inter-VLAN routing, VRRP, and a small school project (VLAN, DHCP, PAT and an ACL). 30 presets in all, with English titles and descriptions.
 - Right-click menu on devices (settings, CLI or Desktop, physical, power, delete), cables, notes and the empty canvas.

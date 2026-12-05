@@ -70,7 +70,7 @@ Nastava računarskih mreža često nailazi na problem skupih fizičkih kabineta 
 ### 3.2. Ubacivanje topologija u lekcije i stranice (`tiny_netlab`)
 1. Otvorite bilo koju Moodle stranicu, knjigu ili lekciju u TinyMCE editoru.
 2. Kliknite dugme **NetLab mrežna topologija** na traci alata.
-3. Izaberite jedan od 14 šablona ili nacrtajte sopstvenu topologiju, po želji zaključajte izmenu za učenike i kliknite **Ubaci topologiju**.
+3. Izaberite jedan od 69 šablona ili nacrtajte sopstvenu topologiju, po želji zaključajte izmenu za učenike i kliknite **Ubaci topologiju**.
 
 ### 3.3. Kreiranje automatski ocenjivanih zadataka na kvizu (`qtype_netlab`)
 1. U banci pitanja ili kvizu kliknite **Dodaj novo pitanje → NetLab simulacija mreže**.
@@ -92,6 +92,37 @@ Nastava računarskih mreža često nailazi na problem skupih fizičkih kabineta 
 | `stp_root` | `device`, `expectRoot` | Provera STP Root Bridge izbora |
 | `nat_active` | `device`, `minTranslations` | Provera aktivnih NAT/PAT translacija |
 | `vlsm` | `parentCidr`, `requirements: [{device, iface, minHosts}]` | Automatska VLSM provera broja hostova i detekcija preklapanja |
+
+### 3.5. Vežbe i provere dodate u verziji 0.5.0
+Lista šablona je podeljena u grupe: *Računarske mreže III* (41 vežba), *Zaštita informacionih sistema* (10) i ostale
+mrežne vežbe (18). Nove vežbe pokrivaju podmrežavanje, izradu i testiranje kablova, DNS, DHCP, veb, poštu i fajl
+servise, virtuelizaciju, zaštitne zidove i napade u zatvorenoj mreži i zaštitu bežične mreže. Banka od 34 pitanja na
+srpskom je u folderu `examples/rm-3/` plugina `qtype_netlab` (uvoz kao *Moodle XML*).
+
+| Tip | Polja | Namena |
+|---|---|---|
+| `vlsm_plan` | `base`, `subnets`, `fixedPrefix` | Plan podmreža sa fiksnim ili promenljivim maskama, bez rasipanja i preklapanja |
+| `ip_class` | `device`, `ipClass`, `scope` | Klasa i vrsta (privatna ili javna) adrese interfejsa |
+| `cable_wiring` | `from`, `to`, `expect`, `standard` | Redosled boja na oba kraja kabla |
+| `cable_media` | `from`, `to`, `category` | Izbor medijuma za deonicu |
+| `dns_record` | `server`, `name`, `recordType`, `value` | Zapis na DNS serveru |
+| `dhcp_reservation` | `server`, `ip`, `mac` | DHCP rezervacija za klijenta |
+| `http_vhost` | `server`, `host`, `documentRoot` | Virtuelni host veb servera |
+| `proxy_pass` | `server`, `upstream` | Pozadinski serveri reverznog proksija |
+| `ftp` | `src`, `dst`, `command`, `username`, `password`, `mode`, `expectSuccess` | Prenos fajla sa klijenta |
+| `ftp_file` | `server`, `filename` | Fajl na FTP serveru |
+| `load_test` | `src`, `url`, `requests`, `concurrency`, `minRps` | Ponašanje veb servera pod opterećenjem |
+| `vm_network` | `vm`, `mode`, `network`, `kind` | Režim mreže virtuelne mašine |
+| `vm_forward` | `vm`, `hostPort`, `port` | Prosleđivanje porta na hipervizoru |
+| `dhcp_snooping` | `device`, `trustedPort` | DHCP snooping i poverljivi portovi sviča |
+| `arp_inspection` | `device` | Dinamička ARP inspekcija na sviču |
+| `arp_attack` | `attacker`, `victim`, `gateway`, `expectSuccess` | Da li ARP spoofing napad i dalje uspeva |
+| `port_zone` | `device`, `iface`, `zone` | Zona zaštitnog zida na interfejsu |
+| `port_scan` | `attacker`, `target`, `ids`, `expectDetected` | Šta pronalazi skeniranje portova |
+| `ids_enabled` | `device` | Uključena detekcija upada |
+| `syn_cookies` | `server` | SYN kolačići na serveru |
+| `proxy_block` | `server`, `domain` | Sajt blokiran na proksiju |
+| `wifi_security` | `device`, `security`, `hidden`, `macFilter` | Zaštita bežične mreže |
 
 ---
 
