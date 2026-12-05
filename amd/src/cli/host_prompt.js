@@ -26,6 +26,8 @@
 import {parseIPv4} from '../engine/ip';
 import {guestsOf} from '../engine/virtualization';
 import {ATTACK_HELP, attackCommand} from './attack_prompt';
+import {SCAN_DEFAULT_PORTS, serviceOf} from '../engine/attack';
+import {listens} from '../engine/protocols/apps';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -78,6 +80,67 @@ function parseCurl(args) {
         host: slash < 0 ? url : url.slice(0, slash),
         path: plain[1] || (slash < 0 ? '/' : url.slice(slash)),
     };
+}
+
+/**
+ * `getmac`: the physical addresses of the adapters.
+ *
+ * @param {object} dev
+ * @returns {string}
+ */
+function getMac(dev) {
+    const rows = Array.from(dev.interfaces.values()).map((i) => `${i.mac.toUpperCase().replace(/:/g, '-')}   ${i.name}`);
+    return ['Physical Address    Adapter', ...rows].join('\n');
+}
+
+/**
+ * `netstat`: the ports that listen, or with -r the routing table.
+ *
+ * @param {object} sim
+ * @param {object} dev
+ * @param {string[]} args
+ * @returns {string}
+ */
+function netStat(sim, dev, args) {
+    if (args.includes('-r')) {
+        const routes = dev.getRoutingTable((d, i) => sim.isLinkUp(d, i));
+        return ['Network            Gateway           Interface',
+            ...routes.map((r) => `${`${r.network}/${r.prefix}`.padEnd(19)}${(r.nextHop || 'On-link').padEnd(18)}${r.iface || ''}`)]
+            .join('\n');
+    }
+    const ports = SCAN_DEFAULT_PORTS.concat(20, 143, 8080).filter((p, i, all) => all.indexOf(p) === i && listens(dev, p));
+    const rows = ports.sort((a, b) => a - b).map((p) => `  TCP    0.0.0.0:${String(p).padEnd(8)}LISTENING   ${serviceOf(p)[0]}`);
+    return ['Active Connections', '', '  Proto  Local Address   State', ...rows,
+        ...(dev.dns?.enabled ? ['  UDP    0.0.0.0:53                  domain'] : []),
+        ...(dev.dhcp?.enabled ? ['  UDP    0.0.0.0:67                  dhcps'] : [])].join('\n');
+}
+
+/**
+ * `pathping`: the hops to a destination, then the answers of each of them.
+ *
+ * @param {object} sim
+ * @param {object} dev
+ * @param {string} target
+ * @returns {string}
+ */
+function pathPing(sim, dev, target) {
+    if (!target || parseIPv4(target) === null) {
+        return 'Usage: pathping <ipv4-address>';
+    }
+    const {hops, reached} = sim.traceroute(dev.id, target);
+    const rows = hops.map((h) => {
+        if (!h.ip) {
+            return `  ${String(h.hop).padStart(2)}   -                 no answer`;
+        }
+        const res = sim.ping(dev.id, h.ip, {count: 10});
+        const lost = Math.round((res.lost / res.sent) * 100);
+        const times = res.replies.map((r) => r.rttMs);
+        const mean = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : '-';
+        const loss = `${res.lost}/${res.sent} = ${lost}% lost`;
+        return `  ${String(h.hop).padStart(2)}   ${h.ip.padEnd(17)} ${String(mean).padStart(4)} ms   ${loss}`;
+    });
+    return [`Tracing route to ${target}:`, 'Hop  Address              RTT     Lost/Sent', ...rows,
+        reached ? 'Trace complete.' : 'Destination not reached.'].join('\n');
 }
 
 /**
@@ -149,6 +212,7 @@ export class HostPromptSession {
             case '?':
                 return [
                     'Available commands:',
+                    '  getmac | netstat [-an|-r] | pathping <ip>',
                     ...(this.device.type === 'attacker' ? ATTACK_HELP : []),
                     '  ipconfig [/all | /renew]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',
@@ -203,6 +267,15 @@ export class HostPromptSession {
 
             case 'ids':
                 return this.device.idsAlerts.map((a) => `${a.time}ms ${a.text}`).join('\n') || 'No alerts.';
+
+            case 'getmac':
+                return getMac(this.device);
+
+            case 'netstat':
+                return netStat(this.sim, this.device, tokens.slice(1));
+
+            case 'pathping':
+                return pathPing(this.sim, this.device, tokens[1]);
 
             case 'vms':
                 return listGuests(this.sim, this.device, false);

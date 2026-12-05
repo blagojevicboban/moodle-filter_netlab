@@ -270,7 +270,7 @@ function evaluateSingleTest(sim, test) {
         }
 
         case 'dhcp': {
-            const res = sim.requestDhcp(test.client, test.iface || 'FastEthernet0');
+            const res = sim.requestDhcp(test.client, test.iface || null);
             if (!res.success || !res.lease) {
                 return {passed: false, detail: `DHCP request on ${test.client} failed`};
             }

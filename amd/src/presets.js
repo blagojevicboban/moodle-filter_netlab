@@ -1915,6 +1915,76 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+    ap_modes: {
+        title: 'Režimi pristupne tačke: AP, repetitor, klijent',
+        description: 'AP1 je osnovna pristupna tačka. AP2 treba da bude repetitor (da LAP dobije bliži signal), a AP3 klijent koji povezuje žični PC2. Promeni režim u Config i proveri ping ka SRV.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 220, y: 90},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 90, y: 90, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'AP1', hostname: 'AP1', type: 'ap', x: 220, y: 220, wireless: {ssid: 'Skola', security: 'wpa2', passphrase: 'Skola2026!'}},
+                {id: 'AP2', hostname: 'AP2', type: 'ap', x: 430, y: 220, wireless: {ssid: 'Skola', security: 'wpa2', passphrase: 'Skola2026!'}},
+                {id: 'LAP', hostname: 'LAP', type: 'laptop', x: 560, y: 130, wireless: {ssid: 'Skola', security: 'wpa2', passphrase: 'Skola2026!'}, interfaces: [{name: 'Wireless0', ip: '192.168.1.30', mask: '255.255.255.0'}]},
+                {id: 'AP3', hostname: 'AP3', type: 'ap', x: 430, y: 340, wireless: {ssid: 'Skola', security: 'wpa2', passphrase: 'Skola2026!'}},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 640, y: 340, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.31', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'AP1:GigabitEthernet0/0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'PC2:FastEthernet0', to: 'AP3:GigabitEthernet0/0', cable: 'straight'},
+            ],
+        },
+    },
+    connect_two_lans: {
+        title: 'Poveži dve LAN mreže ruterom',
+        description: 'LAN A je 192.168.10.0/24, LAN B 192.168.20.0/24. Na R1 podesi interfejse (adrese .1, no shutdown) i na računarima podrazumevani gateway, pa PC-A neka pinguje PC-B.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC-A', hostname: 'PC-A', type: 'pc', x: 90, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.10.10', mask: '255.255.255.0'}]},
+                {id: 'SW-A', hostname: 'SW-A', type: 'switch', x: 190, y: 160},
+                {id: 'R1', hostname: 'R1', type: 'router', x: 380, y: 100, interfaces: [{name: 'GigabitEthernet0/0', adminUp: false}, {name: 'GigabitEthernet0/1', adminUp: false}]},
+                {id: 'SW-B', hostname: 'SW-B', type: 'switch', x: 570, y: 160},
+                {id: 'PC-B', hostname: 'PC-B', type: 'pc', x: 670, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.20.10', mask: '255.255.255.0'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC-A:FastEthernet0', to: 'SW-A:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SW-A:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L3', from: 'R1:GigabitEthernet0/1', to: 'SW-B:GigabitEthernet0/1', cable: 'straight'},
+                {id: 'L4', from: 'PC-B:FastEthernet0', to: 'SW-B:FastEthernet0/1', cable: 'straight'},
+            ],
+        },
+    },
+    capstone_cafe: {
+        title: 'Projekat: internet kafe',
+        description: 'Opremi internet kafe: na R1 napravi DHCP pool za 192.168.50.0/24 (gateway .1) i PAT ka provajderu, računari neka uzmu adrese, a Wi-Fi mrežu Kafe zaštiti WPA2 lozinkom (i na AP i na LAP).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 70, y: 300},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 210, y: 330},
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 210, y: 180},
+                {id: 'AP', hostname: 'AP', type: 'ap', x: 350, y: 280, wireless: {ssid: 'Kafe', security: 'open', passphrase: ''}},
+                {id: 'LAP', hostname: 'LAP', type: 'laptop', x: 480, y: 340, wireless: {ssid: 'Kafe', security: 'open', passphrase: ''}},
+                {id: 'R1', hostname: 'R1', type: 'router', x: 420, y: 120, staticRoutes: [{network: '0.0.0.0', mask: '0.0.0.0', nextHop: '203.0.113.2'}], interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, ip: '192.168.50.1', mask: '255.255.255.0'}, {name: 'GigabitEthernet0/1', adminUp: true, ip: '203.0.113.1', mask: '255.255.255.252'}]},
+                {id: 'ISP', hostname: 'ISP', type: 'cloud', x: 630, y: 120, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, ip: '203.0.113.2', mask: '255.255.255.252'}]},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'AP:GigabitEthernet0/0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+                {id: 'L4', from: 'SW1:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L5', from: 'R1:GigabitEthernet0/1', to: 'ISP:GigabitEthernet0/0', cable: 'crossover'},
+            ],
+        },
+    },
 };
 
 const PRESET_TITLES_EN = {
@@ -1984,6 +2054,9 @@ const PRESET_TITLES_EN = {
     dhcp_snooping: 'A Rogue DHCP Server and DHCP Snooping',
     proxy_filter: 'A Proxy Server that Filters Domains',
     wifi_hardening: 'Hardening a Wireless Network: WEP, Hidden SSID, MAC Filter',
+    ap_modes: 'Access Point Modes: AP, Repeater, Client',
+    connect_two_lans: 'Connect Two LANs with a Router',
+    capstone_cafe: 'Project: an Internet Cafe',
 };
 
 const PRESET_DESCRIPTIONS_EN = {
@@ -2053,6 +2126,9 @@ const PRESET_DESCRIPTIONS_EN = {
     dhcp_snooping: 'PC1 gets its address from a rogue server on KALI (look at the gateway). Enable ip dhcp snooping on SW1 and ip dhcp snooping trust on the port of SRV, then ipconfig /renew. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
     proxy_filter: 'Set the HTTP proxy 192.168.1.5:8080 on PC1 (Config) and block the domain igre.rs on PROXY (Services). Check curl -i http://www.skola.rs/ and http://www.igre.rs/, then read the proxy log.',
     wifi_hardening: 'The network Skola uses WEP. On KALI: airodump-ng and aircrack-ng Skola. Move AP and LAP to WPA2 with a strong passphrase and try again; also try a hidden SSID and a MAC filter (macchanger shows why they are weak). The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
+    ap_modes: 'AP1 is the main access point. AP2 should be a repeater (so LAP gets a closer signal) and AP3 a client that connects the wired PC2. Change the mode in Config and ping SRV.',
+    connect_two_lans: 'LAN A is 192.168.10.0/24 and LAN B 192.168.20.0/24. Configure the interfaces of R1 (addresses .1, no shutdown) and the default gateway of the computers, then ping PC-B from PC-A.',
+    capstone_cafe: 'Set up an internet cafe: on R1 make a DHCP pool for 192.168.50.0/24 (gateway .1) and PAT towards the provider, let the computers take addresses, and protect the Wi-Fi network Kafe with a WPA2 passphrase (on AP and LAP).',
 };
 
 /**

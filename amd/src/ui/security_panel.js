@@ -22,6 +22,7 @@
  */
 
 import {normalizeMac} from '../engine/ip';
+import {AP_MODES} from '../engine/wireless';
 import {str} from '../strings';
 
 /**
@@ -99,6 +100,14 @@ function wireless(container, dev, api) {
     if (dev.type !== 'ap') {
         return;
     }
+    const mode = document.createElement('select');
+    mode.className = 'netlab-select';
+    mode.disabled = api.readOnly;
+    AP_MODES.forEach((key) => mode.add(new Option(str(`ui_ap_mode_${key}`), key, false, key === (wifi.mode || 'ap'))));
+    mode.addEventListener('change', () => api.change(() => {
+        wifi.mode = mode.value;
+    }));
+    container.append(field(str('ui_ap_mode'), [mode]));
     const hidden = document.createElement('input');
     hidden.type = 'checkbox';
     hidden.checked = Boolean(wifi.hidden);
