@@ -1,5 +1,8 @@
 # Changelog — filter_netlab
 
+## 0.5.1 - 2026-12-05 (stable)
+- The toolbar button that adds the attacker computer reads + Attacker, in all three languages, instead of + Kali. A newly added attacker gets the id ATT1, ATT2, ...; the KALI devices of the existing security presets keep their id.
+
 ## 0.5.0 - 2026-12-05 (stable)
 - Labs for the third year curriculum of computer networks and for the protection of information systems: 39 new presets, 69 in all, grouped in the preset list.
 - Addressing: subnet calculator and VLSM planner, TCP sequence numbers and the full handshake in the event list.
