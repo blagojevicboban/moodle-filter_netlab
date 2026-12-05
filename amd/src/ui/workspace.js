@@ -525,7 +525,7 @@ export class NetLabWorkspace {
             addToolBtn('add:cloud', str('ui_cloud'), str('ui_add_wan_cloud_to_canvas'));
             addToolBtn('add:hypervisor', '+ Hypervisor', str('ui_add_hypervisor_to_canvas'));
             addToolBtn('add:firewall', '+ Firewall', str('ui_add_firewall_to_canvas'));
-            addToolBtn('add:attacker', '+ Kali', str('ui_add_attacker_to_canvas'));
+            addToolBtn('add:attacker', str('ui_attacker'), str('ui_add_attacker_to_canvas'));
             addToolBtn('add:note', str('ui_note'), str('ui_place_a_text_note_on'));
             addToolBtn('cable:straight', str('ui_straight'), str('ui_connect_with_straight_through_cable'));
             addToolBtn('cable:crossover', str('ui_cross'), str('ui_connect_with_crossover_cable'));
@@ -762,7 +762,7 @@ export class NetLabWorkspace {
         const prefixMap = {
             pc: 'PC', laptop: 'LAP', smartphone: 'PHN', switch: 'SW', router: 'R',
             server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
-            hypervisor: 'HV', firewall: 'FW', attacker: 'KALI',
+            hypervisor: 'HV', firewall: 'FW', attacker: 'ATT',
         };
         const pref = prefixMap[type] || 'DEV';
         let num = 1;
