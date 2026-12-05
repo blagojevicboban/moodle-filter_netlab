@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/* eslint-disable camelcase, max-len */
+/* eslint-disable camelcase, max-len, quote-props */
 export const NETLAB_PRESETS = {
     basic_lan: {
         title: '1. Osnovni LAN (Switch + 3 PC)',
@@ -1497,6 +1497,202 @@ export const NETLAB_PRESETS = {
             ],
         },
     },
+    dns_hierarchy: {
+        title: 'DNS hijerarhija: root, .rs, skola.rs',
+        description: 'RESOLVER pita redom ROOT, TLD-RS i NS-SKOLA (iterativni upiti). Na PC1: nslookup www.skola.rs, pa ponovo (keš). Prati upite u Simulation mode-u i dnevnike (Servisi).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 80, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.2'},
+                {id: 'RESOLVER', hostname: 'RESOLVER', type: 'server', x: 230, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.2', mask: '255.255.255.0'}], dns: {enabled: true, records: [], recursion: true, rootHints: ['192.168.1.3']}},
+                {id: 'ROOT', hostname: 'ROOT', type: 'server', x: 380, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.3', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'rs', type: 'NS', value: 'a.nic.rs'}, {name: 'a.nic.rs', type: 'A', value: '192.168.1.4'}, {name: '168.192.in-addr.arpa', type: 'NS', value: 'ns.arpa.rs'}, {name: 'ns.arpa.rs', type: 'A', value: '192.168.1.5'}]}},
+                {id: 'TLD-RS', hostname: 'TLD-RS', type: 'server', x: 530, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.4', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'skola.rs', type: 'NS', value: 'ns.skola.rs'}, {name: 'ns.skola.rs', type: 'A', value: '192.168.1.5'}]}},
+                {id: 'NS-SKOLA', hostname: 'NS-SKOLA', type: 'server', x: 680, y: 290, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.5', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.80'}, {name: 'skola.rs', type: 'MX', value: 'mail.skola.rs', priority: 10}, {name: 'mail.skola.rs', type: 'A', value: '192.168.1.25'}, {name: 'skola.rs', type: 'TXT', value: 'v=spf1 mx -all'}, {name: 'skola.rs', type: 'SOA', value: 'ns.skola.rs admin.skola.rs 2026120501'}, {name: '80.1.168.192.in-addr.arpa', type: 'PTR', value: 'www.skola.rs'}, {name: 'portal.skola.rs', type: 'CNAME', value: 'www.skola.rs'}, {name: 'www.skola.rs', type: 'AAAA', value: '2001:db8::80'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'RESOLVER:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'ROOT:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+                {id: 'L4', from: 'TLD-RS:FastEthernet0', to: 'SW1:FastEthernet0/4', cable: 'straight'},
+                {id: 'L5', from: 'NS-SKOLA:FastEthernet0', to: 'SW1:FastEthernet0/5', cable: 'straight'},
+            ],
+        },
+    },
+    dns_mail_mx: {
+        title: 'DNS MX zapis i pošta',
+        description: 'Dodaj na SRV (Servisi, DNS) zapis: skola.rs MX 10 mail.skola.rs. Zatim na PC1: mail send mx ana@skola.rs Zdravo i mail imap 192.168.1.100 ana@skola.rs.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.100'},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'mail.skola.rs', type: 'A', value: '192.168.1.100'}]}, mail: {enabled: true, domain: 'skola.rs'}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    troubleshooting_dns: {
+        title: 'Dijagnostika DNS-a: pogrešan zapis',
+        description: 'Sajt www.skola.rs se ne otvara, a http://192.168.1.100 radi. Pronađi grešku (nslookup, dnslog) i ispravi zapis.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.100'},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.200'}]}, http: {enabled: true}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    dhcp_dora: {
+        title: 'DHCP: DORA poruke i rezervacija',
+        description: 'U Simulation mode-u pošalji DHCP PDU sa PC1 i pogledaj Discover, Offer, Request, Ack. Zatim na SRV rezerviši 192.168.1.200 za MAC 02:00:5e:aa:bb:02 (PC2).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 130, y: 280},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 300, y: 280, interfaces: [{name: 'FastEthernet0', mac: '02:00:5e:aa:bb:02'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], dhcp: {enabled: true, pools: [{network: '192.168.1.0', mask: '255.255.255.0', defaultRouter: '192.168.1.1', dnsServer: '192.168.1.100', startIp: '192.168.1.50', endIp: '192.168.1.60'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+            ],
+        },
+    },
+    troubleshooting_dhcp: {
+        title: 'Dijagnostika DHCP-a: relay, opseg i gateway',
+        description: 'PC1 i PC2 ne dobijaju ispravne adrese. Na ruteru fali ip helper-address, a opseg ima pogrešan gateway i premalo adresa.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 200, y: 170},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 80, y: 300},
+                {id: 'PC2', hostname: 'PC2', type: 'pc', x: 300, y: 300},
+                {id: 'R1', hostname: 'R1', type: 'router', x: 420, y: 90, interfaces: [{name: 'GigabitEthernet0/0', adminUp: true, ip: '192.168.1.1', mask: '255.255.255.0'}, {name: 'GigabitEthernet0/1', adminUp: true, ip: '10.0.0.1', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 620, y: 200, defaultGateway: '10.0.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.0.2', mask: '255.255.255.0'}], dhcp: {enabled: true, pools: [{network: '192.168.1.0', mask: '255.255.255.0', defaultRouter: '192.168.1.254', dnsServer: '10.0.0.2', startIp: '192.168.1.50', endIp: '192.168.1.50'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PC2:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'SW1:GigabitEthernet0/1', to: 'R1:GigabitEthernet0/0', cable: 'straight'},
+                {id: 'L4', from: 'R1:GigabitEthernet0/1', to: 'SRV:FastEthernet0', cable: 'crossover'},
+            ],
+        },
+    },
+    http_vhosts: {
+        title: 'Veb server: virtuelni hostovi i dnevnik pristupa',
+        description: 'Dodaj virtuelni host blog.skola.rs sa DocumentRoot /var/www/blog. Probaj curl -i http://www.skola.rs/staro i curl -i http://www.skola.rs/admin, pa pročitaj accesslog na SRV.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}], dnsServer: '192.168.1.100'},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], dns: {enabled: true, records: [{name: 'www.skola.rs', type: 'A', value: '192.168.1.100'}, {name: 'blog.skola.rs', type: 'A', value: '192.168.1.100'}]}, http: {enabled: true, vhosts: [{host: 'www.skola.rs', documentRoot: '/var/www/skola', default: true}], files: {'/var/www/skola/index.html': '<h1>Skola</h1>', '/var/www/skola/docs/plan.txt': 'Plan nastave', '/var/www/blog/index.html': '<h1>Blog</h1>'}, redirects: [{from: '/staro', to: '/docs/plan.txt', status: 301}], protected: [{path: '/admin', user: 'admin', password: 'netlab2026'}]}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    reverse_proxy: {
+        title: 'Reverzni proksi i balansiranje',
+        description: 'Na PROXY (Servisi) dodaj pravilo proksija: / 192.168.1.101 192.168.1.102. Pozovi curl -i http://192.168.1.100/ više puta i uporedi X-Upstream.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 380, y: 110},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 90, y: 220, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'PROXY', hostname: 'PROXY', type: 'server', x: 280, y: 320, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], http: {enabled: true, proxy: []}},
+                {id: 'APP1', hostname: 'APP1', type: 'server', x: 470, y: 320, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.101', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>APP1</h1>'}, workers: 2, serviceMs: 40}},
+                {id: 'APP2', hostname: 'APP2', type: 'server', x: 640, y: 320, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.102', mask: '255.255.255.0'}], http: {enabled: true, pages: {'/': '<h1>APP2</h1>'}, workers: 2, serviceMs: 40}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'PROXY:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+                {id: 'L3', from: 'APP1:FastEthernet0', to: 'SW1:FastEthernet0/3', cable: 'straight'},
+                {id: 'L4', from: 'APP2:FastEthernet0', to: 'SW1:FastEthernet0/4', cable: 'straight'},
+            ],
+        },
+    },
+    http_load_test: {
+        title: 'Test opterećenja veb servisa',
+        description: 'Na PC1: ab -n 100 -c 1 http://192.168.1.100/, pa sa -c 10 i -c 50. Posmatraj zahteve u sekundi, vreme odziva i neuspele zahteve: usko grlo su 2 radnika po 50 ms.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], http: {enabled: true, workers: 2, serviceMs: 50, backlog: 20}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    file_service_ftp: {
+        title: 'Fajl servis: FTP (aktivni i pasivni)',
+        description: 'Na PC1: ftp 192.168.1.100 ana tajna123 ls, zatim put domaci.txt Gotovo. Uporedi pasivni i aktivni režim u Simulation mode-u (portovi 21 i 20).',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], ftp: {enabled: true, users: {ana: 'tajna123'}, files: {'raspored.txt': 'Raspored casova'}}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
+    email_imap: {
+        title: 'Korisnički servisi: IMAP uz POP3',
+        description: 'Na PC1: mail imap 192.168.1.100 ana@skola.rs (nova poruka je označena N), zatim mail move 192.168.1.100 ana@skola.rs 1 Skola.',
+        topology: {
+            schema: 'netlab/v1',
+            settings: {strictCabling: false},
+            zones: [],
+            devices: [
+                {id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 120},
+                {id: 'PC1', hostname: 'PC1', type: 'pc', x: 180, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
+                {id: 'SRV', hostname: 'SRV', type: 'server', x: 560, y: 280, interfaces: [{name: 'FastEthernet0', ip: '192.168.1.100', mask: '255.255.255.0'}], mail: {enabled: true, domain: 'skola.rs', mailboxes: {'ana@skola.rs': [{from: 'profesor@skola.rs', to: 'ana@skola.rs', subject: 'Vezba', body: 'Predaja u petak'}]}}},
+            ],
+            links: [
+                {id: 'L1', from: 'PC1:FastEthernet0', to: 'SW1:FastEthernet0/1', cable: 'straight'},
+                {id: 'L2', from: 'SRV:FastEthernet0', to: 'SW1:FastEthernet0/2', cable: 'straight'},
+            ],
+        },
+    },
 };
 
 const PRESET_TITLES_EN = {
@@ -1545,6 +1741,16 @@ const PRESET_TITLES_EN = {
     topology_star: 'Topology: Star',
     topology_extended_star: 'Topology: Extended Star',
     topology_mesh: 'Topology: Full Mesh',
+    dns_hierarchy: 'DNS Hierarchy: Root, .rs, skola.rs',
+    dns_mail_mx: 'DNS MX Record and Mail',
+    troubleshooting_dns: 'DNS Troubleshooting: Wrong Record',
+    dhcp_dora: 'DHCP: DORA Messages and a Reservation',
+    troubleshooting_dhcp: 'DHCP Troubleshooting: Relay, Pool and Gateway',
+    http_vhosts: 'Web Server: Virtual Hosts and the Access Log',
+    reverse_proxy: 'Reverse Proxy and Load Balancing',
+    http_load_test: 'Load Test of a Web Service',
+    file_service_ftp: 'File Service: FTP (Active and Passive)',
+    email_imap: 'User Services: IMAP next to POP3',
 };
 
 const PRESET_DESCRIPTIONS_EN = {
@@ -1593,6 +1799,16 @@ const PRESET_DESCRIPTIONS_EN = {
     topology_star: 'All PCs on one switch. What happens when one cable fails, and what when the switch is powered off?',
     topology_extended_star: 'A central switch connects classroom switches. The physical topology is an extended star; logically it is one network (one broadcast domain).',
     topology_mesh: 'Every switch is connected to every other one. Delete two links, press Converge and check that communication still works.',
+    dns_hierarchy: 'RESOLVER asks ROOT, TLD-RS and NS-SKOLA in turn (iterative queries). On PC1: nslookup www.skola.rs, then again (cache). Follow the queries in Simulation mode and in the logs (Services).',
+    dns_mail_mx: 'Add the record on SRV (Services, DNS): skola.rs MX 10 mail.skola.rs. Then on PC1: mail send mx ana@skola.rs Hello and mail imap 192.168.1.100 ana@skola.rs.',
+    troubleshooting_dns: 'The site www.skola.rs does not open although http://192.168.1.100 works. Find the fault (nslookup, dnslog) and correct the record.',
+    dhcp_dora: 'In Simulation mode send a DHCP PDU from PC1 and watch Discover, Offer, Request and Ack. Then reserve 192.168.1.200 on SRV for the MAC 02:00:5e:aa:bb:02 (PC2).',
+    troubleshooting_dhcp: 'PC1 and PC2 do not get working settings. The router lacks ip helper-address, and the pool has a wrong gateway and too few addresses.',
+    http_vhosts: 'Add the virtual host blog.skola.rs with DocumentRoot /var/www/blog. Try curl -i http://www.skola.rs/staro and curl -i http://www.skola.rs/admin, then read accesslog on SRV.',
+    reverse_proxy: 'On PROXY (Services) add the proxy rule: / 192.168.1.101 192.168.1.102. Call curl -i http://192.168.1.100/ several times and compare X-Upstream.',
+    http_load_test: 'On PC1: ab -n 100 -c 1 http://192.168.1.100/, then with -c 10 and -c 50. Watch requests per second, response time and failures: the bottleneck is 2 workers of 50 ms.',
+    file_service_ftp: 'On PC1: ftp 192.168.1.100 ana tajna123 ls, then put domaci.txt Done. Compare passive and active mode in Simulation mode (ports 21 and 20).',
+    email_imap: 'On PC1: mail imap 192.168.1.100 ana@skola.rs (a new message is marked N), then mail move 192.168.1.100 ana@skola.rs 1 School.',
 };
 
 /**

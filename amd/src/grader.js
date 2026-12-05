@@ -25,7 +25,8 @@
  */
 
 /* eslint-disable complexity, max-len */
-import {ipInSubnet, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
+import {ipInSubnet, normalizeMac, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
+import {header} from './engine/protocols/web';
 import {ipClass, ipScope, neededPrefix} from './engine/subnet';
 import {NetworkSimulator} from './engine/simulator';
 import {findLink, linkFault, testCable} from './engine/cabling';
@@ -44,6 +45,41 @@ function targetAddress(sim, target) {
         return target;
     }
     return Array.from(device.interfaces.values()).find((i) => i.ip)?.ip || target;
+}
+
+/**
+ * Checks of the configuration of a service on a server.
+ *
+ * @param {NetworkSimulator} sim
+ * @param {object} test
+ * @returns {{passed: boolean, detail: string}}
+ */
+function evaluateServiceConfig(sim, test) {
+    const dev = sim.getDevice(test.server);
+    const same = (a, b) => String(a || '').toLowerCase().replace(/\.$/, '') === String(b || '').toLowerCase().replace(/\.$/, '');
+    let passed = false;
+    let what = '';
+    if (test.type === 'dns_record') {
+        what = `${test.recordType || 'A'} record ${test.name} ${test.value || ''}`;
+        passed = Boolean(dev?.dns?.enabled) && dev.dns.records.some((r) => same(r.name, test.name)
+            && same(r.type, test.recordType || 'A') && (!test.value || same(r.value, test.value)));
+    } else if (test.type === 'http_vhost') {
+        what = `virtual host ${test.host}`;
+        passed = Boolean(dev?.http?.enabled) && (dev.http.vhosts || []).some((v) => same(v.host, test.host)
+            && (!test.documentRoot || v.documentRoot === test.documentRoot));
+    } else if (test.type === 'proxy_pass') {
+        what = `proxy_pass to ${test.upstream}`;
+        passed = Boolean(dev?.http?.enabled)
+            && (dev.http.proxy || []).some((p) => String(test.upstream).split(',').every((u) => (p.upstreams || []).includes(u.trim())));
+    } else if (test.type === 'dhcp_reservation') {
+        what = `reservation of ${test.ip}`;
+        passed = (dev?.dhcp?.reservations || []).some((r) => r.ip === test.ip
+            && (!test.mac || normalizeMac(r.mac) === normalizeMac(test.mac)));
+    } else {
+        what = `file ${test.filename}`;
+        passed = Boolean(dev?.ftp?.enabled) && Object.prototype.hasOwnProperty.call(dev.ftp.files, test.filename);
+    }
+    return {passed, detail: `${test.server}: ${what} ${passed ? 'present' : 'missing'}`};
 }
 
 /**
@@ -175,11 +211,17 @@ function evaluateSingleTest(sim, test) {
         }
 
         case 'http': {
-            const res = sim.httpGet(test.src, test.host, test.path || '/');
+            const res = sim.httpRequest(test.src, {host: test.host, path: test.path || '/', method: test.method || 'GET',
+                headers: test.headers || {}, body: test.body || null});
             const expectStatus = test.expectStatus ?? 200;
             let passed = expectStatus === 0 ? !res.success : res.status === expectStatus;
             if (passed && test.expectBodyContains && (!res.body || !res.body.includes(test.expectBodyContains))) {
                 passed = false;
+            }
+            if (passed && test.expectHeader) {
+                const [name, ...value] = String(test.expectHeader).split(':');
+                const found = header(res.headers, name.trim());
+                passed = found !== undefined && (!value.length || String(found).includes(value.join(':').trim()));
             }
             return {
                 passed,
@@ -190,8 +232,8 @@ function evaluateSingleTest(sim, test) {
         }
 
         case 'dns': {
-            const res = sim.dnsLookup(test.src, test.hostname, test.recordType || 'A');
-            const passed = res.found && (!test.expectValue || res.value === test.expectValue);
+            const res = sim.dnsLookup(test.src, test.hostname, test.recordType || 'A', test.server || null);
+            const passed = res.found && (!test.expectValue || res.answers.some((a) => a.value === test.expectValue));
             return {
                 passed,
                 detail: passed
@@ -373,6 +415,34 @@ function evaluateSingleTest(sim, test) {
                 assignedCidrs.push(cidrStr);
             }
             return {passed: true, detail: `VLSM verified (${assignedCidrs.join(', ')}) inside ${test.parentCidr}`};
+        }
+
+        case 'dns_record':
+        case 'http_vhost':
+        case 'proxy_pass':
+        case 'dhcp_reservation':
+        case 'ftp_file':
+            return evaluateServiceConfig(sim, test);
+
+        case 'ftp': {
+            const res = sim.ftp(test.src, test.dst, {command: test.command || 'ls', user: test.username || 'anonymous',
+                password: test.password || '', name: test.filename, content: test.content || 'netlab', mode: test.mode || 'passive'});
+            const passed = res.success === (test.expectSuccess !== false);
+            return {passed, detail: `FTP ${test.command || 'ls'} ${test.src} -> ${test.dst}: ${res.text}`};
+        }
+
+        case 'load_test': {
+            const res = sim.loadTest(test.src, test.url, Number(test.requests) || 100, Number(test.concurrency) || 10);
+            const passed = res.success
+                && res.failed <= Number(test.maxFailed || 0)
+                && (!test.minRps || res.rps >= Number(test.minRps))
+                && (!test.maxMeanMs || res.meanMs <= Number(test.maxMeanMs));
+            return {
+                passed,
+                detail: res.success
+                    ? `Load test ${test.url}: ${res.rps} requests/s, mean ${res.meanMs} ms, failed ${res.failed}`
+                    : `Load test ${test.url} failed: ${res.error}`,
+            };
         }
 
         case 'cable_wiring': {

@@ -22,8 +22,61 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* eslint-disable complexity */
 import {parseIPv4} from '../engine/ip';
 import {parseIPv6} from '../engine/ipv6';
+
+/**
+ * Words of a command line; text in double or single quotes is one word.
+ *
+ * @param {string} line
+ * @returns {string[]}
+ */
+function splitWords(line) {
+    return (line.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
+}
+
+/**
+ * Options of a curl command line.
+ *
+ * @param {string[]} args
+ * @returns {object|null}
+ */
+function parseCurl(args) {
+    const options = {method: null, headers: {}, body: null, include: false, headersOnly: false};
+    const plain = [];
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '-i') {
+            options.include = true;
+        } else if (arg === '-I') {
+            options.headersOnly = true;
+            options.method = options.method || 'HEAD';
+        } else if (arg === '-X') {
+            options.method = args[++i];
+        } else if (arg === '-d') {
+            options.body = args[++i] || '';
+        } else if (arg === '-u') {
+            options.headers.Authorization = `Basic ${args[++i] || ''}`;
+        } else if (arg === '-H') {
+            const [name, ...value] = String(args[++i] || '').split(':');
+            options.headers[name.trim()] = value.join(':').trim();
+        } else {
+            plain.push(arg);
+        }
+    }
+    if (!plain.length) {
+        return null;
+    }
+    const url = plain[0].replace(/^https?:\/\//i, '');
+    const slash = url.indexOf('/');
+    return {
+        ...options,
+        method: options.method || (options.body === null ? 'GET' : 'POST'),
+        host: slash < 0 ? url : url.slice(0, slash),
+        path: plain[1] || (slash < 0 ? '/' : url.slice(slash)),
+    };
+}
 
 /**
  * Interactive Command Prompt session for PC, Laptop, or Server devices.
@@ -60,7 +113,7 @@ export class HostPromptSession {
             return '';
         }
         this.history.push(line);
-        const tokens = line.split(/\s+/);
+        const tokens = splitWords(line);
         const cmd = tokens[0].toLowerCase();
 
         switch (cmd) {
@@ -72,8 +125,12 @@ export class HostPromptSession {
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',
                     '  tracert <ip>              Trace route to destination',
                     '  arp -a                    Display ARP cache',
-                    '  nslookup <hostname>       Query configured DNS server',
-                    '  curl <host|ip> [path]     Fetch HTTP page from web server',
+                    '  nslookup [-type=mx] <name> [server]   Query a DNS server',
+                    '  curl [-i|-I] [-X METHOD] [-d data] [-H "Name: value"] [-u user:pass] <url>',
+                    '  ab -n <requests> -c <concurrency> <url>   Load test of a web server',
+                    '  ftp <ip> <user> <password> ls | get <file> | put <file> <text> [active]',
+                    '  mail send <ip|mx> <to> <subject> [body] | mail inbox <ip> <user> | mail imap <ip> <user> [folder]',
+                    '  accesslog | dnslog | dhcplog   Logs of the services of this server',
                 ].join('\n');
 
             case 'ipconfig':
@@ -101,6 +158,22 @@ export class HostPromptSession {
 
             case 'mail':
                 return this.cmdMail(tokens.slice(1));
+
+            case 'ab':
+                return this.cmdLoadTest(tokens.slice(1));
+
+            case 'ftp':
+                return this.cmdFtp(tokens.slice(1));
+
+            case 'accesslog':
+                return this.device.http?.log.join('\n') || 'The access log is empty.';
+
+            case 'dnslog':
+                return this.device.dnsLog.map((q) => `${q.time}ms ${q.client} ${q.type} ${q.name} -> ${q.result}`).join('\n')
+                    || 'The query log is empty.';
+
+            case 'dhcplog':
+                return this.device.dhcpLog.map((l) => `${l.time}ms ${l.text}`).join('\n') || 'The DHCP log is empty.';
 
             default:
                 return `'${tokens[0]}' is not recognized as an internal or external command. Type 'help'.`;
@@ -230,44 +303,114 @@ export class HostPromptSession {
     }
 
     /**
-     * Handle `nslookup <hostname>`.
+     * Handle `nslookup [-type=mx] <hostname> [server]`.
      *
      * @param {string[]} args
      * @returns {string}
      */
     cmdNslookup(args) {
-        const host = args[0];
+        const option = args.find((a) => /^-(type|q|querytype)=/i.test(a));
+        const [host, server] = args.filter((a) => !a.startsWith('-'));
         if (!host) {
-            return 'Usage: nslookup <hostname>';
+            return 'Usage: nslookup [-type=A|AAAA|CNAME|MX|NS|PTR|SOA|TXT] <name> [server]';
         }
-        const res = this.sim.dnsLookup(this.device.id, host, 'A');
+        let type = option ? option.split('=')[1].toUpperCase() : 'A';
+        if (!option && parseIPv4(host) !== null) {
+            type = 'PTR';
+        }
+        const res = this.sim.dnsLookup(this.device.id, host, type, server || null);
+        const head = `Server:  ${res.server || '(none)'}`;
         if (!res.found) {
-            return `Server:  ${this.device.dnsServer || '(none)'}\n*** Can't find ${host}: Non-existent domain`;
+            const {zone, server: ns, ip} = res.referral || {};
+            const referral = res.referral ? `\nReferral: ${zone} nameserver ${ns} (${ip})` : '';
+            return `${head}\n*** Can't find ${host}: Non-existent domain${referral}`;
         }
-        return [
-            `Server:  ${this.device.dnsServer}`,
-            `Name:    ${res.hostname}`,
-            `Address: ${res.value}`,
-        ].join('\n');
+        const label = {A: 'Address:', AAAA: 'Address:', CNAME: 'Canonical name:', NS: 'Nameserver:', PTR: 'Name:',
+            SOA: 'Start of authority:', TXT: 'Text:', MX: 'Mail exchanger:'}[res.type] || 'Value:';
+        const preference = (a) => (a.priority === undefined ? '' : `preference ${a.priority}, `);
+        const answers = res.answers.map((a) => `${label} ${preference(a)}${a.value}`);
+        return [head, res.authoritative ? 'Authoritative answer:' : 'Non-authoritative answer:', `Name:    ${res.hostname}`,
+            ...answers].join('\n');
     }
 
     /**
-     * Handle `curl <host> [path]`.
+     * Handle `curl [options] <url>`, or the short form `curl <host> [path]`.
      *
      * @param {string[]} args
      * @returns {string}
      */
     cmdHttp(args) {
-        const host = args[0];
-        const path = args[1] || '/';
-        if (!host) {
-            return 'Usage: curl <host|ip> [path]';
+        const options = parseCurl(args);
+        if (!options) {
+            return 'Usage: curl [-i|-I] [-X METHOD] [-d data] [-H "Name: value"] [-u user:pass] <url>';
         }
-        const res = this.sim.httpGet(this.device.id, host, path);
+        const res = this.sim.httpRequest(this.device.id, options);
+        if (!res.status) {
+            return `HTTP error: ${res.error}`;
+        }
+        const status = `HTTP/1.1 ${res.status} ${res.statusText}`;
+        if (options.headersOnly || options.include) {
+            const head = [status, ...Object.entries(res.headers).map(([k, v]) => `${k}: ${v}`)].join('\n');
+            return options.headersOnly ? head : `${head}\n\n${res.body}`;
+        }
         if (!res.success) {
-            return `HTTP error: ${res.error || `Status ${res.status}`}`;
+            return `HTTP error: Status ${res.status}`;
         }
-        return `HTTP/1.1 ${res.status} OK\n\n${res.body}`;
+        return `${status}\n\n${res.body}`;
+    }
+
+    /**
+     * Handle `ab -n <requests> -c <concurrency> <url>`.
+     *
+     * @param {string[]} args
+     * @returns {string}
+     */
+    cmdLoadTest(args) {
+        const value = (flag, fallback) => {
+            const i = args.indexOf(flag);
+            return i >= 0 ? Number(args[i + 1]) : fallback;
+        };
+        const url = args[args.length - 1];
+        if (!url || url.startsWith('-') || args.length < 1) {
+            return 'Usage: ab -n <requests> -c <concurrency> <url>';
+        }
+        const res = this.sim.loadTest(this.device.id, url, value('-n', 100), value('-c', 10));
+        if (!res.success) {
+            return `ab: ${res.error}`;
+        }
+        return [
+            `Concurrency Level:      ${res.concurrency}`,
+            `Complete requests:      ${res.completed}`,
+            `Failed requests:        ${res.failed}`,
+            `Status code:            ${res.status}`,
+            `Time taken for tests:   ${res.totalMs} ms`,
+            `Requests per second:    ${res.rps}`,
+            `Time per request:       ${res.meanMs} ms (mean), ${res.maxMs} ms (longest)`,
+        ].join('\n');
+    }
+
+    /**
+     * Handle `ftp <ip> <user> <password> ls|get <file>|put <file> <text> [active]`.
+     *
+     * @param {string[]} args
+     * @returns {string}
+     */
+    cmdFtp(args) {
+        const active = args[args.length - 1] === 'active';
+        const words = active || args[args.length - 1] === 'passive' ? args.slice(0, -1) : args;
+        const [ip, user, password, command = 'ls', name, ...content] = words;
+        if (!ip || !user || password === undefined) {
+            return 'Usage: ftp <ip> <user> <password> ls | get <file> | put <file> <text> [active]';
+        }
+        const res = this.sim.ftp(this.device.id, ip, {command, user, password, name, content: content.join(' '),
+            mode: active ? 'active' : 'passive'});
+        if (!res.success) {
+            return `ftp: ${res.text}`;
+        }
+        if (command === 'ls') {
+            return [res.text, ...(res.files || [])].join('\n');
+        }
+        return command === 'get' ? `${res.text}\n${res.content}` : res.text;
     }
 
     /**
@@ -298,7 +441,11 @@ export class HostPromptSession {
     cmdMail(args) {
         const sub = (args[0] || '').toLowerCase();
         if (sub === 'send' && args.length >= 4) {
-            const [serverIp, to, subject] = [args[1], args[2], args[3]];
+            const [where, to, subject] = [args[1], args[2], args[3]];
+            const serverIp = where === 'mx' ? this.mailExchanger(to) : where;
+            if (!serverIp) {
+                return `Mail error: no mail exchanger found for ${to}`;
+            }
             const body = args.slice(4).join(' ') || '(empty)';
             const res = this.sim.sendMail(this.device.id, serverIp, to, subject, body);
             return res.success ? `Mail sent to ${to} via ${serverIp}.` : `Mail error: ${res.error}`;
@@ -313,6 +460,33 @@ export class HostPromptSession {
             }
             return res.messages.map((m, i) => `#${i + 1} From: ${m.from} | Subject: ${m.subject} | ${m.body}`).join('\n');
         }
-        return 'Usage: mail send <serverIp> <to> <subject> [body]  OR  mail inbox <serverIp> <user>';
+        if (sub === 'imap' && args.length >= 3) {
+            const res = this.sim.imap(this.device.id, args[1], {command: 'fetch', user: args[2], folder: args[3]});
+            if (!res.success) {
+                return `IMAP error: could not reach mail server ${args[1]}.`;
+            }
+            const rows = res.messages.map((m, i) => `#${i + 1} ${m.seen ? ' ' : 'N'} From: ${m.from} | Subject: ${m.subject}`);
+            return [`Folders: ${res.folders.join(', ')}`, ...(rows.length ? rows : ['The folder is empty.'])].join('\n');
+        }
+        if (sub === 'move' && args.length >= 5) {
+            const res = this.sim.imap(this.device.id, args[1], {command: 'move', user: args[2], folder: 'INBOX',
+                index: Number(args[3]) - 1, target: args[4]});
+            return res.success ? `Message moved to ${args[4]}.` : 'IMAP error: message not found.';
+        }
+        return 'Usage: mail send <ip|mx> <to> <subject> [body] | mail inbox <ip> <user> | mail imap <ip> <user> [folder]'
+            + ' | mail move <ip> <user> <number> <folder>';
+    }
+
+    /**
+     * Address of the preferred mail exchanger of the domain of a mail address.
+     *
+     * @param {string} to
+     * @returns {string|null}
+     */
+    mailExchanger(to) {
+        const domain = String(to).split('@')[1];
+        const mx = domain ? this.sim.dnsLookup(this.device.id, domain, 'MX') : null;
+        const address = mx?.found ? this.sim.dnsLookup(this.device.id, mx.value, 'A') : null;
+        return address?.found ? address.value : null;
     }
 }

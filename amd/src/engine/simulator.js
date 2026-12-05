@@ -50,7 +50,11 @@ import {
 } from './protocols/ccna_ext';
 import {evaluateAcl} from './protocols/acl';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat';
-import {allocateDhcpLease, resolveDnsRecord, serveHttpPage} from './protocols/services';
+import {allocateDhcpLease} from './protocols/services';
+import {handleDnsQuery, handleDnsResponse} from './protocols/dns';
+import {proxyTarget, serveHttp, STATUS_TEXT} from './protocols/web';
+import {ftpData, listens, serveApp} from './protocols/apps';
+import {capacityOf, queueLoad} from './loadtest';
 
 /**
  * The first hop redundancy entry (HSRP Active or VRRP Master) that owns the virtual gateway on an interface.
@@ -160,6 +164,13 @@ export class NetworkSimulator {
         this.icmpInbox = [];
         /** @type {Array<object>} Received App responses (DHCP, DNS, HTTP). */
         this.appInbox = [];
+        /** @type {Map<string, object>} Recursive lookups of resolvers, by the flow of the pending query. */
+        this.dnsJobs = new Map();
+        /** @type {Map<string, object>} Requests a reverse proxy is waiting for, by the flow towards the upstream. */
+        this.proxyJobs = new Map();
+        /** @type {Set<string>} DHCP exchanges whose offer was already accepted. */
+        this.dhcpAccepted = new Set();
+        this.flowSeq = 0;
     }
 
     /**
@@ -1224,36 +1235,9 @@ export class NetworkSimulator {
         // DNS query/response on UDP/53.
         if (frame.l3.nextProto === 'UDP' && frame.payload?.protocol === 'DNS') {
             if (frame.payload.op === 'query' && frame.l4?.dstPort === 53) {
-                const res = resolveDnsRecord(dev, frame.payload.hostname, frame.payload.recordType || 'A');
-                const reply = createUdpFrame({
-                    srcMac: localIface.mac,
-                    srcIp: localIface.ip,
-                    dstIp: frame.l3.srcIp,
-                    srcPort: 53,
-                    dstPort: frame.l4.srcPort,
-                    payload: {
-                        protocol: 'DNS',
-                        op: 'response',
-                        ...res,
-                    },
-                    meta: {
-                        flowId: frame.meta?.flowId,
-                        originDevice: dev.id,
-                        createdAt: this.now,
-                    },
-                });
-                const rt = dev.lookupRoute(frame.l3.srcIp, (d, i) => this.isLinkUp(d, i));
-                if (rt) {
-                    this.sendIPv4ViaRoute(dev, reply, rt);
-                }
+                handleDnsQuery(this, dev, frame);
             } else if (frame.payload.op === 'response') {
-                this.appInbox.push({
-                    protocol: 'DNS',
-                    deviceId: dev.id,
-                    flowId: frame.meta?.flowId,
-                    fromIp: frame.l3.srcIp,
-                    ...frame.payload,
-                });
+                handleDnsResponse(this, dev, frame);
             }
             return;
         }
@@ -1274,47 +1258,12 @@ export class NetworkSimulator {
      */
     handleDhcpPacket(dev, inIface, frame) {
         const dhcp = frame.payload;
-        if (dhcp.op === 'discover') {
-            // If this device is a DHCP server, allocate a lease and reply.
+        if (dhcp.op === 'discover' || dhcp.op === 'request') {
             if (dev.dhcp?.enabled) {
-                const giaddr = dhcp.giaddr || inIface.ip;
-                const lease = allocateDhcpLease(dev, dhcp.clientMac, giaddr);
-                if (!lease) {
-                    return true;
-                }
-                const dstIp = dhcp.giaddr || BROADCAST_IP;
-                const reply = createUdpFrame({
-                    srcMac: inIface.mac,
-                    dstMac: dhcp.giaddr ? BROADCAST_MAC : dhcp.clientMac,
-                    srcIp: inIface.ip,
-                    dstIp,
-                    srcPort: 67,
-                    dstPort: 68,
-                    payload: {
-                        protocol: 'DHCP',
-                        op: 'ack',
-                        clientMac: dhcp.clientMac,
-                        giaddr: dhcp.giaddr || null,
-                        lease,
-                    },
-                    meta: {
-                        flowId: frame.meta?.flowId,
-                        originDevice: dev.id,
-                        createdAt: this.now,
-                    },
-                });
-                if (dhcp.giaddr) {
-                    const rt = dev.lookupRoute(dhcp.giaddr, (d, i) => this.isLinkUp(d, i));
-                    if (rt) {
-                        this.sendIPv4ViaRoute(dev, reply, rt);
-                    }
-                } else {
-                    this.transmit(dev, inIface, reply);
-                }
+                this.answerDhcp(dev, inIface, frame);
                 return true;
             }
-
-            // If this is a router with `ip helper-address`, relay DHCP Discover as unicast.
+            // A router with `ip helper-address` relays the broadcast of the client as unicast.
             if (dev.ipRouting && inIface.helperAddress && inIface.ip && !dhcp.giaddr) {
                 const relayed = createUdpFrame({
                     srcMac: inIface.mac,
@@ -1322,15 +1271,8 @@ export class NetworkSimulator {
                     dstIp: inIface.helperAddress,
                     srcPort: 67,
                     dstPort: 67,
-                    payload: {
-                        ...dhcp,
-                        giaddr: inIface.ip,
-                    },
-                    meta: {
-                        flowId: frame.meta?.flowId,
-                        originDevice: dev.id,
-                        createdAt: this.now,
-                    },
+                    payload: {...dhcp, giaddr: inIface.ip},
+                    meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
                 });
                 const rt = dev.lookupRoute(inIface.helperAddress, (d, i) => this.isLinkUp(d, i));
                 if (rt) {
@@ -1338,43 +1280,117 @@ export class NetworkSimulator {
                 }
                 return true;
             }
+            return false;
         }
 
-        if (dhcp.op === 'ack') {
-            // If this is the relay router receiving the relayed Ack, forward it onto the client LAN.
-            if (dev.ipRouting && dhcp.giaddr) {
-                const lanIface = dev.findInterfaceByIp(dhcp.giaddr, (d, i) => this.isLinkUp(d, i));
-                if (lanIface) {
-                    const toClient = cloneFrame(frame, true);
-                    toClient.l2.srcMac = lanIface.mac;
-                    toClient.l2.dstMac = dhcp.clientMac;
-                    toClient.l3.dstIp = BROADCAST_IP;
-                    toClient.payload.giaddr = null;
-                    this.transmit(dev, lanIface, toClient);
-                    return true;
-                }
-            }
-
-            // Client receives its lease!
-            if (inIface.mac === dhcp.clientMac && dhcp.lease) {
-                inIface.setIPv4(dhcp.lease.ip, dhcp.lease.mask);
-                if (dhcp.lease.defaultRouter) {
-                    dev.defaultGateway = dhcp.lease.defaultRouter;
-                }
-                if (dhcp.lease.dnsServer) {
-                    dev.dnsServer = dhcp.lease.dnsServer;
-                }
-                this.appInbox.push({
-                    protocol: 'DHCP',
-                    deviceId: dev.id,
-                    flowId: frame.meta?.flowId,
-                    lease: dhcp.lease,
-                });
+        // The relay router receives the reply of the server and broadcasts it on the LAN of the client.
+        if (dev.ipRouting && dhcp.giaddr) {
+            const lanIface = dev.findInterfaceByIp(dhcp.giaddr, (d, i) => this.isLinkUp(d, i));
+            if (lanIface) {
+                const toClient = cloneFrame(frame, true);
+                toClient.l2.srcMac = lanIface.mac;
+                toClient.l2.dstMac = dhcp.clientMac;
+                toClient.l3.dstIp = BROADCAST_IP;
+                toClient.payload.giaddr = null;
+                this.transmit(dev, lanIface, toClient);
                 return true;
             }
         }
 
-        return false;
+        if (inIface.mac !== dhcp.clientMac || !dhcp.lease) {
+            return false;
+        }
+        if (dhcp.op === 'offer') {
+            // The client takes the first offer and asks for it.
+            if (!this.dhcpAccepted.has(frame.meta?.flowId)) {
+                this.dhcpAccepted.add(frame.meta?.flowId);
+                this.sendDhcpFromClient(dev, inIface, frame.meta?.flowId, {
+                    op: 'request', xid: dhcp.xid, requestedIp: dhcp.yiaddr, serverId: dhcp.serverId,
+                });
+            }
+            return true;
+        }
+        inIface.setIPv4(dhcp.lease.ip, dhcp.lease.mask);
+        if (dhcp.lease.defaultRouter) {
+            dev.defaultGateway = dhcp.lease.defaultRouter;
+        }
+        if (dhcp.lease.dnsServer) {
+            dev.dnsServer = dhcp.lease.dnsServer;
+        }
+        this.appInbox.push({protocol: 'DHCP', deviceId: dev.id, flowId: frame.meta?.flowId, lease: dhcp.lease});
+        return true;
+    }
+
+    /**
+     * Broadcast a DHCP message of a client.
+     *
+     * @param {Device} dev
+     * @param {object} iface
+     * @param {string} flowId
+     * @param {object} message
+     */
+    sendDhcpFromClient(dev, iface, flowId, message) {
+        this.transmit(dev, iface, createUdpFrame({
+            srcMac: iface.mac,
+            dstMac: BROADCAST_MAC,
+            srcIp: '0.0.0.0',
+            dstIp: BROADCAST_IP,
+            srcPort: 68,
+            dstPort: 67,
+            payload: {protocol: 'DHCP', clientMac: iface.mac, giaddr: null, ...message},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now},
+        }));
+    }
+
+    /**
+     * Answer a DHCP discover with an offer and a request with an acknowledgement.
+     *
+     * @param {Device} dev
+     * @param {object} inIface
+     * @param {object} frame
+     */
+    answerDhcp(dev, inIface, frame) {
+        const dhcp = frame.payload;
+        const serverId = inIface.ip;
+        if (dhcp.op === 'request' && dhcp.serverId && !dev.findInterfaceByIp(dhcp.serverId)) {
+            return;
+        }
+        const lease = allocateDhcpLease(dev, dhcp.clientMac, dhcp.giaddr || inIface.ip);
+        const note = (text) => dev.dhcpLog.push({time: this.now, mac: dhcp.clientMac, text});
+        if (!lease) {
+            note(`DHCP${dhcp.op.toUpperCase()}: no free addresses`);
+            return;
+        }
+        const op = dhcp.op === 'discover' ? 'offer' : 'ack';
+        note(`DHCP${dhcp.op.toUpperCase()} from ${dhcp.clientMac}, DHCP${op.toUpperCase()} ${lease.ip}`);
+        const reply = createUdpFrame({
+            srcMac: inIface.mac,
+            dstMac: dhcp.giaddr ? BROADCAST_MAC : dhcp.clientMac,
+            srcIp: serverId,
+            dstIp: dhcp.giaddr || BROADCAST_IP,
+            srcPort: 67,
+            dstPort: 68,
+            payload: {
+                protocol: 'DHCP',
+                op,
+                xid: dhcp.xid,
+                clientMac: dhcp.clientMac,
+                giaddr: dhcp.giaddr || null,
+                yiaddr: lease.ip,
+                serverId: dhcp.serverId || serverId,
+                options: {'1': lease.mask, '3': lease.defaultRouter, '6': lease.dnsServer, '51': lease.leaseSeconds},
+                lease,
+            },
+            meta: {flowId: frame.meta?.flowId, originDevice: dev.id, createdAt: this.now},
+        });
+        if (dhcp.giaddr) {
+            const rt = dev.lookupRoute(dhcp.giaddr, (d, i) => this.isLinkUp(d, i));
+            if (rt) {
+                this.sendIPv4ViaRoute(dev, reply, rt);
+            }
+        } else {
+            this.transmit(dev, inIface, reply);
+        }
     }
 
     /**
@@ -1411,7 +1427,8 @@ export class NetworkSimulator {
                     flowId: frame.meta?.flowId,
                     originDevice: dev.id,
                     createdAt: this.now,
-                    httpPath: frame.meta?.httpPath,
+                    request: frame.meta?.request,
+                    app: frame.meta?.app,
                     sshUser: frame.meta?.sshUser,
                     sshPass: frame.meta?.sshPass,
                 },
@@ -1421,7 +1438,7 @@ export class NetworkSimulator {
 
         // Server side: SYN -> SYN-ACK (port 80 HTTP or port 22 SSH), else RST.
         if (flags.includes('SYN') && !flags.includes('ACK')) {
-            if ((frame.l4.dstPort === 80 && dev.http?.enabled) || (frame.l4.dstPort === 22 && dev.sshEnabled)) {
+            if (listens(dev, frame.l4.dstPort)) {
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['SYN', 'ACK'], {protocol: 'TCP'});
             } else {
                 sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['RST', 'ACK'], {protocol: 'TCP'});
@@ -1442,18 +1459,19 @@ export class NetworkSimulator {
                 });
                 return;
             }
-            const pendingPath = frame.meta?.httpPath ?? '/';
-            sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'PSH'], {
-                protocol: 'HTTP',
-                op: 'get',
-                path: pendingPath,
-            });
+            const app = frame.meta?.app;
+            sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'PSH'], app
+                ? {...app.request, protocol: app.protocol, op: 'request'}
+                : {protocol: 'HTTP', op: 'request', ...(frame.meta?.request || {method: 'GET', path: '/', headers: {}})});
             return;
         }
 
         // Client side: RST -> connection refused.
         if (flags.includes('RST')) {
-            const proto = frame.l4.srcPort === 22 ? 'SSH' : 'HTTP';
+            const proto = frame.meta?.app?.protocol || (frame.l4.srcPort === 22 ? 'SSH' : 'HTTP');
+            if (this.answerProxy(dev, frame.meta?.flowId, {status: 502, body: '502 Bad Gateway', headers: {}})) {
+                return;
+            }
             this.appInbox.push({
                 protocol: proto,
                 deviceId: dev.id,
@@ -1489,29 +1507,205 @@ export class NetworkSimulator {
             return;
         }
 
-        // Server side: HTTP GET -> HTTP Response.
-        if (frame.payload?.protocol === 'HTTP' && frame.payload.op === 'get') {
-            const page = serveHttpPage(dev, frame.payload.path || '/');
-            sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'FIN'], {
-                protocol: 'HTTP',
-                op: 'response',
-                status: page.status,
-                body: page.body,
-            });
+        // Server side: a request of an application (FTP, IMAP).
+        if (frame.payload?.op === 'request' && frame.payload.protocol !== 'HTTP') {
+            let answer = null;
+            if (frame.payload.channel === 'data' && dev.openPorts.has(frame.l4.dstPort)) {
+                // Passive mode: the server transfers. Active mode: the client only accepts the connection of the server.
+                answer = frame.payload.reverse ? {code: 150} : ftpData(dev, frame.payload);
+                dev.openPorts.delete(frame.l4.dstPort);
+            } else {
+                answer = serveApp(dev, frame.l4.dstPort, frame.payload);
+            }
+            if (answer) {
+                sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'FIN'],
+                    {...answer, protocol: frame.payload.protocol, op: 'response'});
+            }
             return;
         }
 
-        // Client side: HTTP Response.
-        if (frame.payload?.protocol === 'HTTP' && frame.payload.op === 'response') {
-            this.appInbox.push({
-                protocol: 'HTTP',
-                deviceId: dev.id,
-                flowId: frame.meta?.flowId,
-                fromIp: frame.l3.srcIp,
-                status: frame.payload.status,
-                body: frame.payload.body,
-            });
+        // Server side: HTTP request -> HTTP response, or on to an upstream of a reverse proxy.
+        if (frame.payload?.protocol === 'HTTP' && frame.payload.op === 'request' && dev.http) {
+            const {method, path, headers, body} = frame.payload;
+            const request = {method, path, headers, body};
+            const answer = (response) => sendTcp(frame.l3.srcIp, frame.l4.dstPort, frame.l4.srcPort, ['ACK', 'FIN'],
+                {protocol: 'HTTP', op: 'response', ...response});
+            const proxied = proxyTarget(dev, request);
+            if (!proxied) {
+                answer(serveHttp(dev, request, frame.l3.srcIp, this.now));
+                return;
+            }
+            const flowId = `${frame.meta?.flowId}|proxy-${++this.flowSeq}`;
+            this.proxyJobs.set(flowId, {dev, request, clientIp: frame.l3.srcIp, upstream: proxied.upstream, answer});
+            const forwarded = {...request, headers: {...headers, 'X-Forwarded-For': frame.l3.srcIp}};
+            if (!this.openTcp(dev, proxied.upstream, 80, flowId, {request: forwarded})) {
+                this.answerProxy(dev, flowId, {status: 502, body: '502 Bad Gateway', headers: {}});
+            }
+            return;
         }
+
+        // Client side: the response of an application or of a web server.
+        if (frame.payload?.op === 'response') {
+            const response = {...frame.payload};
+            delete response.op;
+            if (response.protocol === 'HTTP' && this.answerProxy(dev, frame.meta?.flowId, response)) {
+                return;
+            }
+            this.appInbox.push({...response, deviceId: dev.id, flowId: frame.meta?.flowId, fromIp: frame.l3.srcIp});
+        }
+    }
+
+    /**
+     * Pass the response of an upstream (or a gateway error) on to the client of a reverse proxy.
+     *
+     * @param {Device} dev
+     * @param {string} flowId
+     * @param {object} response
+     * @returns {boolean} true when the flow belonged to a proxy
+     */
+    answerProxy(dev, flowId, response) {
+        const job = this.proxyJobs.get(flowId);
+        if (!job || job.dev !== dev) {
+            return false;
+        }
+        this.proxyJobs.delete(flowId);
+        const passed = {status: response.status, body: response.body,
+            headers: {...response.headers, Via: `1.1 ${dev.hostname}`, 'X-Upstream': job.upstream}};
+        dev.http.log.push(`${job.clientIp} - "${job.request.method} ${job.request.path}" ${response.status} -> ${job.upstream}`);
+        job.answer(passed);
+        return true;
+    }
+
+    /**
+     * Start a TCP connection from a device.
+     *
+     * @param {Device} dev
+     * @param {string} dstIp
+     * @param {number} dstPort
+     * @param {string} flowId
+     * @param {object} meta what to send once the connection is open: {request} or {app}
+     * @param {number} [srcPort]
+     * @returns {boolean} false without a route
+     */
+    openTcp(dev, dstIp, dstPort, flowId, meta, srcPort = null) {
+        const rt = dev.lookupRoute(dstIp, (d, i) => this.isLinkUp(d, i));
+        const out = rt ? dev.getInterface(rt.outIface) : null;
+        if (!out) {
+            return false;
+        }
+        this.sendIPv4ViaRoute(dev, createTcpFrame({
+            srcMac: out.mac,
+            srcIp: out.ip,
+            dstIp,
+            srcPort: srcPort ?? this.ephemeralPortSeq++,
+            dstPort,
+            flags: ['SYN'],
+            seq: 1000,
+            payload: {protocol: 'TCP'},
+            meta: {flowId, originDevice: dev.id, createdAt: this.now, ...meta},
+        }), rt);
+        return true;
+    }
+
+    /**
+     * One request and response of an application over a new TCP connection.
+     *
+     * @param {Device} dev
+     * @param {string} dstIp
+     * @param {number} dstPort
+     * @param {string} protocol
+     * @param {object} request
+     * @param {number} [srcPort]
+     * @returns {object|null}
+     */
+    exchange(dev, dstIp, dstPort, protocol, request, srcPort = null) {
+        const flowId = `${protocol}-${dev.id}-${++this.flowSeq}`;
+        const inboxBefore = this.appInbox.length;
+        if (!this.openTcp(dev, dstIp, dstPort, flowId, {app: {protocol, request}}, srcPort)) {
+            return null;
+        }
+        this.runUntilIdle();
+        return this.appInbox.slice(inboxBefore).find((m) => m.deviceId === dev.id && m.flowId === flowId) || null;
+    }
+
+    /**
+     * An FTP command: login and command on port 21, then the data connection, passive (the client connects)
+     * or active (the server connects back from port 20).
+     *
+     * @param {string} clientDeviceId
+     * @param {string} serverIp
+     * @param {object} command {command: 'ls'|'get'|'put', user, password, name, content, mode}
+     * @returns {{success: boolean, code: number, text: string, files: ?Array, content: ?string}}
+     */
+    ftp(clientDeviceId, serverIp, command) {
+        const dev = this.getDevice(clientDeviceId);
+        const fail = (text, code = 0) => ({success: false, code, text});
+        if (!dev || !dev.poweredOn || parseIPv4(serverIp) === null) {
+            return fail('Invalid client or server address');
+        }
+        const request = {mode: 'passive', ...command};
+        const activePort = this.ephemeralPortSeq++;
+        const control = this.exchange(dev, serverIp, 21, 'FTP', {...request, port: activePort});
+        if (!control || control.error) {
+            return fail(control?.error || 'Control connection timed out');
+        }
+        if (control.code >= 400) {
+            return fail(control.text, control.code);
+        }
+        let data;
+        if (request.mode === 'active') {
+            const server = Array.from(this.devices.values())
+                .find((d) => Array.from(d.interfaces.values()).some((i) => i.ip === serverIp));
+            const own = Array.from(dev.interfaces.values()).find((i) => i.ip)?.ip;
+            dev.openPorts.add(activePort);
+            const dial = {...request, channel: 'data', reverse: true};
+            const back = server ? this.exchange(server, own, activePort, 'FTP', dial, 20) : null;
+            dev.openPorts.delete(activePort);
+            data = back && !back.error ? ftpData(server, request) : null;
+        } else {
+            data = this.exchange(dev, serverIp, control.port, 'FTP', {...request, channel: 'data'});
+        }
+        if (!data || data.error) {
+            return fail('425 Can\'t open data connection.', 425);
+        }
+        return {success: data.code < 400, code: data.code, text: data.text, files: data.files, content: data.content};
+    }
+
+    /**
+     * An IMAP command on port 143.
+     *
+     * @param {string} clientDeviceId
+     * @param {string} serverIp
+     * @param {object} command {command: 'list'|'fetch'|'move', user, folder, index, target}
+     * @returns {{success: boolean, folders: Array<string>, messages: Array<object>}}
+     */
+    imap(clientDeviceId, serverIp, command) {
+        const dev = this.getDevice(clientDeviceId);
+        const res = dev?.poweredOn ? this.exchange(dev, serverIp, 143, 'IMAP', command) : null;
+        return {success: Boolean(res?.ok), folders: res?.folders || [], messages: res?.messages || []};
+    }
+
+    /**
+     * Load test of a web server (a subset of `ab -n requests -c concurrency url`).
+     *
+     * @param {string} clientDeviceId
+     * @param {string} url
+     * @param {number} requests
+     * @param {number} concurrency
+     * @returns {object}
+     */
+    loadTest(clientDeviceId, url, requests = 100, concurrency = 10) {
+        const [, host, path = '/'] = String(url).replace(/^https?:\/\//i, '').match(/^([^/]+)(\/.*)?$/) || [];
+        const first = host ? this.httpRequest(clientDeviceId, {host, path}) : null;
+        const total = Math.min(100000, Math.max(1, Math.floor(requests) || 1));
+        if (!first || !first.status) {
+            return {success: false, error: first?.error || 'Invalid URL', requests: total, completed: 0, failed: total, rps: 0};
+        }
+        const server = Array.from(this.devices.values())
+            .find((d) => Array.from(d.interfaces.values()).some((i) => i.ip === first.serverIp));
+        const result = queueLoad(capacityOf(this, server, path), total, Math.max(1, Math.floor(concurrency) || 1), first.rttMs);
+        const bad = first.status >= 400 ? total : result.failed;
+        return {success: true, error: null, requests: total, concurrency, status: first.status, ...result, failed: bad};
     }
 
     /**
@@ -2100,24 +2294,9 @@ export class NetworkSimulator {
             return {success: false, lease: null};
         }
 
-        const flowId = `dhcp-${clientDeviceId}-${this.now}`;
+        const flowId = `dhcp-${clientDeviceId}-${this.now}-${this.flowSeq}`;
         const inboxBefore = this.appInbox.length;
-        const discover = createUdpFrame({
-            srcMac: iface.mac,
-            dstMac: BROADCAST_MAC,
-            srcIp: '0.0.0.0',
-            dstIp: BROADCAST_IP,
-            srcPort: 68,
-            dstPort: 67,
-            payload: {
-                protocol: 'DHCP',
-                op: 'discover',
-                clientMac: iface.mac,
-                giaddr: null,
-            },
-            meta: {flowId, originDevice: dev.id, createdAt: this.now},
-        });
-        this.transmit(dev, iface, discover);
+        this.sendDhcpFromClient(dev, iface, flowId, {op: 'discover', xid: `0x${(++this.flowSeq).toString(16).padStart(8, '0')}`});
         this.runUntilIdle();
 
         const res = this.appInbox.slice(inboxBefore).find(
@@ -2132,24 +2311,27 @@ export class NetworkSimulator {
      * @param {string} clientDeviceId
      * @param {string} hostname
      * @param {string} [recordType='A']
+     * @param {string} [serverIp] server to ask instead of the configured one
      * @returns {{found: boolean, hostname: string, type: string, value: string|null}}
      */
-    dnsLookup(clientDeviceId, hostname, recordType = 'A') {
+    dnsLookup(clientDeviceId, hostname, recordType = 'A', serverIp = null) {
         const dev = this.getDevice(clientDeviceId);
-        if (!dev || !dev.poweredOn || !dev.dnsServer) {
-            return {found: false, hostname, type: recordType, value: null};
+        const server = serverIp || dev?.dnsServer;
+        const nothing = {found: false, hostname, type: recordType, value: null, answers: [], server: server || null};
+        if (!dev || !dev.poweredOn || !server) {
+            return nothing;
         }
-        const rt = dev.lookupRoute(dev.dnsServer, (d, i) => this.isLinkUp(d, i));
+        const rt = dev.lookupRoute(server, (d, i) => this.isLinkUp(d, i));
         if (!rt) {
-            return {found: false, hostname, type: recordType, value: null};
+            return nothing;
         }
         const outIface = dev.getInterface(rt.outIface);
-        const flowId = `dns-${clientDeviceId}-${hostname}-${this.now}`;
+        const flowId = `dns-${clientDeviceId}-${hostname}-${this.now}-${++this.flowSeq}`;
         const inboxBefore = this.appInbox.length;
         const query = createUdpFrame({
             srcMac: outIface.mac,
             srcIp: outIface.ip,
-            dstIp: dev.dnsServer,
+            dstIp: server,
             srcPort: this.ephemeralPortSeq++,
             dstPort: 53,
             payload: {
@@ -2167,9 +2349,10 @@ export class NetworkSimulator {
             (m) => m.protocol === 'DNS' && m.deviceId === clientDeviceId && m.flowId === flowId
         );
         if (!res) {
-            return {found: false, hostname, type: recordType, value: null};
+            return nothing;
         }
-        return {found: res.found, hostname: res.hostname, type: res.type, value: res.value};
+        return {found: res.found, hostname: res.hostname, type: res.type, value: res.value, answers: res.answers || [],
+            authoritative: Boolean(res.authoritative), cached: Boolean(res.cached), referral: res.referral || null, server};
     }
 
     /**
@@ -2181,54 +2364,59 @@ export class NetworkSimulator {
      * @returns {{success: boolean, status: number, body: string|null, serverIp: string|null, error: string|null}}
      */
     httpGet(clientDeviceId, hostOrIp, path = '/') {
+        return this.httpRequest(clientDeviceId, {host: hostOrIp, path});
+    }
+
+    /**
+     * An HTTP request over TCP, resolving a host name first.
+     *
+     * @param {string} clientDeviceId
+     * @param {object} wanted {host, path, method, headers, body}
+     * @returns {{success: boolean, status: number, statusText: string, body: ?string, headers: object, serverIp: ?string,
+     *     error: ?string, rttMs: number}}
+     */
+    httpRequest(clientDeviceId, wanted) {
+        const {host, path = '/', method = 'GET', headers = {}, body = null} = wanted;
+        const failure = (error, serverIp = null) => (
+            {success: false, status: 0, statusText: '', body: null, headers: {}, serverIp, error, rttMs: 0});
         const dev = this.getDevice(clientDeviceId);
         if (!dev || !dev.poweredOn) {
-            return {success: false, status: 0, body: null, serverIp: null, error: 'Client device offline'};
+            return failure('Client device offline');
         }
 
-        let targetIp = hostOrIp;
-        if (parseIPv4(hostOrIp) === null) {
-            const dnsRes = this.dnsLookup(clientDeviceId, hostOrIp, 'A');
+        let targetIp = host;
+        if (parseIPv4(host) === null) {
+            const dnsRes = this.dnsLookup(clientDeviceId, host, 'A');
             if (!dnsRes.found || !dnsRes.value) {
-                return {success: false, status: 0, body: null, serverIp: null, error: `DNS resolution failed for ${hostOrIp}`};
+                return failure(`DNS resolution failed for ${host}`);
             }
             targetIp = dnsRes.value;
         }
 
-        const rt = dev.lookupRoute(targetIp, (d, i) => this.isLinkUp(d, i));
-        if (!rt) {
-            return {success: false, status: 0, body: null, serverIp: targetIp, error: `No route to ${targetIp}`};
-        }
-        const outIface = dev.getInterface(rt.outIface);
-        const flowId = `http-${clientDeviceId}-${targetIp}-${this.now}`;
+        const request = {method: method.toUpperCase(), path, headers: {Host: host, ...headers}, body};
+        const flowId = `http-${clientDeviceId}-${targetIp}-${this.now}-${++this.flowSeq}`;
         const inboxBefore = this.appInbox.length;
-
-        const syn = createTcpFrame({
-            srcMac: outIface.mac,
-            srcIp: outIface.ip,
-            dstIp: targetIp,
-            srcPort: this.ephemeralPortSeq++,
-            dstPort: 80,
-            flags: ['SYN'],
-            seq: 1000,
-            payload: {protocol: 'TCP'},
-            meta: {flowId, originDevice: dev.id, createdAt: this.now, httpPath: path},
-        });
-        this.sendIPv4ViaRoute(dev, syn, rt);
+        const started = this.now;
+        if (!this.openTcp(dev, targetIp, 80, flowId, {request})) {
+            return failure(`No route to ${targetIp}`, targetIp);
+        }
         this.runUntilIdle();
 
         const res = this.appInbox.slice(inboxBefore).find(
             (m) => m.protocol === 'HTTP' && m.deviceId === clientDeviceId && m.flowId === flowId
         );
         if (!res) {
-            return {success: false, status: 0, body: null, serverIp: targetIp, error: 'Request timed out (blocked or unreachable)'};
+            return failure('Request timed out (blocked or unreachable)', targetIp);
         }
         return {
             success: res.status >= 200 && res.status < 400,
             status: res.status,
+            statusText: STATUS_TEXT[res.status] || '',
             body: res.body ?? null,
+            headers: res.headers || {},
             serverIp: targetIp,
             error: res.error ?? null,
+            rttMs: this.now - started,
         };
     }
 
