@@ -1,4 +1,4 @@
-# NetLab Network Simulator Filter (`filter_netlab`)
+# NetLab Viewer Filter (`filter_netlab`)
 
 [![Moodle Plugin CI](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml/badge.svg)](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml)
 ![Moodle 4.5 - 5.3](https://img.shields.io/badge/Moodle-4.5%20--%205.3-orange)

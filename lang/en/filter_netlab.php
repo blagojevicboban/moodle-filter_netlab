@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['filtername'] = 'NetLab Network Simulator';
-$string['pluginname'] = 'NetLab Network Simulator';
-$string['privacy:metadata'] = 'The NetLab Network Simulator filter does not store any personal data.';
+$string['filtername'] = 'NetLab Viewer';
+$string['pluginname'] = 'NetLab Viewer';
+$string['privacy:metadata'] = 'The NetLab Viewer filter does not store any personal data.';
 $string['ui_access'] = 'Access';
 $string['ui_access_vlan_id'] = 'Access VLAN ID';
 $string['ui_add_hub_to_canvas'] = 'Add Hub to canvas';

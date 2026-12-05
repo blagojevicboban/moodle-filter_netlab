@@ -117,7 +117,7 @@ Teaching computer networking traditionally requires either expensive physical ra
 
 ### 3.1. Installing and Enabling the Suite
 1. Install **`filter_netlab`** first, then **`tiny_netlab`** and **`qtype_netlab`** via **Site administration → Plugins → Install plugins**.
-2. Enable the filter under **Site administration → Plugins → Filters → Manage filters** (**NetLab Network Simulator → On**).
+2. Enable the filter under **Site administration → Plugins → Filters → Manage filters** (**NetLab Viewer → On**).
 
 ### 3.2. Embedding Labs with TinyMCE (`tiny_netlab`)
 1. Open any Moodle Page, Lesson, Book, or Assignment description.
