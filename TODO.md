@@ -29,13 +29,6 @@ Stavke označene **[dizajn]** traže odobrenje maintainera pre koda.
 
 Procena: **S** do 2 dana, **M** 3–5 dana, **L** više od nedelju dana.
 
-### N4: Virtualizacija (`0.7.0`, M) **[dizajn]**
-
-- Uređaj **Hipervizor** (host) u kome su VM-ovi; virtuelni svič i režimi mreže **NAT, bridged, host-only, internal**
-  kao u VirtualBox-u; učenik vidi koje VM-ove vidi LAN, a koje ne. Plan: „umrežavanje virtuelnih mašina“ i vežbe
-  servisa na serverskoj i klijentskoj VM.
-- Kontejneri samo kao poređenje (deljeno jezgro, port mapiranje); Docker vežbe su u ShellLab-u.
-
 ### N5: Mrežna bezbednost za ZIS (`0.8.0`, L) **[dizajn]**
 
 Dogovor iz `moodle-filter_cyberlab/TODO.md` C6: mrežni napadi i zaštita idu u NetLab jer ima uređaje, ACL, NAT i

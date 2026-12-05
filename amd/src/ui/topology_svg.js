@@ -76,6 +76,14 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'hypervisor') {
+        g.appendChild(svgEl('rect', {x: -26, y: -20, width: 52, height: 40, rx: 5, fill: '#4338ca', stroke: '#0f172a',
+            'stroke-width': 1.8}));
+        [[-19, -13], [3, -13], [-19, 3], [3, 3]].forEach(([x, y]) => g.appendChild(svgEl('rect', {x, y, width: 16, height: 11,
+            rx: 2, fill: '#c7d2fe'})));
+        return g;
+    }
+
     if (type === 'switch' || type === 'l3switch' || type === 'hub') {
         const fill = type === 'l3switch' ? '#0f766e' : (type === 'hub' ? '#64748b' : '#0284c7');
         g.appendChild(svgEl('rect', {x: -26, y: -15, width: 52, height: 30, rx: 5, fill, stroke: '#0f172a', 'stroke-width': 1.8}));
@@ -377,10 +385,10 @@ export class TopologyCanvas {
             const up = ifA && ifB && sim.isLinkUp(devA, ifA);
 
             const g = svgEl('g', {class: 'netlab-link', 'data-link-id': link.id});
-            if (link.cable === 'wireless') {
+            if (link.cable === 'wireless' || link.cable === 'virtual') {
                 const line = svgEl('line', {
                     x1: devA.x, y1: devA.y, x2: devB.x, y2: devB.y,
-                    stroke: '#0284c7', 'stroke-width': 2, 'stroke-dasharray': '4,5',
+                    stroke: link.cable === 'virtual' ? '#6366f1' : '#0284c7', 'stroke-width': 2, 'stroke-dasharray': '4,5',
                     class: 'netlab-link-line',
                 });
                 g.appendChild(line);
@@ -445,12 +453,13 @@ export class TopologyCanvas {
             g.appendChild(buildDeviceIcon(dev.type));
 
             const label = svgEl('text', {x: 0, y: 34, 'text-anchor': 'middle', class: 'netlab-device-label'});
-            label.textContent = dev.hostname;
+            const guest = dev.vm ? ` [${dev.vm.kind === 'container' ? 'CT' : 'VM'} ${dev.vm.mode}]` : '';
+            label.textContent = `${dev.hostname}${guest}`;
             g.appendChild(label);
 
             // Show primary IP underneath host/server devices for quick readability.
             const firstIp = Array.from(dev.interfaces.values()).find((i) => i.ip)?.ip;
-            if (firstIp && dev.isHost()) {
+            if (firstIp && (dev.isHost() || dev.type === 'hypervisor')) {
                 const ipTxt = svgEl('text', {x: 0, y: 47, 'text-anchor': 'middle', class: 'netlab-device-ip'});
                 ipTxt.textContent = firstIp;
                 g.appendChild(ipTxt);

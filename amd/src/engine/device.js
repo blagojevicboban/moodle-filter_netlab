@@ -38,6 +38,7 @@ import {
     parseIPv6,
     parseIPv6CIDR,
 } from './ipv6';
+import {hypervisorPorts} from './virtualization';
 
 export const DEVICE_TYPES = Object.freeze({
     PC: 'pc',
@@ -51,6 +52,7 @@ export const DEVICE_TYPES = Object.freeze({
     SNIFFER: 'sniffer',
     ROUTER: 'router',
     CLOUD: 'cloud',
+    HYPERVISOR: 'hypervisor',
 });
 
 export const CABLE_TYPES = Object.freeze({
@@ -60,6 +62,7 @@ export const CABLE_TYPES = Object.freeze({
     SERIAL: 'serial',
     CONSOLE: 'console',
     WIRELESS: 'wireless',
+    VIRTUAL: 'virtual',
 });
 
 export const ADMIN_DISTANCE = Object.freeze({
@@ -163,6 +166,7 @@ export const DEVICE_MODELS = Object.freeze({
 });
 
 const DEFAULT_PORTS = {
+    hypervisor: hypervisorPorts(),
     pc: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
     laptop: [
         {name: 'FastEthernet0', speed: 100, media: 'copper'},
@@ -507,7 +511,9 @@ export class Device {
         this.dnsServer = opts.dnsServer || null;
         this.ipRouting = opts.ipRouting !== undefined
             ? Boolean(opts.ipRouting)
-            : (this.type === DEVICE_TYPES.ROUTER || this.type === DEVICE_TYPES.CLOUD);
+            : [DEVICE_TYPES.ROUTER, DEVICE_TYPES.CLOUD, DEVICE_TYPES.HYPERVISOR].includes(this.type);
+        /** @type {object|null} Settings of a virtual machine or container: {host, mode, network, kind, forwards}. */
+        this.vm = opts.vm ? JSON.parse(JSON.stringify(opts.vm)) : null;
 
         // Interfaces.
         this.interfaces = new Map();
@@ -860,6 +866,7 @@ export class Device {
     isSwitch() {
         return this.type === DEVICE_TYPES.SWITCH
             || this.type === DEVICE_TYPES.L3SWITCH
+            || this.type === DEVICE_TYPES.HYPERVISOR
             || this.type === DEVICE_TYPES.AP;
     }
 
@@ -947,7 +954,7 @@ export class Device {
         }
 
         // 2. Host default gateway acts as a 0.0.0.0/0 static route.
-        if (this.isHost() && this.defaultGateway) {
+        if ((this.isHost() || this.type === DEVICE_TYPES.HYPERVISOR) && this.defaultGateway) {
             routes.push({
                 type: 'S*',
                 network: '0.0.0.0',
@@ -1477,7 +1484,15 @@ export class Device {
             out.acls = Array.from(this.acls.values());
         }
         if (this.nat) {
-            out.nat = {...this.nat};
+            // Rules of a hypervisor are rebuilt from its guests.
+            const own = (list) => (list || []).filter((r) => !r.auto);
+            const nat = {...this.nat, staticRules: own(this.nat.staticRules), overloadRules: own(this.nat.overloadRules)};
+            if (this.type !== DEVICE_TYPES.HYPERVISOR || nat.staticRules.length || nat.overloadRules.length) {
+                out.nat = nat;
+            }
+        }
+        if (this.vm) {
+            out.vm = JSON.parse(JSON.stringify(this.vm));
         }
         if (this.dhcp) {
             out.dhcp = {...this.dhcp};

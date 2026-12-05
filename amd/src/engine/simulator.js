@@ -23,6 +23,7 @@
  */
 
 /* eslint-disable complexity */
+import {convergeVirtualization, isolationReason} from './virtualization';
 import {effectiveCable, linkFault} from './cabling';
 import {BROADCAST_IP, BROADCAST_MAC, parseIPv4} from './ip';
 import {formatIPv6, parseIPv6} from './ipv6';
@@ -289,6 +290,7 @@ export class NetworkSimulator {
      */
     converge() {
         this.convergeWireless();
+        convergeVirtualization(this);
         convergeBpduGuard(this);
         const stp = convergeStp(this);
         convergeOspf(this);
@@ -424,7 +426,7 @@ export class NetworkSimulator {
         if (linkFault(link)) {
             return false;
         }
-        if (this.settings.strictCabling) {
+        if (this.settings.strictCabling && link.cable !== CABLE_TYPES.VIRTUAL) {
             const check = validateCable(device, iface, peerDev, peerIface, effectiveCable(link));
             if (!check.valid) {
                 return false;
@@ -751,7 +753,7 @@ export class NetworkSimulator {
         }
 
         // 4. L3 Switch SVI interception (e.g. Vlan10).
-        if (sw.type === DEVICE_TYPES.L3SWITCH && sw.ipRouting) {
+        if ((sw.type === DEVICE_TYPES.L3SWITCH || sw.type === DEVICE_TYPES.HYPERVISOR) && sw.ipRouting) {
             const svi = sw.getInterface(`Vlan${vlan}`);
             if (svi && svi.adminUp) {
                 if (frame.l2.dstMac === svi.mac) {
@@ -1064,6 +1066,12 @@ export class NetworkSimulator {
         }
 
         const outIface = dev.getInterface(routeRes.outIface);
+        const isolated = isolationReason(dev, inIface, outIface, Boolean(revNat));
+        if (isolated) {
+            this.recordTrace({action: 'drop', deviceId: dev.id, iface: inIface.name, packetId: working.id,
+                protocol: working.payload?.protocol || 'IPv4', reason: isolated, frame: cloneFrame(working)});
+            return;
+        }
         working.l3.ttl = nextTtl;
 
         // 8. Forward NAT (inside -> outside).
@@ -2384,11 +2392,12 @@ export class NetworkSimulator {
             return failure('Client device offline');
         }
 
-        let targetIp = host;
-        if (parseIPv4(host) === null) {
-            const dnsRes = this.dnsLookup(clientDeviceId, host, 'A');
+        const [name, port = '80'] = String(host).split(':');
+        let targetIp = name;
+        if (parseIPv4(name) === null) {
+            const dnsRes = this.dnsLookup(clientDeviceId, name, 'A');
             if (!dnsRes.found || !dnsRes.value) {
-                return failure(`DNS resolution failed for ${host}`);
+                return failure(`DNS resolution failed for ${name}`);
             }
             targetIp = dnsRes.value;
         }
@@ -2397,7 +2406,7 @@ export class NetworkSimulator {
         const flowId = `http-${clientDeviceId}-${targetIp}-${this.now}-${++this.flowSeq}`;
         const inboxBefore = this.appInbox.length;
         const started = this.now;
-        if (!this.openTcp(dev, targetIp, 80, flowId, {request})) {
+        if (!this.openTcp(dev, targetIp, Number(port), flowId, {request})) {
             return failure(`No route to ${targetIp}`, targetIp);
         }
         this.runUntilIdle();
@@ -2627,7 +2636,7 @@ export class NetworkSimulator {
             ...(this.notes.length > 0 ? {notes: this.notes.map((n) => ({...n}))} : {}),
             devices: Array.from(this.devices.values()).map((d) => d.toJSON()),
             links: Array.from(this.links.values())
-                .filter((l) => l.cable !== CABLE_TYPES.WIRELESS)
+                .filter((l) => l.cable !== CABLE_TYPES.WIRELESS && l.cable !== CABLE_TYPES.VIRTUAL)
                 .map((l) => ({
                     id: l.id,
                     from: `${l.a.deviceId}:${l.a.iface}`,

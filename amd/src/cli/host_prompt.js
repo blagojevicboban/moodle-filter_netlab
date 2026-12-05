@@ -24,6 +24,7 @@
 
 /* eslint-disable complexity */
 import {parseIPv4} from '../engine/ip';
+import {guestsOf} from '../engine/virtualization';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -76,6 +77,28 @@ function parseCurl(args) {
         host: slash < 0 ? url : url.slice(0, slash),
         path: plain[1] || (slash < 0 ? '/' : url.slice(slash)),
     };
+}
+
+/**
+ * The virtual machines or containers of a hypervisor.
+ *
+ * @param {object} sim
+ * @param {object} dev
+ * @param {boolean} containers
+ * @returns {string}
+ */
+function listGuests(sim, dev, containers) {
+    if (dev.type !== 'hypervisor') {
+        return 'This computer runs no hypervisor.';
+    }
+    const rows = guestsOf(sim, dev).filter((g) => (g.vm.kind === 'container') === containers).map((g) => {
+        const ip = Array.from(g.interfaces.values()).find((i) => i.ip)?.ip || '-';
+        const ports = (g.vm.forwards || []).map((f) => `0.0.0.0:${f.hostPort}->${f.port}/tcp`).join(', ');
+        const state = g.poweredOn && dev.poweredOn ? 'running' : 'poweroff';
+        const where = g.vm.mode === 'internal' ? `intnet ${g.vm.network || 'intnet'}` : g.vm.mode;
+        return `${g.hostname.padEnd(12)} ${state.padEnd(9)} ${where.padEnd(14)} ${ip.padEnd(15)} ${ports}`.trim();
+    });
+    return rows.length ? rows.join('\n') : `No ${containers ? 'containers' : 'virtual machines'} on this computer.`;
 }
 
 /**
@@ -171,6 +194,12 @@ export class HostPromptSession {
             case 'dnslog':
                 return this.device.dnsLog.map((q) => `${q.time}ms ${q.client} ${q.type} ${q.name} -> ${q.result}`).join('\n')
                     || 'The query log is empty.';
+
+            case 'vms':
+                return listGuests(this.sim, this.device, false);
+
+            case 'docker':
+                return tokens[1] === 'ps' ? listGuests(this.sim, this.device, true) : 'Usage: docker ps';
 
             case 'dhcplog':
                 return this.device.dhcpLog.map((l) => `${l.time}ms ${l.text}`).join('\n') || 'The DHCP log is empty.';
