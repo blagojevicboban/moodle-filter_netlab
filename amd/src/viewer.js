@@ -24,11 +24,47 @@
 
 import {NetLabWorkspace} from './ui/workspace';
 import {load} from 'filter_netlab/langload';
+import {attach} from './classlive';
+
+/**
+ * What the class view and follow the teacher need of one topology (see classlive.js).
+ *
+ * @param {NetLabWorkspace} workspace
+ * @param {boolean} editable
+ * @returns {object} the adapter
+ */
+function adapterFor(workspace, editable) {
+    const listeners = [];
+    const state = () => JSON.stringify(workspace.getTopologyJSON());
+    let last = state();
+    workspace.options.onChange = () => {
+        const now = state();
+        if (now !== last) {
+            last = now;
+            listeners.forEach((callback) => callback());
+        }
+    };
+    return {
+        root: workspace.root,
+        editable,
+        original: last,
+        getState: state,
+        setState: (json) => {
+            workspace.loadTopology(JSON.parse(json));
+            last = state();
+        },
+        onChange: (callback) => listeners.push(callback),
+        mount: (element, json) => new NetLabWorkspace(element, {topology: JSON.parse(json), readOnly: true,
+            showPresets: false}),
+    };
+}
 
 /**
  * Initialize all unmounted NetLab simulator widgets in the document.
+ *
+ * @param {object} [work] the class view and follow the teacher: {contextid, share, view, broadcast, follow}
  */
-export async function init() {
+export async function init(work = {}) {
     await load();
     const nodes = document.querySelectorAll('[data-netlab]:not([data-netlab-mounted])');
     for (const node of nodes) {
@@ -53,6 +89,10 @@ export async function init() {
         const showPresets = node.dataset.showPresets !== '0';
 
         // Mount interactive simulator.
-        new NetLabWorkspace(node, {topology, preset, readOnly, showPresets});
+        const workspace = new NetLabWorkspace(node, {topology, preset, readOnly, showPresets});
+        // An exercise (a topology or a fixed preset) gets the class view and follow the teacher.
+        if (work && work.contextid && (topology || node.dataset.preset)) {
+            attach({adapter: adapterFor(workspace, !readOnly), work}).catch(() => null);
+        }
     }
 }
