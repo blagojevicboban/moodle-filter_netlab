@@ -587,3 +587,14 @@ html.netlab-noscroll body {
     color: #b91c1c;
     font-size: 12px;
 }
+
+/* Colour themes (filter_netlab/theme): dark and high contrast turn the colours of the workspace round. */
+.netlab-workspace[data-labtheme="vs-dark"] {
+    background-color: #fff;
+    filter: invert(0.92) hue-rotate(180deg);
+}
+
+.netlab-workspace[data-labtheme="hc-black"] {
+    background-color: #fff;
+    filter: invert(1) hue-rotate(180deg) contrast(1.5);
+}

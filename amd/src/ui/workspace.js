@@ -33,6 +33,7 @@ import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
 import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
 import {fullscreenButton} from '../fullscreen';
+import {themeButton} from '../theme';
 import {buildSubnetPanel} from './subnet_panel';
 import {buildCablePanel} from './cable_panel';
 import {renderServices} from './services_panel';
@@ -695,6 +696,12 @@ export class NetLabWorkspace {
             this.fullscreenBtn = fullscreenButton({root: this.root, label: str('ui_fullscreen'),
                 exitLabel: str('ui_exitfullscreen'), className: 'netlab-btn'});
         }
+        if (!this.themeBtn) {
+            this.themeBtn = themeButton({root: this.root, label: str('ui_toggletheme'),
+                names: {'vs': str('ui_theme_light'), 'vs-dark': str('ui_theme_dark'), 'hc-black': str('ui_theme_contrast')},
+                className: 'netlab-btn'});
+        }
+        this.toolbarEl.appendChild(this.themeBtn);
         this.toolbarEl.appendChild(this.fullscreenBtn);
     }
 
