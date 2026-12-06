@@ -1,5 +1,8 @@
 # Changelog — filter_netlab
 
+## 0.5.2 - 2026-12-06 (stable)
+- Colour theme button in the workspace toolbar: switch between light, dark and high contrast modes. The choice is saved in the browser under `codelab_theme` and shared across all lab plugins.
+
 ## 0.5.1 - 2026-12-05 (stable)
 - The toolbar button that adds the attacker computer reads + Attacker, in all three languages, instead of + Kali. A newly added attacker gets the id ATT1, ATT2, ...; the KALI devices of the existing security presets keep their id.
 
