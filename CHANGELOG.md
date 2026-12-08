@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.6.1 - 2026-12-09 (stable)
+
+- Colour theme follows the colour mode of Moodle (Moodle 5.3 and later) until the student picks a theme with the button; older Moodle stays light. The own choice, saved under codelab_theme, always wins. Inside the workspace Bootstrap stays light, so the dark theme is not inverted twice.
+
 ## 0.6.0 - 2026-12-07 (stable)
 
 - Class view: the teacher opens a list of the copies of the exercise the students changed, shows one large and can hide the names. Students' own copies are kept on the server, so they continue on another device, and Restore original brings back the starting state.
