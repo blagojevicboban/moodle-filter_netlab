@@ -21,11 +21,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {str} from './strings';
+
 /* eslint-disable camelcase, max-len, quote-props */
 export const NETLAB_PRESETS = {
     basic_lan: {
-        title: '1. Osnovni LAN (Switch + 3 PC)',
-        description: 'Učenje MAC adresa, ARP broadcast i unicast prosleđivanje na L2 sviču.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -45,8 +45,6 @@ export const NETLAB_PRESETS = {
     },
 
     router_on_a_stick: {
-        title: '2. VLAN + Router-on-a-Stick (Inter-VLAN)',
-        description: 'VLAN 10 (Učenici) i VLAN 20 (Nastavnici) preko 802.1Q trunka do rutera R1.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -92,8 +90,6 @@ export const NETLAB_PRESETS = {
     },
 
     stp_triangle: {
-        title: '3. STP (802.1D) — Zaštita od L2 petlje',
-        description: 'Tri sviča u trouglu: SW1 je Root Bridge (prio 4096), jedan redundantni port je blokiran (narandžasti LED).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -116,8 +112,6 @@ export const NETLAB_PRESETS = {
     },
 
     ospf_triangle: {
-        title: '4. OSPFv2 dinamičko rutiranje (3 rutera)',
-        description: 'OSPF bira bržu Gigabit putanju R1→R2→R3 umesto sporog Serial linka R1→R3.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -183,8 +177,6 @@ export const NETLAB_PRESETS = {
     },
 
     dhcp_dns_http_acl: {
-        title: '5. DHCP Relay + DNS + HTTP Web Server + ACL',
-        description: 'PC1 dobija IP preko DHCP Relay-a, zatim otvara http://www.tsp.edu.rs u Web Browseru.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -222,8 +214,6 @@ export const NETLAB_PRESETS = {
     },
 
     troubleshooting_lab: {
-        title: '6. Troubleshooting: Popravi pokvarenu mrežu!',
-        description: 'PC1 ne može da pinguje PC2. Pronađi dva kvara (ugašen interfejs na R1 i pogrešan gateway na PC2).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -247,8 +237,6 @@ export const NETLAB_PRESETS = {
     },
 
     static_routing: {
-        title: '7. Statičko rutiranje (2 rutera, 3 mreže)',
-        description: 'PC1 i PC2 komuniciraju preko dva rutera (R1 i R2) pomoću statičkih ruta. Probaj tracert 10.0.2.10!',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -286,8 +274,6 @@ export const NETLAB_PRESETS = {
     },
 
     vlsm_three_subnets: {
-        title: '8. VLSM podmrežavanje (192.168.10.0/24 → /26, /27, /30)',
-        description: 'Tri podmreže bez preklapanja iz bloka 192.168.10.0/24: 60 hostova (/26), 25 hostova (/27) i P2P link (/30).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -325,8 +311,6 @@ export const NETLAB_PRESETS = {
     },
 
     vlan_trunk_two_switches: {
-        title: '9. VLAN + 802.1Q Trunk (2 sviča, izolacija)',
-        description: 'PC1 (VLAN 10) pinguje PC2 (VLAN 10) preko 802.1Q trunka, ali ne može da pinguje PC3 (VLAN 20).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -366,8 +350,6 @@ export const NETLAB_PRESETS = {
     },
 
     l3_switch_svi: {
-        title: '10. L3 Switch — Inter-VLAN rutiranje (SVI)',
-        description: 'Višeslojni svič (L3SW) rutira direktno između VLAN 10 i VLAN 20 preko Vlan10 i Vlan20 SVI interfejsa.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -398,8 +380,6 @@ export const NETLAB_PRESETS = {
     },
 
     nat_pat_isp: {
-        title: '11. NAT / PAT Overload ka ISP ruteru',
-        description: 'Privatni PC1 (192.168.1.10) izlazi ka ISP-u (203.0.113.2) preko PAT translacije na R1. Proveri: show ip nat translations.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -434,8 +414,6 @@ export const NETLAB_PRESETS = {
     },
 
     extended_acl_http: {
-        title: '12. Proširena ACL — Blokada HTTP-a, dozvola Ping-a',
-        description: 'ACL 100 na R1 Gi0/0 blokira TCP/80 ka Web serveru (10.0.2.50), ali dozvoljava ICMP. Proveri: show access-lists.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -472,8 +450,6 @@ export const NETLAB_PRESETS = {
     },
 
     ipv6_dual_stack: {
-        title: '13. IPv6 Dual-Stack + NDP + EUI-64',
-        description: 'IPv6 mreže 2001:db8:1::/64 i 2001:db8:2::/64 preko rutera R1. Probaj u PC1 Desktopu: ping 2001:db8:2::10.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -500,8 +476,6 @@ export const NETLAB_PRESETS = {
     },
 
     troubleshooting_vlan: {
-        title: '14. Troubleshooting 2: Pogrešan VLAN i ugašen trunk',
-        description: 'PC1 i PC2 treba da budu u VLAN 10, ali ping ne prolazi. Proveri VLAN na SW2 Fa0/1 i status trunka SW2 Gi0/1!',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -535,8 +509,6 @@ export const NETLAB_PRESETS = {
     },
 
     wifi_wpa2_dhcp: {
-        title: '15. Wi-Fi (WPA2-PSK) + DHCP + Web Server',
-        description: 'Laptop i Smartphone se povezuju na AP (SSID: School-WiFi, WPA2: netlab123), dobijaju IP preko DHCP-a i pristupaju serveru.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -561,8 +533,6 @@ export const NETLAB_PRESETS = {
     },
 
     hsrp_failover: {
-        title: '16. HSRP — Redundansa Default Gateway-a (Active/Standby)',
-        description: 'R1 (prio 120, Active) i R2 (prio 100, Standby) dele virtuelni gateway 192.168.1.254. Isključi napajanje R1 (⏻ OFF) i probaj ping!',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -599,8 +569,6 @@ export const NETLAB_PRESETS = {
     },
 
     etherchannel_lacp: {
-        title: '17. EtherChannel (LACP) — Agregacija paralelnih linkova',
-        description: 'Dva Gigabit linka između SW1 i SW2 grupisana su u Port-channel 1 (oba LED-a su zelena, STP ne blokira drugi kabl).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -633,8 +601,6 @@ export const NETLAB_PRESETS = {
     },
 
     port_security_ssh: {
-        title: '18. Port Security + SSH daljinsko upravljanje',
-        description: 'SW1 Fa0/1 ima Port Security (max 1, sticky), a R1 ima uključen SSH (admin / netlab2026). Probaj u PC1 Desktopu: ssh admin@10.99.0.1 netlab2026.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -662,8 +628,6 @@ export const NETLAB_PRESETS = {
     },
 
     ripv2_chain: {
-        title: '19. RIPv2 dinamičko rutiranje (Hop Count)',
-        description: 'Tri rutera razmenjuju rute pomoću RIPv2 (AD 120, metrika = broj skokova). Proveri: show ip route.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -706,8 +670,6 @@ export const NETLAB_PRESETS = {
     },
 
     ebgp_two_as: {
-        title: '20. eBGP između dva autonomna sistema (AS 65001 ↔ AS 65002)',
-        description: 'Granični ruteri R1 (AS 65001) i ISP (AS 65002) razmenjuju prefikse preko eBGP-a. Proveri: show ip bgp.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -744,8 +706,6 @@ export const NETLAB_PRESETS = {
     },
 
     gre_tunnel_isp: {
-        title: '21. GRE Tunel (Site-to-Site preko javnog ISP-a)',
-        description: 'Privatne mreže 10.1.0.0/24 i 10.2.0.0/24 komuniciraju kroz GRE Tunnel0 preko ISP-a koji uopšte nema rute za 10.x.x.x!',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -795,8 +755,6 @@ export const NETLAB_PRESETS = {
     },
 
     syslog_tftp_mail_sniffer: {
-        title: '22. Packet Sniffer + Syslog + TFTP + Email (SMTP/POP3)',
-        description: 'Inline Sniffer hvata sve pakete na linku! Na R1 probaj copy run tftp 10.50.0.50 r1.cfg, a na PC1 mail send/inbox.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -830,8 +788,6 @@ export const NETLAB_PRESETS = {
     },
 
     eigrp_triangle: {
-        title: '23. EIGRP dinamičko rutiranje (AS 100)',
-        description: 'Tri rutera razmenjuju rute pomoću EIGRP-a (AD 90, AS 100). Proveri: show ip eigrp neighbors i show ip route (oznaka D).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -877,8 +833,6 @@ export const NETLAB_PRESETS = {
     },
 
     standard_acl: {
-        title: '24. Standardna ACL — samo administrator ide na server',
-        description: 'Standardna ACL 10 na izlazu R1 Gi0/1 propušta samo PC1 (192.168.1.10) ka serveru; PC2 je blokiran. Proveri: show access-lists.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -914,8 +868,6 @@ export const NETLAB_PRESETS = {
     },
 
     static_nat_dmz: {
-        title: '25. Statički NAT — veb server iza rutera',
-        description: 'Server 192.168.1.50 je spolja vidljiv kao 203.0.113.10 (statički NAT). Sa EXT računara probaj ping i HTTP na 203.0.113.10. Proveri: show ip nat translations.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -951,8 +903,6 @@ export const NETLAB_PRESETS = {
     },
 
     cdp_lldp_discovery: {
-        title: '26. CDP i LLDP — otkrivanje suseda',
-        description: 'Uređaji sami saznaju susede, bez podešavanja. Na SW1 probaj: show cdp neighbors i show lldp neighbors (vidi R1, R2 i SW2).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -980,8 +930,6 @@ export const NETLAB_PRESETS = {
     },
 
     ospfv3_ipv6: {
-        title: '27. IPv6 rutiranje — OSPFv3 i SLAAC',
-        description: 'R1 i R2 razmenjuju IPv6 prefikse preko OSPFv3; PC1 sam dobija adresu (SLAAC). Proveri: show ipv6 route i ping 2001:db8:2::10 sa PC1.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1019,8 +967,6 @@ export const NETLAB_PRESETS = {
     },
 
     inter_vlan_traditional: {
-        title: '28. Klasično inter-VLAN rutiranje (jedan kabl po VLAN-u)',
-        description: 'Svaki VLAN ima svoj kabl do rutera: Gi0/0 za VLAN 10, Gi0/1 za VLAN 20. Uporedi sa router-on-a-stick: ovde nema trunka ni podinterfejsa.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1059,8 +1005,6 @@ export const NETLAB_PRESETS = {
     },
 
     vrrp_failover: {
-        title: '29. VRRP — redundantni gateway (Master/Backup)',
-        description: 'R1 (prioritet 150, Master) i R2 (prioritet 100, Backup) dele virtuelni gateway 192.168.1.254. Isključi napajanje R1 i probaj ping; proveri show vrrp.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1097,8 +1041,6 @@ export const NETLAB_PRESETS = {
     },
 
     capstone_school: {
-        title: '30. Projekat: mala škola (VLAN + DHCP + NAT + ACL)',
-        description: 'Ruter R1 povezuje VLAN 10 (učenici), VLAN 20 (nastavnici) i VLAN 30 (server) i izlazi ka ISP-u preko PAT-a. Učenici ne smeju do nastavnika (ACL 110 na izlazu Gi0/0.20; pošto ACL nema stanje, ne prolaze ni odgovori). Klijenti uzimaju adrese preko DHCP-a.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1170,8 +1112,6 @@ export const NETLAB_PRESETS = {
         },
     },
     tcp_handshake: {
-        title: 'TCP: trostruko rukovanje (SYN, SYN-ACK, ACK)',
-        description: 'Uključi Simulation mode i pošalji HTTP PDU sa PC1 na SRV: u listi događaja prate se SYN, SYN-ACK i ACK sa brojevima sekvenci i portovima.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1188,8 +1128,6 @@ export const NETLAB_PRESETS = {
         },
     },
     udp_dns: {
-        title: 'UDP: DNS upit bez rukovanja',
-        description: 'U Simulation mode-u pošalji DNS PDU sa PC1 za www.skola.rs: jedan UDP upit i jedan odgovor, bez rukovanja. Uporedi sa HTTP PDU (TCP).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1206,8 +1144,6 @@ export const NETLAB_PRESETS = {
         },
     },
     subnet_fixed: {
-        title: 'Podmrežavanje: fiksna maska (/26)',
-        description: 'Blok 192.168.50.0/24 podeli na jednake podmreže /26: dodeli adrese interfejsima R1 g0/0 i g0/1 i računarima PC1 i PC2 (sa gateway-em) tako da se vide.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1224,8 +1160,6 @@ export const NETLAB_PRESETS = {
         },
     },
     subnet_vlsm_personal: {
-        title: 'Podmrežavanje: VLSM plan (3 LAN-a)',
-        description: 'Blok 10.20.0.0/22 podeli VLSM-om: LAN A 200 hostova (R1 g0/0, PC1), LAN B 100 (R1 g0/1, PC2), LAN C 50 (R1 g0/2, PC3). Ne rasipaj adrese. U pitanju tipa NetLab blok i brojevi mogu biti lični za svakog učenika.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false, hideCalculator: true},
@@ -1244,8 +1178,6 @@ export const NETLAB_PRESETS = {
         },
     },
     ipv4_classes: {
-        title: 'IPv4 klase adresa A, B i C',
-        description: 'Dodeli parovima računara privatne adrese klase A, B i C sa podrazumevanom maskom tako da se računari istog para vide.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false, hideCalculator: true},
@@ -1270,8 +1202,6 @@ export const NETLAB_PRESETS = {
         },
     },
     public_private_nat: {
-        title: 'Javne i privatne adrese: zašto treba NAT',
-        description: 'PC1 i PC2 imaju privatne adrese i ne mogu do ISP-a (203.0.113.2), jer ISP nema rutu ka privatnim mrežama. Podesi PAT na R1 (inside Gi0/0, outside Gi0/1).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1292,8 +1222,6 @@ export const NETLAB_PRESETS = {
         },
     },
     cable_straight: {
-        title: 'Izrada kabla: pravi (T568B)',
-        description: 'Otvori Kablovi, rasporedi žice na oba kraja po T568B i proveri kabl testerom. PC1 mora da pinguje PC2.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1310,8 +1238,6 @@ export const NETLAB_PRESETS = {
         },
     },
     cable_crossover: {
-        title: 'Izrada kabla: ukršteni (T568A / T568B)',
-        description: 'Dva računara su spojena direktno: napravi ukršteni kabl (jedan kraj T568A, drugi T568B).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: true},
@@ -1326,8 +1252,6 @@ export const NETLAB_PRESETS = {
         },
     },
     cable_troubleshoot: {
-        title: 'Tester kabla: pronađi neispravan kabl',
-        description: 'PC1 ne vidi PC2 i PC3. Testerom ispitaj oba kabla (otvoren, kratak spoj, zamenjen par) i ispravi ih.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1346,8 +1270,6 @@ export const NETLAB_PRESETS = {
         },
     },
     cable_choice: {
-        title: 'Izbor kabla: dužina i smetnje',
-        description: 'SW1-SW2 je 400 m između zgrada, a PC2 je 60 m od sviča pored elektromotora. Izaberi kategoriju kablova (Kablovi) tako da veze rade i budu otporne na smetnje.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1366,8 +1288,6 @@ export const NETLAB_PRESETS = {
         },
     },
     topology_bus: {
-        title: 'Topologija: magistrala',
-        description: 'Zajednički medijum predstavljen hub-ovima u nizu: svaki okvir stiže do svih. Obriši vezu između dva hub-a i proveri ko još koga vidi.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1390,8 +1310,6 @@ export const NETLAB_PRESETS = {
         },
     },
     topology_ring: {
-        title: 'Topologija: prsten',
-        description: 'Četiri sviča u prstenu; STP blokira jednu vezu. Obriši bilo koju vezu u prstenu, klikni Konvergencija i proveri ping.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1419,8 +1337,6 @@ export const NETLAB_PRESETS = {
         },
     },
     topology_star: {
-        title: 'Topologija: zvezda',
-        description: 'Svi računari na jednom sviču. Šta se dešava kad otkaže jedan kabl, a šta kad se svič ugasi?',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1441,8 +1357,6 @@ export const NETLAB_PRESETS = {
         },
     },
     topology_extended_star: {
-        title: 'Topologija: proširena zvezda',
-        description: 'Centralni svič povezuje svičeve po učionicama. Fizička topologija je proširena zvezda; logička je jedna mreža (jedan broadcast domen).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1467,8 +1381,6 @@ export const NETLAB_PRESETS = {
         },
     },
     topology_mesh: {
-        title: 'Topologija: potpuna mreža (mesh)',
-        description: 'Svaki svič je povezan sa svakim. Obriši dve veze, klikni Konvergencija i proveri da li komunikacija i dalje radi.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1498,8 +1410,6 @@ export const NETLAB_PRESETS = {
         },
     },
     dns_hierarchy: {
-        title: 'DNS hijerarhija: root, .rs, skola.rs',
-        description: 'RESOLVER pita redom ROOT, TLD-RS i NS-SKOLA (iterativni upiti). Na PC1: nslookup www.skola.rs, pa ponovo (keš). Prati upite u Simulation mode-u i dnevnike (Servisi).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1522,8 +1432,6 @@ export const NETLAB_PRESETS = {
         },
     },
     dns_mail_mx: {
-        title: 'DNS MX zapis i pošta',
-        description: 'Dodaj na SRV (Servisi, DNS) zapis: skola.rs MX 10 mail.skola.rs. Zatim na PC1: mail send mx ana@skola.rs Zdravo i mail imap 192.168.1.100 ana@skola.rs.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1540,8 +1448,6 @@ export const NETLAB_PRESETS = {
         },
     },
     troubleshooting_dns: {
-        title: 'Dijagnostika DNS-a: pogrešan zapis',
-        description: 'Sajt www.skola.rs se ne otvara, a http://192.168.1.100 radi. Pronađi grešku (nslookup, dnslog) i ispravi zapis.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1558,8 +1464,6 @@ export const NETLAB_PRESETS = {
         },
     },
     dhcp_dora: {
-        title: 'DHCP: DORA poruke i rezervacija',
-        description: 'U Simulation mode-u pošalji DHCP PDU sa PC1 i pogledaj Discover, Offer, Request, Ack. Zatim na SRV rezerviši 192.168.1.200 za MAC 02:00:5e:aa:bb:02 (PC2).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1578,8 +1482,6 @@ export const NETLAB_PRESETS = {
         },
     },
     troubleshooting_dhcp: {
-        title: 'Dijagnostika DHCP-a: relay, opseg i gateway',
-        description: 'PC1 i PC2 ne dobijaju ispravne adrese. Na ruteru fali ip helper-address, a opseg ima pogrešan gateway i premalo adresa.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1600,8 +1502,6 @@ export const NETLAB_PRESETS = {
         },
     },
     http_vhosts: {
-        title: 'Veb server: virtuelni hostovi i dnevnik pristupa',
-        description: 'Dodaj virtuelni host blog.skola.rs sa DocumentRoot /var/www/blog. Probaj curl -i http://www.skola.rs/staro i curl -i http://www.skola.rs/admin, pa pročitaj accesslog na SRV.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1618,8 +1518,6 @@ export const NETLAB_PRESETS = {
         },
     },
     reverse_proxy: {
-        title: 'Reverzni proksi i balansiranje',
-        description: 'Na PROXY (Servisi) dodaj pravilo proksija: / 192.168.1.101 192.168.1.102. Pozovi curl -i http://192.168.1.100/ više puta i uporedi X-Upstream.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1640,8 +1538,6 @@ export const NETLAB_PRESETS = {
         },
     },
     http_load_test: {
-        title: 'Test opterećenja veb servisa',
-        description: 'Na PC1: ab -n 100 -c 1 http://192.168.1.100/, pa sa -c 10 i -c 50. Posmatraj zahteve u sekundi, vreme odziva i neuspele zahteve: usko grlo su 2 radnika po 50 ms.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1658,8 +1554,6 @@ export const NETLAB_PRESETS = {
         },
     },
     file_service_ftp: {
-        title: 'Fajl servis: FTP (aktivni i pasivni)',
-        description: 'Na PC1: ftp 192.168.1.100 ana tajna123 ls, zatim put domaci.txt Gotovo. Uporedi pasivni i aktivni režim u Simulation mode-u (portovi 21 i 20).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1676,8 +1570,6 @@ export const NETLAB_PRESETS = {
         },
     },
     email_imap: {
-        title: 'Korisnički servisi: IMAP uz POP3',
-        description: 'Na PC1: mail imap 192.168.1.100 ana@skola.rs (nova poruka je označena N), zatim mail move 192.168.1.100 ana@skola.rs 1 Skola.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1694,8 +1586,6 @@ export const NETLAB_PRESETS = {
         },
     },
     vm_network_modes: {
-        title: 'Virtuelne mašine: režimi mreže',
-        description: 'Na računaru HV rade VM-ovi u režimima bridged, NAT, host-only i internal. Sa PC1, sa svake VM i sa HV pinguj ostale: koga vidi LAN, a ko vidi LAN? Komanda vms na HV.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1717,8 +1607,6 @@ export const NETLAB_PRESETS = {
         },
     },
     vm_bridged_service: {
-        title: 'Dijagnostika VM: veb server koji LAN ne vidi',
-        description: 'Veb server na VM WEB treba da otvori PC1 na http://192.168.1.30/. Pronađi zašto ne radi i ispravi režim mreže virtuelne mašine.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1736,8 +1624,6 @@ export const NETLAB_PRESETS = {
         },
     },
     vm_nat_forward: {
-        title: 'VM iza NAT-a: prosleđivanje porta',
-        description: 'VM WEB je u NAT režimu. Objavi njen veb server na portu 8080 računara HV (podešavanje VM: Prosleđeni portovi 8080:80), pa na PC1: curl -i http://192.168.1.20:8080/.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1755,8 +1641,6 @@ export const NETLAB_PRESETS = {
         },
     },
     vm_internal_lab: {
-        title: 'Umrežavanje VM-ova: internal mreža sa DHCP-om',
-        description: 'Serverska VM SRV-VM deli adrese, a klijentska VM KLIJENT ih ne dobija. Stavi obe u internal mrežu lab, pa na KLIJENT: ipconfig /renew i ping 172.16.0.1.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1775,8 +1659,6 @@ export const NETLAB_PRESETS = {
         },
     },
     vm_vs_container: {
-        title: 'VM i kontejneri: deljeno jezgro i mapiranje portova',
-        description: 'Na HV rade jedna VM i dva kontejnera (docker ps, vms). Kontejneri slušaju na portu 80 iza NAT-a: objavi web1 na portu 8081 i web2 na portu 8082 računara HV i proveri sa PC1.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1796,8 +1678,6 @@ export const NETLAB_PRESETS = {
         },
     },
     firewall_dmz: {
-        title: 'Firewall i DMZ: objavi samo veb server',
-        description: 'Na FW dozvoli spolja samo HTTP ka serveru WEB u DMZ: firewall permit tcp outside dmz 80. SSH i unutrašnja mreža ostaju zatvoreni. Proveri sa OUT i show firewall.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1816,8 +1696,6 @@ export const NETLAB_PRESETS = {
         },
     },
     port_scan_ids: {
-        title: 'Skeniranje portova i IDS',
-        description: 'Na SW1 uključi IDS (ids enable). Sa KALI: nmap -sn 192.168.1.0/24, nmap -sV 192.168.1.20, pa sa mamcima -D 192.168.1.50. Pročitaj show ids na SW1. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1836,8 +1714,6 @@ export const NETLAB_PRESETS = {
         },
     },
     arp_mitm: {
-        title: 'ARP spoofing i ARP inspekcija',
-        description: 'Sa KALI: arpspoof -t 192.168.1.10 192.168.1.1, na PC1 otvori curl http://192.168.1.1/ i pogledaj tcpdump na KALI. Zatim na SW1: ip arp inspection binding za PC1 i GW (adrese i MAC iz ipconfig /all) i proveri ponovo. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1856,8 +1732,6 @@ export const NETLAB_PRESETS = {
         },
     },
     dhcp_snooping: {
-        title: 'Lažni DHCP server i DHCP snooping',
-        description: 'PC1 dobija adresu od lažnog servera na KALI (pogledaj gateway). Na SW1 uključi ip dhcp snooping i na portu ka SRV ip dhcp snooping trust, pa ipconfig /renew. Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1876,8 +1750,6 @@ export const NETLAB_PRESETS = {
         },
     },
     proxy_filter: {
-        title: 'Proksi server sa filtriranjem domena',
-        description: 'Na PC1 (Config) postavi HTTP proxy 192.168.1.5:8080, a na PROXY (Servisi) blokiraj domen igre.rs. Proveri curl -i http://www.skola.rs/ i http://www.igre.rs/, pa pročitaj dnevnik proksija.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1896,8 +1768,6 @@ export const NETLAB_PRESETS = {
         },
     },
     wifi_hardening: {
-        title: 'Zaštita bežične mreže: WEP, skriven SSID, MAC filter',
-        description: 'Mreža Skola koristi WEP. Sa KALI: airodump-ng i aircrack-ng Skola. Prebaci AP i LAP na WPA2 sa jakom lozinkom i proveri opet; isprobaj i skriven SSID i MAC filter (macchanger pokazuje zašto su slabi). Alati za napad rade samo nad uređajima u ovoj simulaciji; na tuđoj mreži bez dozvole to je krivično delo.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1916,8 +1786,6 @@ export const NETLAB_PRESETS = {
         },
     },
     ap_modes: {
-        title: 'Režimi pristupne tačke: AP, repetitor, klijent',
-        description: 'AP1 je osnovna pristupna tačka. AP2 treba da bude repetitor (da LAP dobije bliži signal), a AP3 klijent koji povezuje žični PC2. Promeni režim u Config i proveri ping ka SRV.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1939,8 +1807,6 @@ export const NETLAB_PRESETS = {
         },
     },
     connect_two_lans: {
-        title: 'Poveži dve LAN mreže ruterom',
-        description: 'LAN A je 192.168.10.0/24, LAN B 192.168.20.0/24. Na R1 podesi interfejse (adrese .1, no shutdown) i na računarima podrazumevani gateway, pa PC-A neka pinguje PC-B.',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1961,8 +1827,6 @@ export const NETLAB_PRESETS = {
         },
     },
     capstone_cafe: {
-        title: 'Projekat: internet kafe',
-        description: 'Opremi internet kafe: na R1 napravi DHCP pool za 192.168.50.0/24 (gateway .1) i PAT ka provajderu, računari neka uzmu adrese, a Wi-Fi mrežu Kafe zaštiti WPA2 lozinkom (i na AP i na LAP).',
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
@@ -1987,184 +1851,22 @@ export const NETLAB_PRESETS = {
     },
 };
 
-const PRESET_TITLES_EN = {
-    basic_lan: 'Basic LAN (Switch + 3 PCs)',
-    static_routing: 'Static Routing (2 Routers, 3 Networks)',
-    vlsm_three_subnets: 'VLSM Subnetting (/26, /27, /30)',
-    vlan_trunk_two_switches: 'VLAN + 802.1Q Trunk (2 Switches)',
-    router_on_a_stick: 'VLAN + Router-on-a-Stick',
-    l3_switch_svi: 'L3 Switch Inter-VLAN Routing (SVI)',
-    stp_triangle: 'STP (802.1D) Loop Prevention',
-    ospf_triangle: 'OSPFv2 Dynamic Routing (3 Routers)',
-    nat_pat_isp: 'NAT / PAT Overload to ISP',
-    extended_acl_http: 'Extended ACL (Block HTTP, Allow Ping)',
-    dhcp_dns_http_acl: 'DHCP Relay + DNS + HTTP + ACL',
-    ipv6_dual_stack: 'IPv6 Dual-Stack + NDP + EUI-64',
-    troubleshooting_lab: 'Troubleshooting Lab 1 (Router & Gateway)',
-    troubleshooting_vlan: 'Troubleshooting Lab 2 (VLAN & Trunk)',
-    wifi_wpa2_dhcp: 'Wi-Fi (WPA2-PSK) + DHCP + Web Server',
-    hsrp_failover: 'HSRP Gateway Redundancy (Active/Standby)',
-    etherchannel_lacp: 'EtherChannel (LACP) Link Aggregation',
-    port_security_ssh: 'Port Security + SSH Management',
-    ripv2_chain: 'RIPv2 Dynamic Routing (Hop Count)',
-    ebgp_two_as: 'eBGP Between Two Autonomous Systems',
-    gre_tunnel_isp: 'GRE Tunnel (Site-to-Site over ISP)',
-    syslog_tftp_mail_sniffer: 'Packet Sniffer + Syslog + TFTP + Email',
-    eigrp_triangle: 'EIGRP Dynamic Routing (AS 100)',
-    standard_acl: 'Standard ACL (Only the Admin Reaches the Server)',
-    static_nat_dmz: 'Static NAT (Web Server Behind the Router)',
-    cdp_lldp_discovery: 'CDP and LLDP Neighbor Discovery',
-    ospfv3_ipv6: 'IPv6 Routing: OSPFv3 and SLAAC',
-    inter_vlan_traditional: 'Traditional Inter-VLAN Routing (One Cable per VLAN)',
-    vrrp_failover: 'VRRP Gateway Redundancy (Master/Backup)',
-    capstone_school: 'Project: Small School (VLAN + DHCP + NAT + ACL)',
-    tcp_handshake: 'TCP: Three-Way Handshake (SYN, SYN-ACK, ACK)',
-    udp_dns: 'UDP: DNS Query without a Handshake',
-    subnet_fixed: 'Subnetting: Fixed Length Mask (/26)',
-    subnet_vlsm_personal: 'Subnetting: VLSM Plan (3 LANs)',
-    ipv4_classes: 'IPv4 Address Classes A, B and C',
-    public_private_nat: 'Public and Private Addresses: Why NAT',
-    cable_straight: 'Cable Making: Straight-Through (T568B)',
-    cable_crossover: 'Cable Making: Crossover (T568A / T568B)',
-    cable_troubleshoot: 'Cable Tester: Find the Faulty Cable',
-    cable_choice: 'Choosing a Cable: Length and Interference',
-    topology_bus: 'Topology: Bus',
-    topology_ring: 'Topology: Ring',
-    topology_star: 'Topology: Star',
-    topology_extended_star: 'Topology: Extended Star',
-    topology_mesh: 'Topology: Full Mesh',
-    dns_hierarchy: 'DNS Hierarchy: Root, .rs, skola.rs',
-    dns_mail_mx: 'DNS MX Record and Mail',
-    troubleshooting_dns: 'DNS Troubleshooting: Wrong Record',
-    dhcp_dora: 'DHCP: DORA Messages and a Reservation',
-    troubleshooting_dhcp: 'DHCP Troubleshooting: Relay, Pool and Gateway',
-    http_vhosts: 'Web Server: Virtual Hosts and the Access Log',
-    reverse_proxy: 'Reverse Proxy and Load Balancing',
-    http_load_test: 'Load Test of a Web Service',
-    file_service_ftp: 'File Service: FTP (Active and Passive)',
-    email_imap: 'User Services: IMAP next to POP3',
-    vm_network_modes: 'Virtual Machines: Network Modes',
-    vm_bridged_service: 'VM Troubleshooting: a Web Server the LAN Cannot See',
-    vm_nat_forward: 'A VM behind NAT: Port Forwarding',
-    vm_internal_lab: 'Connecting VMs: an Internal Network with DHCP',
-    vm_vs_container: 'VMs and Containers: a Shared Kernel and Port Mapping',
-    firewall_dmz: 'Firewall and DMZ: Publish Only the Web Server',
-    port_scan_ids: 'Port Scanning and an IDS',
-    arp_mitm: 'ARP Spoofing and ARP Inspection',
-    dhcp_snooping: 'A Rogue DHCP Server and DHCP Snooping',
-    proxy_filter: 'A Proxy Server that Filters Domains',
-    wifi_hardening: 'Hardening a Wireless Network: WEP, Hidden SSID, MAC Filter',
-    ap_modes: 'Access Point Modes: AP, Repeater, Client',
-    connect_two_lans: 'Connect Two LANs with a Router',
-    capstone_cafe: 'Project: an Internet Cafe',
-};
-
-const PRESET_DESCRIPTIONS_EN = {
-    basic_lan: 'Learn MAC addresses, ARP broadcast and unicast forwarding on an L2 switch.',
-    router_on_a_stick: 'VLAN 10 (Students) and VLAN 20 (Teachers) over an 802.1Q trunk to router R1.',
-    stp_triangle: 'Three switches in a triangle: SW1 is the Root Bridge (priority 4096) and one redundant port is blocked (orange LED).',
-    ospf_triangle: 'OSPF picks the faster Gigabit path R1→R2→R3 instead of the slow Serial link R1→R3.',
-    dhcp_dns_http_acl: 'PC1 gets its IP through DHCP Relay, then opens http://www.tsp.edu.rs in the Web Browser.',
-    troubleshooting_lab: 'PC1 cannot ping PC2. Find two faults (a shut down interface on R1 and a wrong gateway on PC2).',
-    static_routing: 'PC1 and PC2 communicate through two routers (R1 and R2) using static routes. Try tracert 10.0.2.10!',
-    vlsm_three_subnets: 'Three non-overlapping subnets from the 192.168.10.0/24 block: 60 hosts (/26), 25 hosts (/27) and a P2P link (/30).',
-    vlan_trunk_two_switches: 'PC1 (VLAN 10) pings PC2 (VLAN 10) over an 802.1Q trunk, but cannot ping PC3 (VLAN 20).',
-    l3_switch_svi: 'The multilayer switch (L3SW) routes directly between VLAN 10 and VLAN 20 through the Vlan10 and Vlan20 SVI interfaces.',
-    nat_pat_isp: 'Private PC1 (192.168.1.10) reaches the ISP (203.0.113.2) through PAT translation on R1. Check: show ip nat translations.',
-    extended_acl_http: 'ACL 100 on R1 Gi0/0 blocks TCP/80 to the Web server (10.0.2.50) but allows ICMP. Check: show access-lists.',
-    ipv6_dual_stack: 'IPv6 networks 2001:db8:1::/64 and 2001:db8:2::/64 through router R1. Try in the PC1 Desktop: ping 2001:db8:2::10.',
-    troubleshooting_vlan: 'PC1 and PC2 should be in VLAN 10, but ping fails. Check the VLAN on SW2 Fa0/1 and the trunk status on SW2 Gi0/1!',
-    wifi_wpa2_dhcp: 'A laptop and a smartphone connect to the AP (SSID: School-WiFi, WPA2: netlab123), get an IP through DHCP and reach the server.',
-    hsrp_failover: 'R1 (priority 120, Active) and R2 (priority 100, Standby) share the virtual gateway 192.168.1.254. Power off R1 (⏻ OFF) and try a ping!',
-    etherchannel_lacp: 'Two Gigabit links between SW1 and SW2 are bundled into Port-channel 1 (both LEDs are green, STP does not block the second cable).',
-    port_security_ssh: 'SW1 Fa0/1 has Port Security (max 1, sticky) and R1 has SSH enabled (admin / netlab2026). Try in the PC1 Desktop: ssh admin@10.99.0.1 netlab2026.',
-    ripv2_chain: 'Three routers exchange routes using RIPv2 (AD 120, metric = hop count). Check: show ip route.',
-    ebgp_two_as: 'Border routers R1 (AS 65001) and ISP (AS 65002) exchange prefixes over eBGP. Check: show ip bgp.',
-    gre_tunnel_isp: 'Private networks 10.1.0.0/24 and 10.2.0.0/24 communicate through GRE Tunnel0 over an ISP that has no routes for 10.x.x.x at all!',
-    eigrp_triangle: 'Three routers exchange routes using EIGRP (AD 90, AS 100). Check: show ip eigrp neighbors and show ip route (code D).',
-    standard_acl: 'Standard ACL 10 on the output of R1 Gi0/1 lets only PC1 (192.168.1.10) reach the server; PC2 is blocked. Check: show access-lists.',
-    static_nat_dmz: 'The server 192.168.1.50 is visible from outside as 203.0.113.10 (static NAT). From EXT try ping and HTTP to 203.0.113.10. Check: show ip nat translations.',
-    cdp_lldp_discovery: 'Devices learn their neighbors with no configuration. On SW1 try: show cdp neighbors and show lldp neighbors (you see R1, R2 and SW2).',
-    ospfv3_ipv6: 'R1 and R2 exchange IPv6 prefixes over OSPFv3 and PC1 configures its own address (SLAAC). Check: show ipv6 route and ping 2001:db8:2::10 from PC1.',
-    inter_vlan_traditional: 'Every VLAN has its own cable to the router: Gi0/0 for VLAN 10, Gi0/1 for VLAN 20. Compare with router-on-a-stick: no trunk and no subinterfaces here.',
-    vrrp_failover: 'R1 (priority 150, Master) and R2 (priority 100, Backup) share the virtual gateway 192.168.1.254. Power off R1 and try a ping; check show vrrp.',
-    capstone_school: 'R1 connects VLAN 10 (students), VLAN 20 (teachers) and VLAN 30 (server) and reaches the ISP through PAT. Students must not reach teachers (ACL 110 on the output of Gi0/0.20; an ACL has no state, so replies are blocked too). Clients get addresses through DHCP.',
-    syslog_tftp_mail_sniffer: 'An inline Sniffer captures every packet on the link! On R1 try copy run tftp 10.50.0.50 r1.cfg, and on PC1 mail send/inbox.',
-    tcp_handshake: 'Turn on Simulation mode and send an HTTP PDU from PC1 to SRV: the event list shows SYN, SYN-ACK and ACK with sequence numbers and ports.',
-    udp_dns: 'In Simulation mode send a DNS PDU from PC1 for www.skola.rs: one UDP query and one reply, no handshake. Compare with an HTTP PDU (TCP).',
-    subnet_fixed: 'Divide 192.168.50.0/24 into equal /26 subnets: address R1 g0/0 and g0/1 and PC1 and PC2 (with a gateway) so that they reach each other.',
-    subnet_vlsm_personal: 'Divide 10.20.0.0/22 with VLSM: LAN A 200 hosts (R1 g0/0, PC1), LAN B 100 (R1 g0/1, PC2), LAN C 50 (R1 g0/2, PC3). Do not waste addresses. In a NetLab question the block and the numbers can differ per student.',
-    ipv4_classes: 'Give each pair of PCs private addresses of class A, B and C with the default mask so that the two PCs of a pair reach each other.',
-    public_private_nat: 'PC1 and PC2 have private addresses and cannot reach the ISP (203.0.113.2), which has no route to private networks. Configure PAT on R1 (inside Gi0/0, outside Gi0/1).',
-    cable_straight: 'Open Cables, order the wires of both plugs by T568B and check the cable with the tester. PC1 must ping PC2.',
-    cable_crossover: 'Two PCs are connected directly: make a crossover cable (one plug T568A, the other T568B).',
-    cable_troubleshoot: 'PC1 cannot reach PC2 and PC3. Test the cables (open, short, swapped pair) and repair them.',
-    cable_choice: 'SW1 to SW2 is 400 m between buildings, and PC2 is 60 m from the switch next to electric motors. Choose cable categories (Cables) so that the links work and resist interference.',
-    topology_bus: 'A shared medium drawn as hubs in a row: every frame reaches everyone. Delete a link between two hubs and check who still reaches whom.',
-    topology_ring: 'Four switches in a ring; STP blocks one link. Delete any link of the ring, press Converge and check the ping.',
-    topology_star: 'All PCs on one switch. What happens when one cable fails, and what when the switch is powered off?',
-    topology_extended_star: 'A central switch connects classroom switches. The physical topology is an extended star; logically it is one network (one broadcast domain).',
-    topology_mesh: 'Every switch is connected to every other one. Delete two links, press Converge and check that communication still works.',
-    dns_hierarchy: 'RESOLVER asks ROOT, TLD-RS and NS-SKOLA in turn (iterative queries). On PC1: nslookup www.skola.rs, then again (cache). Follow the queries in Simulation mode and in the logs (Services).',
-    dns_mail_mx: 'Add the record on SRV (Services, DNS): skola.rs MX 10 mail.skola.rs. Then on PC1: mail send mx ana@skola.rs Hello and mail imap 192.168.1.100 ana@skola.rs.',
-    troubleshooting_dns: 'The site www.skola.rs does not open although http://192.168.1.100 works. Find the fault (nslookup, dnslog) and correct the record.',
-    dhcp_dora: 'In Simulation mode send a DHCP PDU from PC1 and watch Discover, Offer, Request and Ack. Then reserve 192.168.1.200 on SRV for the MAC 02:00:5e:aa:bb:02 (PC2).',
-    troubleshooting_dhcp: 'PC1 and PC2 do not get working settings. The router lacks ip helper-address, and the pool has a wrong gateway and too few addresses.',
-    http_vhosts: 'Add the virtual host blog.skola.rs with DocumentRoot /var/www/blog. Try curl -i http://www.skola.rs/staro and curl -i http://www.skola.rs/admin, then read accesslog on SRV.',
-    reverse_proxy: 'On PROXY (Services) add the proxy rule: / 192.168.1.101 192.168.1.102. Call curl -i http://192.168.1.100/ several times and compare X-Upstream.',
-    http_load_test: 'On PC1: ab -n 100 -c 1 http://192.168.1.100/, then with -c 10 and -c 50. Watch requests per second, response time and failures: the bottleneck is 2 workers of 50 ms.',
-    file_service_ftp: 'On PC1: ftp 192.168.1.100 ana tajna123 ls, then put domaci.txt Done. Compare passive and active mode in Simulation mode (ports 21 and 20).',
-    email_imap: 'On PC1: mail imap 192.168.1.100 ana@skola.rs (a new message is marked N), then mail move 192.168.1.100 ana@skola.rs 1 School.',
-    vm_network_modes: 'Virtual machines on HV run in bridged, NAT, host-only and internal mode. Ping from PC1, from every VM and from HV: whom does the LAN see, and who sees the LAN? Command vms on HV.',
-    vm_bridged_service: 'PC1 should open the web server of the VM WEB at http://192.168.1.30/. Find why it fails and correct the network mode of the virtual machine.',
-    vm_nat_forward: 'The VM WEB is in NAT mode. Publish its web server on port 8080 of the computer HV (VM settings: Forwarded ports 8080:80), then on PC1: curl -i http://192.168.1.20:8080/.',
-    vm_internal_lab: 'The server VM SRV-VM hands out addresses but the client VM KLIJENT gets none. Put both into the internal network lab, then on KLIJENT: ipconfig /renew and ping 172.16.0.1.',
-    vm_vs_container: 'HV runs one VM and two containers (docker ps, vms). The containers listen on port 80 behind NAT: publish web1 on port 8081 and web2 on port 8082 of HV and check from PC1.',
-    firewall_dmz: 'On FW permit from outside only HTTP to the server WEB in the DMZ: firewall permit tcp outside dmz 80. SSH and the inside network stay closed. Check from OUT and with show firewall.',
-    port_scan_ids: 'Enable the IDS on SW1 (ids enable). On KALI: nmap -sn 192.168.1.0/24, nmap -sV 192.168.1.20, then with decoys -D 192.168.1.50. Read show ids on SW1. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
-    arp_mitm: 'On KALI: arpspoof -t 192.168.1.10 192.168.1.1, open curl http://192.168.1.1/ on PC1 and read tcpdump on KALI. Then on SW1 add ip arp inspection binding for PC1 and GW (addresses and MACs from ipconfig /all) and try again. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
-    dhcp_snooping: 'PC1 gets its address from a rogue server on KALI (look at the gateway). Enable ip dhcp snooping on SW1 and ip dhcp snooping trust on the port of SRV, then ipconfig /renew. The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
-    proxy_filter: 'Set the HTTP proxy 192.168.1.5:8080 on PC1 (Config) and block the domain igre.rs on PROXY (Services). Check curl -i http://www.skola.rs/ and http://www.igre.rs/, then read the proxy log.',
-    wifi_hardening: 'The network Skola uses WEP. On KALI: airodump-ng and aircrack-ng Skola. Move AP and LAP to WPA2 with a strong passphrase and try again; also try a hidden SSID and a MAC filter (macchanger shows why they are weak). The attack tools work only on the devices of this simulation; on a network of others without permission they are a crime.',
-    ap_modes: 'AP1 is the main access point. AP2 should be a repeater (so LAP gets a closer signal) and AP3 a client that connects the wired PC2. Change the mode in Config and ping SRV.',
-    connect_two_lans: 'LAN A is 192.168.10.0/24 and LAN B 192.168.20.0/24. Configure the interfaces of R1 (addresses .1, no shutdown) and the default gateway of the computers, then ping PC-B from PC-A.',
-    capstone_cafe: 'Set up an internet cafe: on R1 make a DHCP pool for 192.168.50.0/24 (gateway .1) and PAT towards the provider, let the computers take addresses, and protect the Wi-Fi network Kafe with a WPA2 passphrase (on AP and LAP).',
-};
-
 /**
- * Return a localized preset title (Serbian for `sr*` pages, English otherwise).
+ * Return the title of a built-in preset in the language of the page (texts from the language files).
  *
- * @param {string} key
- * @param {string} [lang]
+ * @param {string} key preset key
  * @returns {string}
  */
-export function getPresetTitle(key, lang) {
-    const activeLang = (lang || (typeof document !== 'undefined' ? document.documentElement?.lang : '') || 'en').toLowerCase();
-    const preset = NETLAB_PRESETS[key];
-    if (!preset) {
-        return key;
-    }
-    if (activeLang.startsWith('sr')) {
-        return preset.title;
-    }
-    return PRESET_TITLES_EN[key] || preset.title;
+export function getPresetTitle(key) {
+    return NETLAB_PRESETS[key] ? str(`preset_${key}_title`) : key;
 }
 
 /**
- * Return a localized preset description (Serbian for `sr*` pages, English otherwise).
+ * Return the description of a built-in preset in the language of the page (texts from the language files).
  *
- * @param {string} key
- * @param {string} [lang]
+ * @param {string} key preset key
  * @returns {string}
  */
-export function getPresetDescription(key, lang) {
-    const activeLang = (lang || (typeof document !== 'undefined' ? document.documentElement?.lang : '') || 'en').toLowerCase();
-    const preset = NETLAB_PRESETS[key];
-    if (!preset) {
-        return '';
-    }
-    if (activeLang.startsWith('sr')) {
-        return preset.description;
-    }
-    return PRESET_DESCRIPTIONS_EN[key] || preset.description;
+export function getPresetDescription(key) {
+    return NETLAB_PRESETS[key] ? str(`preset_${key}_desc`) : '';
 }

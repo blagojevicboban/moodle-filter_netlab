@@ -28,8 +28,11 @@
  * and the texts loaded from the language files of filter_netlab by filter_netlab/langload.
  */
 
+import {PRESET_TEXTS} from './preset_texts';
+
 /* eslint-disable max-len */
 export const STR = {
+    ...PRESET_TEXTS,
     'ui_ctx_config': 'Settings (Config)',
     'ui_ctx_cli': 'Open CLI',
     'ui_ctx_desktop': 'Open Desktop',

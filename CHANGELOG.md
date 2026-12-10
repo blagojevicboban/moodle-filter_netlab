@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.6.2 - 2026-12-10 (stable)
+
+- Texts of the 69 built-in topology presets (title and description) moved from the JavaScript source to the language files, in English, Serbian Latin and Serbian Cyrillic (reviewer issue: hard-coded language strings).
+
 ## 0.6.1 - 2026-12-09 (stable)
 
 - Colour theme follows the colour mode of Moodle (Moodle 5.3 and later) until the student picks a theme with the button; older Moodle stays light. The own choice, saved under codelab_theme, always wins. Inside the workspace Bootstrap stays light, so the dark theme is not inverted twice.

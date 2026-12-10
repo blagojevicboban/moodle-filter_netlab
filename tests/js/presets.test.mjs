@@ -154,10 +154,12 @@ describe('Built-in CCNA Topology Presets', () => {
         assert.equal(school.httpGet('TEA1', '10.0.30.50').status, 200);
     });
 
-    it('has an English title and description for every preset', () => {
+    it('has a title and a description for every preset', () => {
         for (const key of Object.keys(NETLAB_PRESETS)) {
-            assert.notEqual(getPresetTitle(key, 'en'), NETLAB_PRESETS[key].title, `title ${key}`);
-            assert.notEqual(getPresetDescription(key, 'en'), NETLAB_PRESETS[key].description, `description ${key}`);
+            assert.notEqual(getPresetTitle(key), `preset_${key}_title`, `title ${key}`);
+            assert.notEqual(getPresetDescription(key), `preset_${key}_desc`, `description ${key}`);
+            assert.equal(NETLAB_PRESETS[key].title, undefined, `no text in the preset ${key}`);
         }
+        assert.equal(getPresetTitle('basic_lan'), 'Basic LAN (Switch + 3 PCs)');
     });
 });
