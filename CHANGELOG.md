@@ -1,5 +1,13 @@
 # Changelog — filter_netlab
 
+## 0.13.0 - 2026-12-13 (stable)
+
+- VTP: `vtp mode server|client|transparent|off`, `vtp domain`, `vtp password`, `vtp version`, `vtp pruning`, `show vtp status|password`. A server gives its VLAN database to the clients and servers of the same domain it reaches over trunks (higher configuration revision wins, a switch without a domain takes the first one it hears); transparent switches relay and keep their own VLANs; a client refuses `vlan N` with the IOS message; every VLAN change on a server raises the revision.
+- SPAN: `monitor session N source interface <list> [rx|tx|both]`, `monitor session N destination interface <name>`, `no monitor session N|all`, `show monitor`. The destination port gets a copy of the frames (a sniffer there captures them).
+- Storm control: `storm-control broadcast|multicast|unicast level <0-100>` (percentage of the line rate, level 0.00 drops all of that class), `storm-control action shutdown|trap` (shutdown error-disables the port until `shutdown`, `no shutdown`), `show storm-control`.
+- UDLD: `udld enable|aggressive` (fiber ports), `udld port [aggressive]`, `show udld`. A link marked `unidirectional` in the topology JSON is reported (normal) or both ports are error-disabled (aggressive).
+- All of the above is kept in running-config and survives saving and loading (links keep `unidirectional`).
+
 ## 0.12.0 - 2026-12-13 (stable)
 
 - Routing policy, part 1 of phase N12. `ip prefix-list NAME [seq N] permit|deny A.B.C.D/len [ge N] [le N]`, `show ip prefix-list [name]`.

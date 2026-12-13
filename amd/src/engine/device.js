@@ -44,7 +44,7 @@ import {hypervisorPorts} from './virtualization';
 const INTERFACE_SETTINGS = Object.freeze([
     'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
     'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled', 'encapsulation', 'pppAuth', 'pppPapSent',
-    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute',
+    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute', 'stormControl', 'udldPort',
 ]);
 
 /**
@@ -64,7 +64,7 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 /** Device settings saved and restored as they are (plain values, lists and objects). */
 const DEVICE_SETTINGS = Object.freeze([
     'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
-    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps',
+    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'vtp', 'spanSessions', 'udld',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({
@@ -392,6 +392,9 @@ export class NetworkInterface {
         this.ipv6Eigrp = opts.ipv6Eigrp ?? null;
         // Policy-based routing: `ip policy route-map <name>`.
         this.policyRoute = opts.policyRoute ?? null;
+        // Storm control levels ({broadcast, multicast, unicast, action}) and UDLD (`normal`, `aggressive`, `disable`).
+        this.stormControl = opts.stormControl ?? null;
+        this.udldPort = opts.udldPort ?? null;
         this.ospfHello = opts.ospfHello ?? null;
         this.ospfDead = opts.ospfDead ?? null;
         this.dhcpClient = Boolean(opts.dhcpClient);

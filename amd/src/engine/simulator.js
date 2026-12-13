@@ -42,6 +42,7 @@ import {
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
 import {convergePpp, serialProtocol} from './ppp';
 import {convergePolicy, policyRoute} from './protocols/policy';
+import {convergeUdld, convergeVtp, spanCopy, stormGuard} from './protocols/switchfx';
 import {convergeDhcpv6, convergeIPv6Routing} from './protocols/ipv6_n11';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
@@ -261,6 +262,7 @@ export class NetworkSimulator {
             latencyMs: opts.latencyMs ?? this.settings.linkLatencyMs,
             wiring: opts.wiring ? JSON.parse(JSON.stringify(opts.wiring)) : null,
             media: opts.media ? {...opts.media} : null,
+            ...(opts.unidirectional ? {unidirectional: true} : {}),
         };
         ifaceA.linkId = linkId;
         ifaceB.linkId = linkId;
@@ -318,6 +320,8 @@ export class NetworkSimulator {
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);
         convergePolicy(this);
+        convergeUdld(this);
+        convergeVtp(this);
         convergePpp(this);
         convergeDiagnostics(this);
         return {stp, hsrp, vrrp};
@@ -332,7 +336,8 @@ export class NetworkSimulator {
      * @returns {boolean}
      */
     isLinkUp(device, iface, physicalOnly = false) {
-        if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled || iface.bpduErrDisabled) {
+        if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled || iface.bpduErrDisabled
+            || iface.stormErrDisabled || iface.udldErrDisabled) {
             return false;
         }
         // Router-on-a-Stick subinterface inherits physical link state from its parent interface.
@@ -658,6 +663,9 @@ export class NetworkSimulator {
             return;
         }
 
+        // 1a. SPAN: copy of the frames that enter a monitored port.
+        spanCopy(this, sw, inIface, frame, 'rx', cloneFrame);
+
         // 1b. Switch Port Security enforcement.
         if (inIface.portSecurity?.enabled && frame.l2.srcMac && frame.l2.srcMac !== BROADCAST_MAC) {
             const ps = inIface.portSecurity;
@@ -706,6 +714,12 @@ export class NetworkSimulator {
             vlan = inIface.accessVlan ?? 1;
         }
 
+        const storm = stormGuard(this, sw, inIface, frame, vlan);
+        if (storm) {
+            this.recordTrace({action: 'drop', deviceId: sw.id, iface: inIface.name, packetId: frame.id,
+                protocol: frame.payload?.protocol || frame.l2?.etherType, reason: storm, frame: cloneFrame(frame)});
+            return;
+        }
         observe(sw, frame, this.now);
         const refused = switchGuard(sw, inIface, frame);
         if (refused) {
@@ -754,6 +768,7 @@ export class NetworkSimulator {
             } else {
                 outFrame.l2.vlanId = null;
             }
+            spanCopy(this, sw, outIface, outFrame, 'tx', cloneFrame);
             this.transmit(sw, outIface, outFrame);
         };
 
@@ -2684,6 +2699,7 @@ export class NetworkSimulator {
                     locked: l.locked,
                     ...(l.wiring ? {wiring: JSON.parse(JSON.stringify(l.wiring))} : {}),
                     ...(l.media ? {media: {...l.media}} : {}),
+                    ...(l.unidirectional ? {unidirectional: true} : {}),
                 })),
         };
     }
@@ -2712,7 +2728,8 @@ export class NetworkSimulator {
                 devB,
                 canonicalInterfaceName(ifaceB),
                 linkSpec.cable || CABLE_TYPES.STRAIGHT,
-                {id: linkSpec.id, locked: linkSpec.locked, wiring: linkSpec.wiring, media: linkSpec.media}
+                {id: linkSpec.id, locked: linkSpec.locked, wiring: linkSpec.wiring, media: linkSpec.media,
+                    unidirectional: linkSpec.unidirectional}
             );
         }
         return sim;

@@ -26,6 +26,8 @@
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
+import {vtpBlock, vtpTouch} from '../engine/protocols/switchfx';
+import {n12bGlobal, n12bInterface, n12bShow} from './ios_n12b';
 import {n12Global, n12Interface, n12RouteMap, n12Router, n12Show} from './ios_n12';
 import {n11Config, n11Global, n11Interface, n11Show} from './ios_n11';
 import {n10Interface, n10InterfaceLines, n10ShowPpp} from './ios_n10';
@@ -714,7 +716,7 @@ export class IosSession {
             this.sim.converge();
             return security;
         }
-        const extra = n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
+        const extra = n12bGlobal(this, args, negated) ?? n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
         if (extra !== null) {
             this.sim.converge();
             return extra;
@@ -803,14 +805,22 @@ export class IosSession {
 
         if (cmd === 'vlan' && args[1] && /^\d+$/.test(args[1])) {
             const vid = Number(args[1]);
+            const blocked = vtpBlock(this.device);
+            if (blocked) {
+                return blocked;
+            }
             if (negated) {
                 if (vid !== 1) {
                     this.device.vlans.delete(vid);
+                    vtpTouch(this.device);
+                    this.sim.converge();
                 }
                 return '';
             }
             if (!this.device.vlans.has(vid)) {
                 this.device.vlans.set(vid, {id: vid, name: `VLAN${String(vid).padStart(4, '0')}`});
+                vtpTouch(this.device);
+                this.sim.converge();
             }
             this.currentVlan = this.device.vlans.get(vid);
             this.mode = 'config-vlan';
@@ -1126,7 +1136,8 @@ export class IosSession {
             return security;
         }
         const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated)
-            ?? n11Interface(this, iface, args, negated) ?? n12Interface(this, iface, args, negated);
+            ?? n11Interface(this, iface, args, negated) ?? n12Interface(this, iface, args, negated)
+            ?? n12bInterface(this, iface, args, negated);
         if (extra !== null) {
             return extra;
         }
@@ -1155,6 +1166,9 @@ export class IosSession {
 
         if (cmd === 'shutdown') {
             iface.adminUp = negated;
+            if (negated) {
+                iface.stormErrDisabled = false;
+            }
             if (negated && iface.portSecurity) {
                 iface.portSecurity.errDisabled = false;
             }
@@ -1399,6 +1413,8 @@ export class IosSession {
         const cmd = matchKeyword(tokens[0], ['name', 'exit', 'end']);
         if (cmd === 'name' && tokens[1] && this.currentVlan) {
             this.currentVlan.name = tokens[1];
+            vtpTouch(this.device);
+            this.sim.converge();
             return '';
         }
         if (cmd === 'exit') {
@@ -1510,7 +1526,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args)
+        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args) ?? n12bShow(this, args)
             ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;

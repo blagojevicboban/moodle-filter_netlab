@@ -31,6 +31,7 @@ Ostalo: DHCPv6 prefix delegation, relay, `ipv6 nd prefix` opcije, `show ipv6 pro
 
 ### N12 Usmeravanje i switch funkcije za viši nivo
 Uradjeno u 0.12.0 (deo 1): `route-map`, `ip prefix-list`, `distribute-list ... in`, policy-based routing, `redistribute ... route-map`. Ostalo iz dela 1: `distribute-list out` (samo se pamti), `set metric/local-preference` se samo pamte, route-map na BGP, `ip local policy`, `set ip next-hop` bez provere dostupnosti.
+Uradjeno u 0.13.0 (deo 2): VTP, SPAN, storm-control, UDLD. Ostalo iz dela 2: nema dugmeta u UI za `unidirectional` link (samo JSON), `show udld neighbors`, VTP pruning se samo pamti, VTP v3, RSPAN/ERSPAN, storm-control `falling` prag.
 Ostalo iz N12:  VRF-lite, IPsec site-to-site
 (`crypto isakmp/ipsec`, `show crypto isakmp sa`), VTP, DTP, SPAN (`monitor session`), voice VLAN, PoE, `storm-control`,
 UDLD, `class-map`/`policy-map` (osnovni QoS), IGMP snooping.
