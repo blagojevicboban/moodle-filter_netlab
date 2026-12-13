@@ -42,6 +42,7 @@ import {
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
 import {convergePpp, serialProtocol} from './ppp';
 import {convergePolicy, policyRoute} from './protocols/policy';
+import {cryptoOutbound, poeStarved, qosCount} from './protocols/wanfx';
 import {convergeUdld, convergeVtp, spanCopy, stormGuard} from './protocols/switchfx';
 import {convergeDhcpv6, convergeIPv6Routing} from './protocols/ipv6_n11';
 import {convergeStp} from './protocols/stp';
@@ -382,7 +383,7 @@ export class NetworkSimulator {
         if (!peerIface || !peerIface.adminUp) {
             return false;
         }
-        if (linkFault(link)) {
+        if (linkFault(link) || poeStarved(device, iface, peerDev, peerIface)) {
             return false;
         }
         if (this.settings.strictCabling && link.cable !== CABLE_TYPES.VIRTUAL) {
@@ -937,6 +938,8 @@ export class NetworkSimulator {
     processIPv4(dev, inIface, frame) {
         observe(dev, frame, this.now);
 
+        qosCount(dev, inIface, 'input', frame);
+
         // 1. Inbound ACL check.
         if (inIface.aclIn) {
             const aclRes = evaluateAcl(dev, inIface.aclIn, frame);
@@ -1084,6 +1087,13 @@ export class NetworkSimulator {
         }
 
         // 9. Outbound ACL check.
+        qosCount(dev, outIface, 'output', working);
+        const vpn = cryptoOutbound(this, dev, outIface, working);
+        if (vpn) {
+            this.recordTrace({action: 'drop', deviceId: dev.id, iface: outIface.name, packetId: working.id,
+                protocol: working.payload?.protocol || working.l3.nextProto, reason: vpn, frame: cloneFrame(working)});
+            return;
+        }
         if (outIface && outIface.aclOut) {
             const aclRes = evaluateAcl(dev, outIface.aclOut, working);
             if (aclRes.action === 'deny') {

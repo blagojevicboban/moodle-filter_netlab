@@ -44,7 +44,7 @@ import {hypervisorPorts} from './virtualization';
 const INTERFACE_SETTINGS = Object.freeze([
     'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
     'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled', 'encapsulation', 'pppAuth', 'pppPapSent',
-    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute', 'stormControl', 'udldPort',
+    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute', 'stormControl', 'udldPort', 'cryptoMap', 'servicePolicy', 'voiceVlan', 'poe',
 ]);
 
 /**
@@ -64,7 +64,7 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 /** Device settings saved and restored as they are (plain values, lists and objects). */
 const DEVICE_SETTINGS = Object.freeze([
     'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
-    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'vtp', 'spanSessions', 'udld',
+    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'poeRequired', 'vtp', 'spanSessions', 'udld', 'isakmpPolicies', 'isakmpKeys', 'transformSets', 'cryptoMaps', 'classMaps', 'policyMaps',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({
@@ -395,6 +395,11 @@ export class NetworkInterface {
         // Storm control levels ({broadcast, multicast, unicast, action}) and UDLD (`normal`, `aggressive`, `disable`).
         this.stormControl = opts.stormControl ?? null;
         this.udldPort = opts.udldPort ?? null;
+        // IPsec crypto map, QoS service policies ({input, output}), voice VLAN and PoE mode (`auto`, `never`, `static`).
+        this.cryptoMap = opts.cryptoMap ?? null;
+        this.servicePolicy = opts.servicePolicy ?? null;
+        this.voiceVlan = opts.voiceVlan ?? null;
+        this.poe = opts.poe ?? null;
         this.ospfHello = opts.ospfHello ?? null;
         this.ospfDead = opts.ospfDead ?? null;
         this.dhcpClient = Boolean(opts.dhcpClient);

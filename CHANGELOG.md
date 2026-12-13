@@ -1,5 +1,12 @@
 # Changelog — filter_netlab
 
+## 0.14.0 - 2026-12-13 (stable)
+
+- IPsec site-to-site VPN: `crypto isakmp policy N` (`encryption`, `hash`, `authentication pre-share|rsa-sig`, `group`, `lifetime`), `crypto isakmp key <key> address <ip>`, `crypto ipsec transform-set`, `crypto map NAME N ipsec-isakmp` (`set peer`, `set transform-set`, `match address`), `crypto map NAME` on an interface. Traffic that matches the crypto ACL and is routed out of that interface goes through the tunnel when both routers agree on the ISAKMP policy, the pre-shared keys, the transform sets and have a crypto map for each other; otherwise it is dropped and the reason is shown by `show crypto ipsec sa`. `show crypto isakmp sa|policy`, `show crypto ipsec sa|transform-set`, `show crypto map`. Traffic of the router itself is not tunneled.
+- QoS: `class-map match-any|match-all` (`match access-group|dscp|protocol|input-interface`), `policy-map` (`class`, `priority`, `bandwidth`, `police`, `set`, `shape`, ...), `service-policy input|output`, `show class-map`, `show policy-map [name]`, `show policy-map interface`. Packets are counted in the classes that use `match access-group`; the actions are stored and printed, not applied.
+- Voice VLAN and PoE: `switchport voice vlan <id>|dot1p|untagged|none`, `power inline auto|never|static`, `show power inline`. A device with `poeRequired` in the topology JSON loses its link when the port has `power inline never`.
+- Everything is kept in running-config and survives saving and loading.
+
 ## 0.13.0 - 2026-12-13 (stable)
 
 - VTP: `vtp mode server|client|transparent|off`, `vtp domain`, `vtp password`, `vtp version`, `vtp pruning`, `show vtp status|password`. A server gives its VLAN database to the clients and servers of the same domain it reaches over trunks (higher configuration revision wins, a switch without a domain takes the first one it hears); transparent switches relay and keep their own VLANs; a client refuses `vlan N` with the IOS message; every VLAN change on a server raises the revision.
