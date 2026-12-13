@@ -102,7 +102,7 @@ function getRouterId(dev) {
  * @param {object} iface
  * @returns {number|null}
  */
-function getInterfaceOspfArea(dev, iface) {
+export function getInterfaceOspfArea(dev, iface) {
     if (!dev.ospf || !iface.ip || !iface.adminUp) {
         return null;
     }

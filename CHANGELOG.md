@@ -1,5 +1,12 @@
 # Changelog — filter_netlab
 
+## 0.8.0 - 2026-12-13 (stable)
+
+- New show commands: `show ip protocols` (OSPF, EIGRP, RIP, BGP), `show ip ospf`, `show ip ospf interface [brief]`, `show interfaces trunk`, `show interfaces status`, `show clock`, `show flash:`, `show controllers`, `show inventory`, `show logging`, `show users`, `show ip dhcp binding|pool`, `show ip cef`, `show debugging`.
+- `show interfaces` prints packet and byte counters, the real MTU, bandwidth and duplex; `clear counters [interface]` resets them. The counters come from the Simulation Mode trace, so they count every frame the simulator moves.
+- Log buffer: link up/down (`%LINK-3-UPDOWN`, `%LINK-5-CHANGED`, `%LINEPROTO-5-UPDOWN`) and OSPF adjacency changes (`%OSPF-5-ADJCHG`) of routers and switches, shown by `show logging`.
+- `debug ip icmp`, `debug ip packet`, `debug ip nat`, `debug arp`, `debug ip ospf adj|events`, with `undebug all` and `no debug ...`. Debug lines are printed after the command that caused them, or after the next command on the device that produced them, and are kept in `show logging`.
+
 ## 0.7.0 - 2026-12-13 (stable)
 
 - IOS CLI: commands students type in CCNA labs that used to answer `% Invalid input`. Interface: `duplex`, `speed`, `bandwidth` (changes the OSPF cost), `clock rate`, `mtu`, `ip mtu`, `ip ospf hello-interval` and `dead-interval` (different timers stop the adjacency), `ip address dhcp` (takes a lease at once), `ipv6 enable`, `cdp enable`. Switch ports: `spanning-tree portfast`, `bpduguard enable`, `guard root`, `link-type`, `switchport mode dynamic desirable|auto` (DTP decides trunk or access from the other end), `switchport nonegotiate`, `switchport trunk encapsulation`.

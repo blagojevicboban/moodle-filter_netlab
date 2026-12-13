@@ -25,6 +25,8 @@
 /* eslint-disable complexity, max-len, quote-props, no-nested-ternary */
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
+import {counterLines, execExtra, showExtra} from './ios_show';
+import {drainDebug} from '../engine/diagnostics';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
 import {parseIPv6} from '../engine/ipv6';
 import {NetworkInterface, canonicalInterfaceName} from '../engine/device';
@@ -43,6 +45,9 @@ const MODE_HELP = {
         ['show', 'Show running system information'],
         ['ping', 'Send echo messages'],
         ['traceroute', 'Trace route to destination'],
+        ['debug', 'Debugging functions (ip icmp, ip packet, ip nat, ip ospf adj, arp)'],
+        ['undebug', 'Disable debugging functions (undebug all)'],
+        ['clear', 'Reset functions (clear counters)'],
         ['write', 'Write running configuration to memory'],
         ['copy', 'Copy from one file to another (copy running-config startup-config)'],
         ['erase', 'Erase a filesystem (erase startup-config)'],
@@ -372,7 +377,8 @@ export class IosSession {
         const secondDicts = {
             configure: ['terminal'],
             show: ['running-config', 'startup-config', 'interfaces', 'ip', 'ipv6', 'arp', 'mac', 'vlan',
-                'spanning-tree', 'access-lists', 'standby', 'port-security', 'etherchannel', 'history', 'version'],
+                'spanning-tree', 'access-lists', 'standby', 'port-security', 'etherchannel', 'history', 'version', 'clock', 'flash:',
+                'controllers', 'inventory', 'logging', 'users', 'debugging'],
             copy: ['running-config'],
             erase: ['startup-config'],
             line: ['console', 'vty'],
@@ -441,6 +447,18 @@ export class IosSession {
      * @returns {string}
      */
     execute(rawLine) {
+        const out = this.executeLine(rawLine);
+        const debug = drainDebug(this.device);
+        return debug.length ? `${out ? `${out}\n` : ''}${debug.join('\n')}` : out;
+    }
+
+    /**
+     * Execute one command line without the pending debug output.
+     *
+     * @param {string} rawLine
+     * @returns {string}
+     */
+    executeLine(rawLine) {
         const line = (rawLine || '').trim();
         if (!line) {
             return '';
@@ -521,8 +539,12 @@ export class IosSession {
      * @returns {string}
      */
     execPrivileged(tokens) {
+        const extra = execExtra(this, tokens);
+        if (extra !== null) {
+            return extra;
+        }
         const cmd = matchKeyword(tokens[0], [
-            'configure', 'show', 'ping', 'traceroute', 'write', 'copy', 'erase', 'reload', 'disable', 'exit',
+            'configure', 'show', 'ping', 'traceroute', 'write', 'copy', 'erase', 'reload', 'disable', 'exit', 'debug', 'undebug', 'clear',
         ]);
         if (cmd === 'configure') {
             if (!tokens[1] || isPrefix(tokens[1], 'terminal')) {
@@ -1431,6 +1453,10 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
+        const extra = showExtra(this, args);
+        if (extra !== null) {
+            return extra;
+        }
         const sub = matchKeyword(args[0], [
             'running-config', 'startup-config', 'interfaces', 'ip', 'ipv6', 'arp', 'mac', 'vlan', 'spanning-tree',
             'access-lists', 'standby', 'vrrp', 'cdp', 'lldp', 'port-security', 'etherchannel', 'history', 'version',
@@ -1491,7 +1517,9 @@ export class IosSession {
                 if (iface.ip && iface.prefix) {
                     lines.push(`  Internet address is ${iface.ip}/${iface.prefix}`);
                 }
-                lines.push(`  MTU 1500 bytes, BW ${(iface.speed || 100) * 1000} Kbit, Full-duplex, ${iface.speed || 100}Mb/s`);
+                lines.push(`  MTU ${iface.mtu || 1500} bytes, BW ${iface.bandwidth || (iface.speed || 100) * 1000} Kbit, `
+                    + `${iface.duplex === 'half' ? 'Half' : 'Full'}-duplex, ${iface.speed || 100}Mb/s`);
+                lines.push(...counterLines(iface));
             }
             return lines.join('\n');
         }

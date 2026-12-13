@@ -53,6 +53,7 @@ import {
     convergeOspfExt,
     convergeVrrp,
 } from './protocols/ccna_ext';
+import {convergeDiagnostics, observeTrace} from './diagnostics';
 import {evaluateAcl} from './protocols/acl';
 import {translateInsideToOutside, translateOutsideToInside} from './protocols/nat';
 import {allocateDhcpLease} from './protocols/services';
@@ -311,6 +312,7 @@ export class NetworkSimulator {
         convergeCdpLldp(this);
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);
+        convergeDiagnostics(this);
         return {stp, hsrp, vrrp};
     }
 
@@ -389,6 +391,7 @@ export class NetworkSimulator {
             time: this.now,
             ...entry,
         });
+        observeTrace(this, entry);
     }
 
     /**
