@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.19.0 - 2026-12-13 (stable)
+
+- Home gateway: the `+ Home GW` button places the three boxes of a home router at once, already wired: a router (WAN GigabitEthernet0/0 by DHCP with NAT outside, LAN GigabitEthernet0/1 192.168.1.1/24 with NAT overload and a DHCP pool), a LAN switch and a Wi-Fi access point (SSID = name of the gateway, WPA2 key `changeme123`). Each part is an ordinary device that can be opened and changed. It is a group of existing devices, not a new device type, so a saved topology holds the three parts.
+- Not done: a single box with its own web page of settings, DSL/cable modem, port forwarding form.
+
 ## 0.18.0 - 2026-12-13 (stable)
 
 - Network printer: new device type (`+ Printer`, one FastEthernet0 port, a host). Any host sends a job with `print <printer ip> [text]` (needs a ping path and an online printer, answers "refused" otherwise). On the printer: `jobs` lists the received jobs, `printer online|offline`. Jobs are saved with the topology.

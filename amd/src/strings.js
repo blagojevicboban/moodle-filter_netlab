@@ -65,6 +65,8 @@ export const STR = {
     'ui_inspect_title': 'Inspect: tables of this device',
     'ui_printer': '+ Printer',
     'ui_add_printer_to_canvas': 'Add network printer to canvas',
+    'ui_homegw': '+ Home GW',
+    'ui_add_homegw_to_canvas': 'Add a home gateway (router with NAT and DHCP, switch and Wi-Fi AP) to canvas',
     'ui_wlc': '+ WLC',
     'ui_ip_phone': '+ IP phone',
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',

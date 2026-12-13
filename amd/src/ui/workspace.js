@@ -29,6 +29,7 @@ import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device';
 import {NetworkSimulator} from '../engine/simulator';
 import {IosSession} from '../cli/ios';
 import {HostPromptSession} from '../cli/host_prompt';
+import {addHomeGateway} from '../engine/homegw';
 import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
 import {TopologyCanvas, shortPortLabel} from './topology_svg';
 import {str} from '../strings';
@@ -518,6 +519,7 @@ export class NetLabWorkspace {
             addToolBtn('add:laptop', str('ui_laptop'), str('ui_add_wireless_laptop_to_canvas'));
             addToolBtn('add:smartphone', str('ui_phone'), str('ui_add_smartphone_to_canvas'));
             addToolBtn('add:ipphone', str('ui_ip_phone'), str('ui_add_ip_phone_to_canvas'));
+            addToolBtn('add:homegw', str('ui_homegw'), str('ui_add_homegw_to_canvas'));
             addToolBtn('add:printer', str('ui_printer'), str('ui_add_printer_to_canvas'));
             addToolBtn('add:wlc', str('ui_wlc'), str('ui_add_wlc_to_canvas'));
             addToolBtn('add:switch', str('ui_switch'), str('ui_add_l2_switch_to_canvas'));
@@ -770,6 +772,19 @@ export class NetLabWorkspace {
             return;
         }
         this.pushUndo();
+        if (type === 'homegw') {
+            const parts = addHomeGateway(this.sim, Math.round(pt.x), Math.round(pt.y));
+            this.activeTool = 'select';
+            this.selectedDeviceId = parts.router.id;
+            this.canvas.selectedDeviceId = parts.router.id;
+            this.sim.converge();
+            this.canvas.render(this.sim);
+            this.renderToolbar();
+            this.renderInspector();
+            this.notifyChange();
+            this.setStatus(str('ui_added', {id: parts.router.id, type}));
+            return;
+        }
         const prefixMap = {
             pc: 'PC', laptop: 'LAP', smartphone: 'PHN', ipphone: 'IPP', wlc: 'WLC', printer: 'PRN', switch: 'SW', router: 'R',
             server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
