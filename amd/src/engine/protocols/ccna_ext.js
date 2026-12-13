@@ -30,6 +30,7 @@
 /* eslint-disable complexity, max-depth */
 import {sameSubnet, subnetInfo} from '../ip';
 import {macToEui64, parseIPv6CIDR} from '../ipv6';
+import {redistributionAllowed} from './policy';
 
 export const AD_EIGRP = 90;
 export const AD_OSPFV3 = 110;
@@ -226,7 +227,9 @@ export function convergeEigrp(sim) {
             const matched = (r.eigrp.networks || []).some(
                 (n) => sameSubnet(iface.ip, n.network || n, info.prefix) || sameSubnet(iface.ip, n.network || n, 8)
             );
-            if (matched || (r.eigrp.redistribute || []).includes('connected')) {
+            const redistributed = (r.eigrp.redistribute || []).includes('connected')
+                && redistributionAllowed(r, r.eigrp, 'connected', {network: info.network, prefix: info.prefix, iface: iface.name});
+            if (matched || redistributed) {
                 map.set(`${info.network}/${info.prefix}`, {
                     type: 'C-EIGRP',
                     network: info.network,
@@ -242,7 +245,7 @@ export function convergeEigrp(sim) {
         if ((r.eigrp.redistribute || []).includes('static')) {
             for (const sr of r.staticRoutes) {
                 const key = `${sr.network}/${sr.prefix}`;
-                if (!map.has(key)) {
+                if (!map.has(key) && redistributionAllowed(r, r.eigrp, 'static', sr)) {
                     map.set(key, {
                         type: 'D EX',
                         network: sr.network,
@@ -381,7 +384,8 @@ function injectOspfExternal(r, ospfRouters) {
     if ((r.ospf.redistribute || []).includes('connected')) {
         for (const iface of r.interfaces.values()) {
             const info = iface.ip ? subnetInfo(iface.ip, iface.prefix) : null;
-            if (info && iface.adminUp) {
+            const route = info && {network: info.network, prefix: info.prefix, iface: iface.name};
+            if (info && iface.adminUp && redistributionAllowed(r, r.ospf, 'connected', route)) {
                 external.push({network: info.network, prefix: info.prefix, mask: info.mask});
             }
         }
@@ -433,7 +437,7 @@ export function convergeOspfExt(sim) {
                 if (!pathToR) {
                     continue;
                 }
-                for (const sr of r.staticRoutes) {
+                for (const sr of r.staticRoutes.filter((s) => redistributionAllowed(r, r.ospf, 'static', s))) {
                     const exists = other.dynamicRoutes.some((rt) => rt.network === sr.network && rt.prefix === sr.prefix);
                     if (!exists) {
                         other.dynamicRoutes.push({

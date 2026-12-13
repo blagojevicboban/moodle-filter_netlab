@@ -24,6 +24,7 @@
 
 /* eslint-disable complexity */
 import {parseIPv4} from '../engine/ip';
+import {n12RouterConfig} from './ios_n12';
 import {canonicalInterfaceName} from '../engine/device';
 
 /**
@@ -677,8 +678,10 @@ export function n7RouterConfig(cfg, proto) {
         lines.push(' no auto-summary');
     }
     for (const source of (cfg.redistribute || [])) {
-        lines.push(` redistribute ${source}${proto === 'ospf' && source !== 'connected' ? ' subnets' : ''}`);
+        const map = cfg.redistributeMap?.[source] ? ` route-map ${cfg.redistributeMap[source]}` : '';
+        lines.push(` redistribute ${source}${proto === 'ospf' && source !== 'connected' ? ' subnets' : ''}${map}`);
     }
+    lines.push(...n12RouterConfig(cfg));
     if (cfg.defaultOriginate) {
         lines.push(` default-information originate${cfg.defaultAlways ? ' always' : ''}`);
     }

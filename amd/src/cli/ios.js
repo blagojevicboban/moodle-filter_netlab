@@ -26,6 +26,7 @@
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
+import {n12Global, n12Interface, n12RouteMap, n12Router, n12Show} from './ios_n12';
 import {n11Config, n11Global, n11Interface, n11Show} from './ios_n11';
 import {n10Interface, n10InterfaceLines, n10ShowPpp} from './ios_n10';
 import {n9Exec, n9Global, n9Line, n9Show, n9Sla} from './ios_n9';
@@ -159,6 +160,12 @@ const MODE_HELP = {
         ['exit', 'Exit from access-list configuration mode'],
         ['end', 'Exit to privileged EXEC mode'],
     ],
+    'config-route-map': [
+        ['match', 'Match values from routing table (ip address, interface)'],
+        ['set', 'Set values in destination routing protocol (ip next-hop, interface, metric)'],
+        ['exit', 'Exit from route-map configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
     'config-v6': [
         ['address', 'Address prefix (DHCPv6 pool)'],
         ['dns-server', 'DNS server (DHCPv6 pool)'],
@@ -289,6 +296,8 @@ export class IosSession {
                 return `${host}(config-ext-nacl)#`;
             case 'config-router':
                 return `${host}(config-router)#`;
+            case 'config-route-map':
+                return `${host}(config-route-map)#`;
             case 'config-v6':
                 return this.v6Context?.kind === 'pool' ? `${host}(config-dhcpv6)#` : `${host}(config-rtr)#`;
             case 'config-vlan':
@@ -529,6 +538,9 @@ export class IosSession {
         if (this.mode === 'config-router') {
             return this.execRouterConfig(tokens);
         }
+        if (this.mode === 'config-route-map') {
+            return n12RouteMap(this, tokens);
+        }
         if (this.mode === 'config-v6') {
             return n11Config(this, tokens);
         }
@@ -702,7 +714,7 @@ export class IosSession {
             this.sim.converge();
             return security;
         }
-        const extra = n7Global(this, args, negated) ?? n9Global(this, args, negated);
+        const extra = n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
         if (extra !== null) {
             this.sim.converge();
             return extra;
@@ -1114,7 +1126,7 @@ export class IosSession {
             return security;
         }
         const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated)
-            ?? n11Interface(this, iface, args, negated);
+            ?? n11Interface(this, iface, args, negated) ?? n12Interface(this, iface, args, negated);
         if (extra !== null) {
             return extra;
         }
@@ -1312,7 +1324,7 @@ export class IosSession {
      * @returns {string}
      */
     execRouterConfig(tokens) {
-        const extra = n7Router(this, tokens);
+        const extra = n12Router(this, tokens) ?? n7Router(this, tokens);
         if (extra !== null) {
             return extra;
         }
@@ -1498,7 +1510,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args)
+        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args)
             ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;

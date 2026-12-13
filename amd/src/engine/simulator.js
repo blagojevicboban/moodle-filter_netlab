@@ -41,6 +41,7 @@ import {
 } from './packet';
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
 import {convergePpp, serialProtocol} from './ppp';
+import {convergePolicy, policyRoute} from './protocols/policy';
 import {convergeDhcpv6, convergeIPv6Routing} from './protocols/ipv6_n11';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
@@ -316,6 +317,7 @@ export class NetworkSimulator {
         convergeCdpLldp(this);
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);
+        convergePolicy(this);
         convergePpp(this);
         convergeDiagnostics(this);
         return {stp, hsrp, vrrp};
@@ -1012,7 +1014,8 @@ export class NetworkSimulator {
         }
 
         // 7. Route lookup (Longest Prefix Match).
-        const routeRes = dev.lookupRoute(dstIp, (d, i) => this.isLinkUp(d, i));
+        const linkUp = (d, i) => this.isLinkUp(d, i);
+        const routeRes = policyRoute(dev, inIface, working, linkUp) ?? dev.lookupRoute(dstIp, linkUp);
         if (!routeRes) {
             this.recordTrace({
                 action: 'drop',

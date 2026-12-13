@@ -30,7 +30,8 @@ DHCPv6 (stateful i stateless, `ipv6 dhcp pool`), EIGRP za IPv6, OSPFv3 CLI, `ipv
 Ostalo: DHCPv6 prefix delegation, relay, `ipv6 nd prefix` opcije, `show ipv6 protocols`, `ipv6 unicast-routing` se ne cuva pri snimanju, domaćin nema CLI za DHCPv6 (samo podešavanje `ipv6Dhcp`).
 
 ### N12 Usmeravanje i switch funkcije za viši nivo
-`route-map`, `ip prefix-list`, `distribute-list`, policy-based routing, VRF-lite, IPsec site-to-site
+Uradjeno u 0.12.0 (deo 1): `route-map`, `ip prefix-list`, `distribute-list ... in`, policy-based routing, `redistribute ... route-map`. Ostalo iz dela 1: `distribute-list out` (samo se pamti), `set metric/local-preference` se samo pamte, route-map na BGP, `ip local policy`, `set ip next-hop` bez provere dostupnosti.
+Ostalo iz N12:  VRF-lite, IPsec site-to-site
 (`crypto isakmp/ipsec`, `show crypto isakmp sa`), VTP, DTP, SPAN (`monitor session`), voice VLAN, PoE, `storm-control`,
 UDLD, `class-map`/`policy-map` (osnovni QoS), IGMP snooping.
 

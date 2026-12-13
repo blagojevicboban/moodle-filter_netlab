@@ -1,5 +1,14 @@
 # Changelog — filter_netlab
 
+## 0.12.0 - 2026-12-13 (stable)
+
+- Routing policy, part 1 of phase N12. `ip prefix-list NAME [seq N] permit|deny A.B.C.D/len [ge N] [le N]`, `show ip prefix-list [name]`.
+- `route-map NAME [permit|deny] [seq]` with `match ip address <acl...>|prefix-list <name...>`, `match interface`, `set ip next-hop`, `set interface`, `set metric`, `set local-preference`, `set tag`; `show route-map [name]` (with the number of policy-routed packets).
+- Policy-based routing: `ip policy route-map NAME` on an interface sends the packets that match a permit clause to the set next hop (or interface); a deny clause or no match leaves them to the routing table. `show ip policy`.
+- `distribute-list [prefix] NAME in [interface]` under OSPF, EIGRP and RIP removes the learned routes the list denies (`out` is stored and printed, not applied yet).
+- `redistribute static|connected route-map NAME` lets only the permitted networks into OSPF and EIGRP.
+- Everything is kept in running-config and survives saving and loading.
+
 ## 0.11.0 - 2026-12-13 (stable)
 
 - DHCPv6: `ipv6 dhcp pool <name>` (`address prefix`, `dns-server`, `domain-name`), `ipv6 dhcp server <pool>` on an interface, `ipv6 address dhcp` on a router interface (a host takes the same service with the interface setting `ipv6Dhcp`). Clients get the same address every time; stateless clients get the DNS server and domain. `show ipv6 dhcp pool|binding`.
