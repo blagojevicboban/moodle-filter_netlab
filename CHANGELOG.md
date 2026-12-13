@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.21.0 - 2026-12-13 (stable)
+
+- A locked device now also keeps its configuration: outside the authoring mode `configure terminal` answers "% This device is locked by the teacher" and the Config and Services tabs of the right-hand panel are disabled with a notice. Show and ping commands still work. The author (wizard) can configure locked devices.
+- Checked in a real browser: lock and unlock from the right-click menu, padlock, JSON, disabled Config tab and refused CLI.
+
 ## 0.20.0 - 2026-12-13 (stable)
 
 - Authoring mode of the workspace (option `authoring: true`, used by the activity wizard of qtype_netlab 0.6.0): the right-click menu of a device and of a cable can lock and unlock it. A locked device is drawn with a padlock and students cannot move or delete it; a locked cable cannot be deleted. Locks were already saved in the topology JSON, this adds the way to set them without editing JSON.

@@ -331,6 +331,7 @@ $string['ui_destination_has_no_ipv4_address'] = 'Odredište {$a->hostname} nema 
 $string['ui_destination_has_no_ipv4_or'] = 'Odredište {$a->hostname} nema podešenu IPv4 ni IPv6 adresu.';
 $string['ui_device'] = 'Uređaj:';
 $string['ui_device_is_locked'] = 'Uređaj {$a->hostname} je zaključan.';
+$string['ui_device_locked'] = 'Nastavnik je zaključao ovaj uređaj: njegova konfiguracija se ne može menjati.';
 $string['ui_dhcp'] = 'DHCP';
 $string['ui_dhcp_failed_on_no_dhcp'] = '✕ DHCP nije uspeo na uređaju {$a->hostname} (nema dostupnog DHCP servera ni relaya).';
 $string['ui_dhcp_lease_on_gw'] = '✓ DHCP zakup na uređaju {$a->hostname}: {$a->ip}/{$a->prefix} (GW {$a->defaultRouter})';

@@ -331,6 +331,7 @@ $string['ui_destination_has_no_ipv4_address'] = 'Destination {$a->hostname} has 
 $string['ui_destination_has_no_ipv4_or'] = 'Destination {$a->hostname} has no IPv4 or IPv6 address configured.';
 $string['ui_device'] = 'Device:';
 $string['ui_device_is_locked'] = 'Device {$a->hostname} is locked.';
+$string['ui_device_locked'] = 'This device is locked by the teacher: its configuration cannot be changed.';
 $string['ui_dhcp'] = 'DHCP';
 $string['ui_dhcp_failed_on_no_dhcp'] = '✕ DHCP failed on {$a->hostname} (no DHCP server or relay reachable).';
 $string['ui_dhcp_lease_on_gw'] = '✓ DHCP Lease on {$a->hostname}: {$a->ip}/{$a->prefix} (GW {$a->defaultRouter})';

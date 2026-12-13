@@ -41,7 +41,7 @@ UDLD, `class-map`/`policy-map` (osnovni QoS), IGMP snooping.
 ### N13 Uređaji i alati
 - (Uradjeno u 0.15.0) Inspect alat: lupa nad uređajem koja prikazuje ARP, MAC i tabelu rutiranja bez otvaranja CLI-ja.
 - (Uradjeno u 0.15.0) Export snimka iz sniffera u pcap (Wireshark).
-- (IP telefon + CME uradjeno u 0.16.0, WLC + lightweight AP u 0.17.0, štampač u 0.18.0, home gateway u 0.19.0 kao grupa uređaja; Activity Wizard u 0.20.0 (zaključavanje) + qtype 0.6.0; ostalo: zaključavanje konfiguracije u CLI-ju) IP telefon + Call Manager, Wireless LAN Controller + lightweight AP, home gateway sa DSL/kablovskim modemom, štampač.
+- (IP telefon + CME uradjeno u 0.16.0, WLC + lightweight AP u 0.17.0, štampač u 0.18.0, home gateway u 0.19.0 kao grupa uređaja; Activity Wizard u 0.20.0 (zaključavanje) + qtype 0.6.0; zaključavanje konfiguracije u CLI-ju i Config tabu u 0.21.0) IP telefon + Call Manager, Wireless LAN Controller + lightweight AP, home gateway sa DSL/kablovskim modemom, štampač.
 - Activity Wizard za nastavnika: vizuelno zadavanje početne topologije, zaključanih delova i bodova.
 - Daleko: IoT (senzori, aktuatori, SBC/MCU), Multiuser, SDN kontroler, geografski Physical view, skripting API.
 

@@ -71,6 +71,7 @@ export const STR = {
     'ui_ctx_unlock_device': 'Unlock',
     'ui_ctx_lock_cable': 'Lock cable (students cannot change it)',
     'ui_ctx_unlock_cable': 'Unlock cable',
+    'ui_device_locked': 'This device is locked by the teacher: its configuration cannot be changed.',
     'ui_wlc': '+ WLC',
     'ui_ip_phone': '+ IP phone',
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',

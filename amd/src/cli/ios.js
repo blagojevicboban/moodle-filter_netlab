@@ -631,6 +631,9 @@ export class IosSession {
             'configure', 'show', 'ping', 'traceroute', 'write', 'copy', 'erase', 'reload', 'disable', 'exit', 'debug', 'undebug', 'clear',
         ]);
         if (cmd === 'configure') {
+            if (this.device.locked && this.sim.enforceLocks) {
+                return '% This device is locked by the teacher: its configuration cannot be changed.';
+            }
             if (!tokens[1] || isPrefix(tokens[1], 'terminal')) {
                 this.mode = 'config';
                 return 'Enter configuration commands, one per line. End with CNTL/Z.';

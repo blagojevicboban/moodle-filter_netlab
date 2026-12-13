@@ -390,6 +390,7 @@ export class NetLabWorkspace {
     loadTopology(topologyJson) {
         this.stopPlayback();
         this.sim = NetworkSimulator.fromJSON(topologyJson);
+        this.sim.enforceLocks = !this.options.authoring;
         this.sim.converge();
         this.iosSessions.clear();
         this.hostSessions.clear();
@@ -1389,9 +1390,15 @@ export class NetLabWorkspace {
             this.renderPhysicalTab(body, dev);
         } else if (this.inspectorTab === 'config') {
             this.renderConfigTab(body, dev);
+            if (this.configLocked(dev)) {
+                body.querySelectorAll('input, select, textarea, button').forEach((control) => {
+                    control.disabled = true;
+                });
+                body.prepend(el('p', {className: 'netlab-field-error', text: str('ui_device_locked')}));
+            }
         } else if (this.inspectorTab === 'services') {
             renderServices(body, dev, {
-                readOnly: this.options.readOnly,
+                readOnly: this.options.readOnly || this.configLocked(dev),
                 change: (apply) => {
                     this.pushUndo();
                     apply();
@@ -1473,6 +1480,16 @@ export class NetLabWorkspace {
     }
 
     /**
+     * Whether students may not change the configuration of a device: a locked device outside the authoring mode.
+     *
+     * @param {object} dev
+     * @returns {boolean}
+     */
+    configLocked(dev) {
+        return Boolean(dev.locked) && !this.options.authoring;
+    }
+
+    /**
      * Render GUI Config tab (hostname, gateway, DNS, interfaces IP/Mask/AdminUp/VLAN).
      *
      * @param {HTMLElement} container
@@ -1480,11 +1497,17 @@ export class NetLabWorkspace {
      */
     renderConfigTab(container, dev) {
         const addField = (label, value, onCommit, placeholder = '') => {
+            const frozen = this.configLocked(dev);
             const input = el('input', {
                 className: 'netlab-input',
                 attrs: {type: 'text', value: value || '', placeholder},
                 on: {
                     change: (evt) => {
+                        if (frozen) {
+                            this.setStatus(str('ui_device_locked'));
+                            this.renderInspector();
+                            return;
+                        }
                         try {
                             onCommit(evt.target.value.trim());
                             this.sim.converge();
@@ -1526,7 +1549,7 @@ export class NetLabWorkspace {
             }, str('ui_e_g_school_wifi'));
         }
         renderSecurity(container, dev, {
-            readOnly: this.options.readOnly,
+            readOnly: this.options.readOnly || this.configLocked(dev),
             change: (apply) => {
                 this.pushUndo();
                 apply();
@@ -1539,7 +1562,7 @@ export class NetLabWorkspace {
 
         renderVm(container, dev, {
             sim: this.sim,
-            readOnly: this.options.readOnly,
+            readOnly: this.options.readOnly || this.configLocked(dev),
             change: (apply) => {
                 this.pushUndo();
                 apply();
