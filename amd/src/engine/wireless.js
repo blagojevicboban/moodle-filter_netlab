@@ -25,6 +25,7 @@
  */
 
 import {accepts} from './protocols/security';
+import {controllerOf, wlanRadio, wlansOf} from './protocols/wlc';
 
 export const AP_MODES = ['ap', 'repeater', 'client', 'bridge'];
 
@@ -39,6 +40,35 @@ function modeOf(ap) {
 }
 
 /**
+ * A lightweight access point radiates the WLAN of the controller that its client asks for.
+ *
+ * @param {object} ap
+ * @param {object} dev
+ */
+function tune(ap, dev) {
+    const wlan = ap.lwap?.wlans.find((w) => w.ssid === dev.wireless?.ssid);
+    if (wlan) {
+        Object.assign(ap.wireless, wlanRadio(wlan));
+        ap.lwap.current = wlan;
+    }
+}
+
+/**
+ * Let lightweight access points take their WLANs from the controller they have joined.
+ *
+ * @param {object} sim
+ * @param {Array<object>} devices
+ */
+function joinControllers(sim, devices) {
+    devices.filter((d) => d.type === 'ap' && d.wireless?.controller).forEach((ap) => {
+        const wlc = controllerOf(sim, ap);
+        const wlans = wlc ? wlansOf(wlc).filter((w) => w.enabled) : [];
+        ap.lwap = wlans.length ? {wlc: wlc.id, wlans, current: wlans[0]} : null;
+        Object.assign(ap.wireless, wlans.length ? wlanRadio(wlans[0]) : {ssid: '', security: 'open', passphrase: ''});
+    });
+}
+
+/**
  * Of the access points that let a device in, the nearest one.
  *
  * @param {Array<object>} points
@@ -46,6 +76,7 @@ function modeOf(ap) {
  * @returns {object|null}
  */
 function nearest(points, dev) {
+    points.forEach((p) => tune(p, dev));
     const radio = dev.getInterface('Wireless0');
     const distance = (p) => Math.hypot(p.x - dev.x, p.y - dev.y);
     return points.filter((p) => p !== dev && accepts(p, dev, radio.mac)).sort((a, b) => distance(a) - distance(b))[0] || null;
@@ -106,6 +137,7 @@ export function convergeWireless(sim) {
             dev.wireless.associatedAp = null;
         }
     });
+    joinControllers(sim, devices);
     const points = devices.filter((d) => d.type === 'ap' && d.poweredOn && d.wireless?.ssid);
     const roots = points.filter((p) => modeOf(p) === 'ap');
     points.filter((p) => ['repeater', 'client'].includes(modeOf(p)) && listening(p)).forEach((slave) => {
@@ -126,6 +158,9 @@ export function convergeWireless(sim) {
         const ap = nearest(serving, dev);
         if (ap) {
             associate(sim, dev, ap);
+            if (ap.lwap) {
+                ap.getInterface(`Wireless0/${dev.id}`).accessVlan = ap.lwap.current.vlan;
+            }
         }
     });
 }

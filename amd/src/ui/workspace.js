@@ -518,6 +518,7 @@ export class NetLabWorkspace {
             addToolBtn('add:laptop', str('ui_laptop'), str('ui_add_wireless_laptop_to_canvas'));
             addToolBtn('add:smartphone', str('ui_phone'), str('ui_add_smartphone_to_canvas'));
             addToolBtn('add:ipphone', str('ui_ip_phone'), str('ui_add_ip_phone_to_canvas'));
+            addToolBtn('add:wlc', str('ui_wlc'), str('ui_add_wlc_to_canvas'));
             addToolBtn('add:switch', str('ui_switch'), str('ui_add_l2_switch_to_canvas'));
             addToolBtn('add:l3switch', '+ L3 Sw', str('ui_add_l3_switch_to_canvas'));
             addToolBtn('add:hub', str('ui_hub'), str('ui_add_hub_to_canvas'));
@@ -769,7 +770,7 @@ export class NetLabWorkspace {
         }
         this.pushUndo();
         const prefixMap = {
-            pc: 'PC', laptop: 'LAP', smartphone: 'PHN', ipphone: 'IPP', switch: 'SW', router: 'R',
+            pc: 'PC', laptop: 'LAP', smartphone: 'PHN', ipphone: 'IPP', wlc: 'WLC', switch: 'SW', router: 'R',
             server: 'SRV', l3switch: 'L3SW', hub: 'HUB', ap: 'AP', sniffer: 'SNF', cloud: 'CLD',
             hypervisor: 'HV', firewall: 'FW', attacker: 'ATT',
         };

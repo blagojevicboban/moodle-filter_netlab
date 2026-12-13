@@ -128,6 +128,16 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'wlc') {
+        g.appendChild(svgEl('rect', {x: -22, y: -10, width: 44, height: 20, rx: 4, fill: '#0e7490', stroke: '#0f172a', 'stroke-width': 1.8}));
+        [-12, -4].forEach((x) => g.appendChild(svgEl('rect', {x, y: -4, width: 6, height: 8, rx: 1, fill: '#a5f3fc'})));
+        [-4, 0, 4].forEach((r, i) => g.appendChild(svgEl('path', {
+            d: `M ${10 - r * 1.5} ${-14 - i * 3} A ${r * 3 + 6} ${r * 3 + 6} 0 0 1 ${10 + r * 1.5} ${-14 - i * 3}`,
+            fill: 'none', stroke: '#0e7490', 'stroke-width': 1.8,
+        })));
+        return g;
+    }
+
     if (type === 'ipphone') {
         g.appendChild(svgEl('rect', {x: -20, y: -8, width: 40, height: 24, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
         g.appendChild(svgEl('rect', {x: -14, y: -19, width: 28, height: 8, rx: 3, fill: '#475569', stroke: '#0f172a', 'stroke-width': 1.8}));

@@ -100,6 +100,9 @@ function wireless(container, dev, api) {
     if (dev.type !== 'ap') {
         return;
     }
+    container.append(field(str('ui_ap_controller'), input(wifi.controller || '', api, (value) => () => {
+        wifi.controller = value || undefined;
+    })));
     const mode = document.createElement('select');
     mode.className = 'netlab-select';
     mode.disabled = api.readOnly;

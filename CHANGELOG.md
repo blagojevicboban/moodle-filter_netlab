@@ -1,5 +1,11 @@
 # Changelog — filter_netlab
 
+## 0.17.0 - 2026-12-13 (stable)
+
+- Wireless LAN controller: new device type (`+ WLC`, one FastEthernet0 port, a host with the command prompt). Commands: `config wlan create <id> <ssid>`, `config wlan security <id> open|wep|wpa2 [key]`, `config wlan vlan <id> <vlan>`, `config wlan enable|disable|delete <id>`, `show wlan summary`, `show ap summary`, `show client summary`. WLANs are saved with the topology.
+- Lightweight access point: an access point with a controller address (field "Wireless LAN controller" in the security tab, `wireless.controller` in JSON) takes its SSID, security and key from the enabled WLANs of that controller. It joins when a wired path with links up connects it to the controller, otherwise it radiates nothing. A client is served by the WLAN with its own SSID, and its traffic is switched locally on the AP port in the VLAN of the WLAN.
+- Not done: CAPWAP discovery, DHCP option 43, join by a routed path with ACLs, roaming between APs, WLAN profiles with several AP groups, RADIUS (802.1X), `config` commands for AP names.
+
 ## 0.16.0 - 2026-12-13 (stable)
 
 - IP phone: new device type (`+ IP phone`, one FastEthernet0 port, treated as a host with the command prompt). It is tagged with the voice VLAN of the switch port it is plugged into (`switchport voice vlan N`), and an access port now carries its access VLAN and its voice VLAN. Shown in `show power inline` as a powered device.

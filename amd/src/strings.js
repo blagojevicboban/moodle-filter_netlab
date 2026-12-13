@@ -33,6 +33,7 @@ import {PRESET_TEXTS} from './preset_texts';
 /* eslint-disable max-len */
 export const STR = {
     ...PRESET_TEXTS,
+    'ui_add_wlc_to_canvas': 'Add wireless LAN controller to canvas',
     'ui_add_ip_phone_to_canvas': 'Add IP phone to canvas',
     'ui_ctx_config': 'Settings (Config)',
     'ui_ctx_cli': 'Open CLI',
@@ -62,6 +63,7 @@ export const STR = {
     'ui_inspect_routes': 'IPv4 routing table',
     'ui_inspect_routes6': 'IPv6 routing table',
     'ui_inspect_title': 'Inspect: tables of this device',
+    'ui_wlc': '+ WLC',
     'ui_ip_phone': '+ IP phone',
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',
     'ui_interfaces': 'Interfaces',
@@ -361,6 +363,7 @@ export const STR = {
     'ui_group_rm3': 'Computer networks III (curriculum 2024)',
     'ui_group_zis': 'Protection of information systems',
     'ui_group_other': 'Other network exercises',
+    'ui_ap_controller': 'Wireless LAN controller (address, makes this a lightweight AP)',
     'ui_ap_mode': 'Access point mode',
     'ui_ap_mode_ap': 'Access point',
     'ui_ap_mode_repeater': 'Repeater',

@@ -29,6 +29,7 @@ import {ATTACK_HELP, attackCommand} from './attack_prompt';
 import {SCAN_DEFAULT_PORTS, serviceOf} from '../engine/attack';
 import {listens} from '../engine/protocols/apps';
 import {phoneCommand} from '../engine/protocols/voice';
+import {wlcCommand} from '../engine/protocols/wlc';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -207,6 +208,10 @@ export class HostPromptSession {
         if (phone !== null) {
             return phone;
         }
+        const wlc = this.device.type === 'wlc' ? wlcCommand(this.sim, this.device, tokens) : null;
+        if (wlc !== null) {
+            return wlc;
+        }
         const attack = attackCommand(this.sim, this.device, tokens);
         if (attack !== null) {
             return attack;
@@ -219,6 +224,10 @@ export class HostPromptSession {
                     'Available commands:',
                     '  getmac | netstat [-an|-r] | pathping <ip>',
                     ...(this.device.type === 'attacker' ? ATTACK_HELP : []),
+                    ...(this.device.type === 'wlc' ? [
+                        '  config wlan create|delete|enable|disable|security|vlan ...',
+                        '  show wlan summary | ap summary | client summary',
+                    ] : []),
                     ...(this.device.type === 'ipphone' ? ['  phone [callmanager <ip>] | dial <number>   IP phone'] : []),
                     '  ipconfig [/all | /renew]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',

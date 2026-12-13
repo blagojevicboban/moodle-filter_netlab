@@ -65,7 +65,7 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 const DEVICE_SETTINGS = Object.freeze([
     'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
     'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'poeRequired', 'vtp', 'spanSessions', 'udld', 'isakmpPolicies', 'isakmpKeys', 'transformSets', 'cryptoMaps', 'classMaps', 'policyMaps',
-    'telephony', 'phone',
+    'telephony', 'phone', 'wlans',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({
@@ -79,6 +79,7 @@ export const DEVICE_TYPES = Object.freeze({
     AP: 'ap',
     SNIFFER: 'sniffer',
     IPPHONE: 'ipphone',
+    WLC: 'wlc',
     ROUTER: 'router',
     CLOUD: 'cloud',
     HYPERVISOR: 'hypervisor',
@@ -214,6 +215,7 @@ const DEFAULT_PORTS = {
     ],
     smartphone: [{name: 'Wireless0', speed: 54, media: 'wireless'}],
     ipphone: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
+    wlc: [{name: 'FastEthernet0', speed: 1000, media: 'copper'}],
     server: [{name: 'FastEthernet0', speed: 1000, media: 'copper'}],
     ap: [
         {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', mode: 'access'},
@@ -876,6 +878,7 @@ export class Device {
             ssid: opts.wireless.ssid || '',
             security: opts.wireless.security || 'open', // 'open' | 'wep' | 'wpa2'
             ...(opts.wireless.mode ? {mode: opts.wireless.mode} : {}),
+            ...(opts.wireless.controller ? {controller: opts.wireless.controller} : {}),
             ...(opts.wireless.hidden ? {hidden: true} : {}),
             ...(opts.wireless.macFilter?.length ? {macFilter: [...opts.wireless.macFilter]} : {}),
             passphrase: opts.wireless.passphrase || '',
@@ -988,6 +991,7 @@ export class Device {
             || this.type === DEVICE_TYPES.SMARTPHONE
             || this.type === DEVICE_TYPES.SERVER
             || this.type === DEVICE_TYPES.IPPHONE
+            || this.type === DEVICE_TYPES.WLC
             || this.type === DEVICE_TYPES.ATTACKER;
     }
 
@@ -1664,6 +1668,7 @@ export class Device {
                 security: this.wireless.security,
                 passphrase: this.wireless.passphrase,
                 ...(this.wireless.mode ? {mode: this.wireless.mode} : {}),
+                ...(this.wireless.controller ? {controller: this.wireless.controller} : {}),
                 ...(this.wireless.hidden ? {hidden: true} : {}),
                 ...(this.wireless.macFilter?.length ? {macFilter: [...this.wireless.macFilter]} : {}),
             };
