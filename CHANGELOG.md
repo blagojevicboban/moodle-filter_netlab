@@ -1,5 +1,15 @@
 # Changelog — filter_netlab
 
+## 0.9.0 - 2026-12-13 (stable)
+
+- Time: `ntp server <ip>` and `ntp master [stratum]` (a client is synchronized when the server is reachable and itself synchronized, and takes the server's clock), `show ntp status`, `show ntp associations`, `clock set hh:mm:ss day month year` (also month before day), `clock timezone`, `show clock [detail]`; the `*` in front of the time goes away once the clock is set or synchronized.
+- Logging: `service timestamps log|debug datetime|uptime [msec] [year]`, `no service timestamps`, `logging buffered [size] [level]` (the level filters by severity, `no logging buffered` stops the buffer), `logging console`, `logging trap`.
+- SNMP: `snmp-server community|location|contact|host|enable traps`, `show snmp [community]`.
+- SSH: `crypto key generate rsa [modulus n]` (needs a domain name), `crypto key zeroize rsa` (turns SSH off), `ip ssh version|time-out|authentication-retries`, `show ip ssh`, `show crypto key mypubkey rsa`; `access-class <acl> in` on the vty lines refuses SSH from addresses the ACL denies.
+- AAA: `aaa new-model` and `aaa authentication|authorization login|exec <list> <methods>` are kept and printed (they are not enforced yet), `show aaa method-lists`.
+- IP SLA: `ip sla <n>`, `icmp-echo`, `frequency`, `timeout`, `ip sla schedule`, `show ip sla configuration|statistics`; a probe runs when it is scheduled and every time the statistics are shown.
+- Fix: a saved workspace and a copy of a device now keep what the CLI sets. PortFast and BPDU Guard, EIGRP (it was not saved at all), the OSPF options (`redistribute`, default-information, area types, ...), named ACLs and all the settings of this and the two previous releases survive saving, loading and the class view.
+
 ## 0.8.0 - 2026-12-13 (stable)
 
 - New show commands: `show ip protocols` (OSPF, EIGRP, RIP, BGP), `show ip ospf`, `show ip ospf interface [brief]`, `show interfaces trunk`, `show interfaces status`, `show clock`, `show flash:`, `show controllers`, `show inventory`, `show logging`, `show users`, `show ip dhcp binding|pool`, `show ip cef`, `show debugging`.

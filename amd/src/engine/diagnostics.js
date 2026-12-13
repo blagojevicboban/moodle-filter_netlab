@@ -25,6 +25,10 @@
 
 /* eslint-disable complexity */
 const LOG_LIMIT = 200;
+const DEFAULT_BASE = Date.UTC(2026, 0, 1, 0, 0, 0);
+const SEVERITY = {
+    emergencies: 0, alerts: 1, critical: 2, errors: 3, warnings: 4, notifications: 5, informational: 6, debugging: 7,
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -48,7 +52,7 @@ const pad = (n, width = 2) => String(n).padStart(width, '0');
  * @returns {Date}
  */
 export function deviceClock(dev, simNow) {
-    const base = dev.clockBase ?? Date.UTC(2026, 0, 1, 0, 0, 0);
+    const base = dev.ntpStatus?.synced ? dev.ntpStatus.base : (dev.clockBase ?? DEFAULT_BASE);
     return new Date(base + simNow);
 }
 
@@ -57,13 +61,34 @@ export function deviceClock(dev, simNow) {
  *
  * @param {object} dev
  * @param {number} simNow
+ * @param {string} [kind] `log` or `debug`
  * @returns {string}
  */
-export function logStamp(dev, simNow) {
+export function logStamp(dev, simNow, kind = 'log') {
+    const conf = dev.timestamps?.[kind] || {mode: 'datetime', msec: true};
+    if (conf.mode === 'none') {
+        return '';
+    }
     const d = deviceClock(dev, simNow);
-    const prefix = dev.clockBase === undefined ? '*' : '';
-    return `${prefix}${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, ' ')} `
-        + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.${pad(d.getUTCMilliseconds(), 3)}`;
+    const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+    if (conf.mode === 'uptime') {
+        const total = Math.floor(simNow / 1000);
+        return `${pad(Math.floor(total / 3600))}:${pad(Math.floor(total / 60) % 60)}:${pad(total % 60)}`;
+    }
+    const prefix = clockTrusted(dev) ? '' : '*';
+    const year = conf.year ? ` ${d.getUTCFullYear()}` : '';
+    const msec = conf.msec ? `.${pad(d.getUTCMilliseconds(), 3)}` : '';
+    return `${prefix}${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, ' ')}${year} ${time}${msec}`;
+}
+
+/**
+ * Whether the clock was set by hand or synchronized with NTP (no `*` in front of the time).
+ *
+ * @param {object} dev
+ * @returns {boolean}
+ */
+export function clockTrusted(dev) {
+    return dev.clockBase !== undefined || Boolean(dev.ntpStatus?.synced);
 }
 
 /**
@@ -75,7 +100,7 @@ export function logStamp(dev, simNow) {
  */
 export function clockText(dev, simNow) {
     const d = deviceClock(dev, simNow);
-    const prefix = dev.clockBase === undefined ? '*' : '';
+    const prefix = clockTrusted(dev) ? '' : '*';
     const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.${pad(d.getUTCMilliseconds(), 3)}`;
     return `${prefix}${time} UTC `
         + `${DAYS[d.getUTCDay()]} ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${d.getUTCFullYear()}`;
@@ -92,6 +117,20 @@ function hasLog(dev) {
 }
 
 /**
+ * Severity number of a level given as a name or a digit.
+ *
+ * @param {string|number|undefined} level
+ * @param {number} fallback
+ * @returns {number}
+ */
+export function levelNumber(level, fallback) {
+    if (level === undefined || level === null) {
+        return fallback;
+    }
+    return SEVERITY[level] ?? (/^[0-7]$/.test(String(level)) ? Number(level) : fallback);
+}
+
+/**
  * Add a message to the log buffer of a device.
  *
  * @param {object} dev
@@ -100,10 +139,15 @@ function hasLog(dev) {
  * @param {boolean} [debug] A debug line is also shown after the next command
  */
 export function logMessage(dev, simNow, text, debug = false) {
-    if (!hasLog(dev)) {
+    if (!hasLog(dev) || dev.logging?.buffered === null) {
         return;
     }
-    const line = `${logStamp(dev, simNow)}: ${text}`;
+    const severity = debug ? 7 : Number(/%[A-Z0-9_]+-(\d)-/.exec(text)?.[1] ?? 6);
+    if (severity > levelNumber(dev.logging?.buffered?.level, 7)) {
+        return;
+    }
+    const stamp = logStamp(dev, simNow, debug ? 'debug' : 'log');
+    const line = stamp ? `${stamp}: ${text}` : text;
     dev.logBuffer = dev.logBuffer || [];
     dev.logBuffer.push(line);
     if (dev.logBuffer.length > LOG_LIMIT) {
@@ -235,6 +279,7 @@ export function observeTrace(sim, entry) {
  * @param {object} sim
  */
 export function convergeDiagnostics(sim) {
+    convergeNtp(sim);
     for (const dev of sim.devices.values()) {
         if (!hasLog(dev)) {
             continue;
@@ -271,5 +316,43 @@ export function convergeDiagnostics(sim) {
             }
         }
         dev.lastOspfNeighbors = now;
+    }
+}
+
+/**
+ * NTP: a device with `ntp master` is a time source; a device with `ntp server <ip>` is synchronized when the server is
+ * reachable and itself synchronized. The client takes the clock of its server.
+ *
+ * @param {object} sim
+ */
+export function convergeNtp(sim) {
+    const devices = Array.from(sim.devices.values());
+    for (const dev of devices) {
+        dev.ntpStatus = null;
+        if (dev.ntp?.master !== undefined && dev.ntp.master !== null && dev.poweredOn) {
+            dev.ntpStatus = {
+                synced: true, stratum: Number(dev.ntp.master) || 8, reference: '127.127.1.1', base: dev.clockBase ?? DEFAULT_BASE,
+            };
+        }
+    }
+    for (let pass = 0; pass < devices.length; pass++) {
+        let changed = false;
+        for (const dev of devices) {
+            if (dev.ntpStatus || !dev.poweredOn || !(dev.ntp?.servers || []).length) {
+                continue;
+            }
+            for (const ip of dev.ntp.servers) {
+                const owner = devices.find((d) => d !== dev && d.ntpStatus?.synced
+                    && d.findInterfaceByIp(ip, (dd, ii) => sim.isLinkUp(dd, ii)));
+                if (owner && dev.lookupRoute(ip, (d, i) => sim.isLinkUp(d, i))) {
+                    dev.ntpStatus = {synced: true, stratum: owner.ntpStatus.stratum + 1, reference: ip, base: owner.ntpStatus.base};
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (!changed) {
+            break;
+        }
     }
 }

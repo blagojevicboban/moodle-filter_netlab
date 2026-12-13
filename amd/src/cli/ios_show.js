@@ -417,7 +417,7 @@ export function showExtra(session, args) {
     if (word.length >= 3 && 'interfaces'.startsWith(word) && is(args[1], 'status')) {
         return showStatus(dev, session.sim);
     }
-    if (word === 'clock') {
+    if (word === 'clock' && !args[1]) {
         return clockText(dev, session.sim.now);
     }
     if (word === 'flash:' || word === 'flash' || word === 'flash0:') {

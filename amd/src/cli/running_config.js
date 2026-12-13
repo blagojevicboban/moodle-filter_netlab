@@ -23,6 +23,7 @@
 
 import {securityConfig, securityInterfaceConfig} from './ios_security';
 import {n7GlobalConfig, n7InterfaceConfig, n7RouterConfig} from './ios_n7';
+import {n9GlobalConfig, n9LineConfig} from './ios_n9';
 
 /* eslint-disable complexity */
 /**
@@ -75,7 +76,7 @@ export function generateRunningConfig(dev) {
         lines.push(`username ${uname} secret ${shown}`);
     }
     lines.push(...securityConfig(dev));
-    lines.push(...n7GlobalConfig(dev));
+    lines.push(...n7GlobalConfig(dev), ...n9GlobalConfig(dev));
     if (dev.syslogServer) {
         lines.push(`logging host ${dev.syslogServer}`);
     }
@@ -337,6 +338,7 @@ export function generateRunningConfig(dev) {
         if (dev.lines.console?.loggingSync) {
             lines.push(' logging synchronous');
         }
+        lines.push(...n9LineConfig(dev.lines.console));
         lines.push('line vty 0 4');
         if (dev.lines.vty?.password) {
             lines.push(` password ${dev.servicePasswordEncryption ? '7 0822455D0A16' : dev.lines.vty.password}`);
@@ -349,6 +351,7 @@ export function generateRunningConfig(dev) {
         if (Array.isArray(dev.lines.vty?.transportInput) && dev.lines.vty.transportInput.length > 0) {
             lines.push(` transport input ${dev.lines.vty.transportInput.join(' ')}`);
         }
+        lines.push(...n9LineConfig(dev.lines.vty));
     }
 
     lines.push('!');

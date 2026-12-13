@@ -179,3 +179,33 @@ describe('N8 logging, counters and debug', () => {
         assert.equal(r2.execute('do undebug all'), 'All possible debugging has been turned off');
     });
 });
+
+describe('Saved workspace keeps the CLI settings', () => {
+    it('round-trips interface, device, OSPF, EIGRP and named ACL settings through JSON', () => {
+        const sim = new NetworkSimulator();
+        const sw = new IosSession(sim, sim.addDevice({id: 'S1', type: DEVICE_TYPES.SWITCH}));
+        run(sw, ['enable', 'configure terminal', 'interface f0/1', 'spanning-tree portfast', 'spanning-tree bpduguard enable',
+            'speed 10', 'duplex half', 'switchport mode dynamic desirable', 'exit', 'no cdp run', 'ip host A 1.2.3.4',
+            'ip access-list standard ADM', 'permit host 10.0.0.5', 'end']);
+        const r = new IosSession(sim, sim.addDevice({id: 'R1', type: DEVICE_TYPES.ROUTER}));
+        run(r, ['enable', 'configure terminal', 'interface g0/0', 'ip address 10.0.0.1 255.255.255.0', 'bandwidth 2000',
+            'ip ospf hello-interval 5', 'exit', 'router ospf 1', 'network 10.0.0.0 0.0.0.255 area 0',
+            'default-information originate always', 'area 1 stub', 'exit', 'router eigrp 7', 'network 10.0.0.0', 'no auto-summary', 'end']);
+        const copy = new NetworkSimulator();
+        for (const dev of [sim.getDevice('S1'), sim.getDevice('R1')]) {
+            copy.addDevice(JSON.parse(JSON.stringify(dev.toJSON())));
+        }
+        const port = copy.getDevice('S1').getInterface('FastEthernet0/1');
+        assert.deepEqual([port.portfast, port.bpduGuard, port.dtp, port.speed, port.speedAuto, port.duplex, port.duplexAuto],
+            [true, true, 'desirable', 10, false, 'half', false]);
+        assert.equal(copy.getDevice('S1').cdpRun, false);
+        assert.deepEqual(copy.getDevice('S1').hosts, {A: '1.2.3.4'});
+        assert.equal(copy.getDevice('S1').acls.get('ADM').named, true);
+        const g0 = copy.getDevice('R1').getInterface('GigabitEthernet0/0');
+        assert.deepEqual([g0.bandwidth, g0.ospfHello], [2000, 5]);
+        const ospf = copy.getDevice('R1').ospf;
+        assert.deepEqual([ospf.defaultOriginate, ospf.defaultAlways, ospf.areaTypes], [true, true, {1: 'stub'}]);
+        assert.equal(copy.getDevice('R1').eigrp.autoSummary, false);
+        assert.equal(copy.getDevice('R1').eigrp.asNumber, 7);
+    });
+});

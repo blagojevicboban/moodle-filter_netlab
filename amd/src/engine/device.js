@@ -40,6 +40,32 @@ import {
 } from './ipv6';
 import {hypervisorPorts} from './virtualization';
 
+/** Interface settings that are saved and restored as they are (set by the CLI or by a preset). */
+const INTERFACE_SETTINGS = Object.freeze([
+    'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
+    'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled',
+]);
+
+/**
+ * Copy the listed keys of a settings object that are present.
+ *
+ * @param {object} source
+ * @param {string[]} keys
+ * @returns {object}
+ */
+function pickDefined(source, keys) {
+    return Object.fromEntries(keys.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]));
+}
+
+/** Interface settings that are on by default: only the value false is saved. */
+const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEnabled']);
+
+/** Device settings saved and restored as they are (plain values, lists and objects). */
+const DEVICE_SETTINGS = Object.freeze([
+    'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
+    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla',
+]);
+
 export const DEVICE_TYPES = Object.freeze({
     PC: 'pc',
     LAPTOP: 'laptop',
@@ -513,6 +539,19 @@ export class NetworkInterface {
             out.tunnelSource = this.tunnelSource;
             out.tunnelDestination = this.tunnelDestination;
         }
+        for (const key of INTERFACE_SETTINGS) {
+            const value = this[key];
+            const isDefault = INTERFACE_DEFAULT_TRUE.includes(key) ? value === true : (value === null || value === false);
+            if (!isDefault) {
+                out[key] = this[key];
+            }
+        }
+        if (!this.speedAuto) {
+            out.speed = this.speed;
+        }
+        if (!this.duplexAuto) {
+            out.duplex = this.duplex;
+        }
         return out;
     }
 }
@@ -654,12 +693,7 @@ export class Device {
                             virtualMac: null,
                         } : null;
                     }
-                    if (cfg.portfast !== undefined) {
-                        existing.portfast = Boolean(cfg.portfast);
-                    }
-                    if (cfg.bpduGuard !== undefined) {
-                        existing.bpduGuard = Boolean(cfg.bpduGuard);
-                    }
+                    Object.assign(existing, pickDefined(cfg, [...INTERFACE_SETTINGS, 'speed', 'duplex']));
                     if (cfg.ipv6Autoconfig !== undefined) {
                         existing.ipv6Autoconfig = Boolean(cfg.ipv6Autoconfig);
                     }
@@ -723,6 +757,7 @@ export class Device {
             asNumber: Number(opts.eigrp.asNumber),
             networks: Array.isArray(opts.eigrp.networks) ? opts.eigrp.networks.map((n) => (typeof n === 'string' ? {network: n} : {...n})) : [],
             redistribute: Array.isArray(opts.eigrp.redistribute) ? [...opts.eigrp.redistribute] : [],
+            ...JSON.parse(JSON.stringify({...opts.eigrp, networks: undefined, redistribute: undefined})),
         } : null;
         this.eigrpNeighbors = [];
 
@@ -746,6 +781,9 @@ export class Device {
             referenceBandwidth: opts.ospf.referenceBandwidth ?? 100,
             networks: Array.isArray(opts.ospf.networks) ? opts.ospf.networks.map((n) => ({...n})) : [],
             passiveInterfaces: Array.isArray(opts.ospf.passiveInterfaces) ? [...opts.ospf.passiveInterfaces] : [],
+            // Options set by the CLI: redistribute, defaultOriginate, areaTypes, maximumPaths, distance, ...
+            ...JSON.parse(JSON.stringify({...opts.ospf, networks: undefined, passiveInterfaces: undefined,
+                effectiveRouterId: undefined, isAbr: undefined})),
         } : null;
         this.ospfNeighbors = [];
 
@@ -762,6 +800,7 @@ export class Device {
                     type: a.type || (Number(key) >= 100 ? 'extended' : 'standard'),
                     rules: Array.isArray(a.rules) ? a.rules.map((r) => ({hits: 0, ...r})) : [],
                     implicitDenyHits: 0,
+                    named: !/^\d+$/.test(key),
                 });
             }
         }
@@ -816,6 +855,11 @@ export class Device {
             passphrase: opts.wireless.passphrase || '',
             associatedAp: null,
         } : null;
+        for (const key of DEVICE_SETTINGS) {
+            if (opts[key] !== undefined) {
+                this[key] = JSON.parse(JSON.stringify(opts[key]));
+            }
+        }
         this.sshEnabled = Boolean(opts.sshEnabled);
         this.enableSecret = opts.enableSecret || null;
         this.users = opts.users ? {...opts.users} : {};
@@ -1616,11 +1660,21 @@ export class Device {
             out.servicePasswordEncryption = true;
         }
         if (this.lines && (this.lines.console?.password || this.lines.console?.login
-            || this.lines.vty?.password || this.lines.vty?.login || this.lines.vty?.loginLocal)) {
+            || this.lines.vty?.password || this.lines.vty?.login || this.lines.vty?.loginLocal
+            || this.lines.vty?.accessClass || this.lines.vty?.execTimeout || this.lines.vty?.loginAuthentication
+            || this.lines.console?.execTimeout)) {
             out.lines = JSON.parse(JSON.stringify(this.lines));
         }
         if (this.startupConfig) {
             out.startupConfig = JSON.parse(JSON.stringify(this.startupConfig));
+        }
+        if (this.eigrp) {
+            out.eigrp = JSON.parse(JSON.stringify(this.eigrp));
+        }
+        for (const key of DEVICE_SETTINGS) {
+            if (this[key] !== undefined) {
+                out[key] = JSON.parse(JSON.stringify(this[key]));
+            }
         }
         if (this.rip) {
             out.rip = {...this.rip};

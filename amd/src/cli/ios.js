@@ -26,6 +26,7 @@
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
+import {n9Exec, n9Global, n9Line, n9Show, n9Sla} from './ios_n9';
 import {drainDebug} from '../engine/diagnostics';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
 import {parseIPv6} from '../engine/ipv6';
@@ -45,6 +46,7 @@ const MODE_HELP = {
         ['show', 'Show running system information'],
         ['ping', 'Send echo messages'],
         ['traceroute', 'Trace route to destination'],
+        ['clock', 'Manage the system clock (clock set hh:mm:ss day month year)'],
         ['debug', 'Debugging functions (ip icmp, ip packet, ip nat, ip ospf adj, arp)'],
         ['undebug', 'Disable debugging functions (undebug all)'],
         ['clear', 'Reset functions (clear counters)'],
@@ -67,6 +69,11 @@ const MODE_HELP = {
         ['router', 'Enable a routing process (router ospf/rip/bgp/eigrp)'],
         ['access-list', 'Add an access list entry'],
         ['spanning-tree', 'Spanning Tree Subsystem (spanning-tree vlan 1 priority <p>)'],
+        ['ntp', 'Configure NTP (ntp server <ip>, ntp master [stratum])'],
+        ['snmp-server', 'Modify SNMP parameters (community, location, contact, host)'],
+        ['clock', 'Configure time-of-day clock (clock timezone)'],
+        ['crypto', 'Encryption module (crypto key generate rsa)'],
+        ['aaa', 'Authentication, Authorization and Accounting'],
         ['cdp', 'Global CDP configuration (cdp run)'],
         ['lldp', 'Global LLDP configuration (lldp run)'],
         ['boot', 'Modify system boot parameters (boot system flash:<image>)'],
@@ -80,6 +87,8 @@ const MODE_HELP = {
     ],
     'config-line': [
         ['password', 'Set a password'],
+        ['access-class', 'Filter connections based on an IP access list (vty lines)'],
+        ['exec-timeout', 'Set the EXEC timeout (minutes seconds)'],
         ['login', 'Enable password checking (login / login local)'],
         ['transport', 'Define transport protocols (transport input ssh|telnet|all|none)'],
         ['logging', 'Modify message logging facilities (logging synchronous)'],
@@ -122,6 +131,14 @@ const MODE_HELP = {
         ['no', 'Negate a command'],
         ['do', 'Run privileged EXEC command'],
         ['exit', 'Exit from routing protocol configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
+    'config-ip-sla': [
+        ['icmp-echo', 'ICMP echo operation (icmp-echo <ip> [source-interface <name>])'],
+        ['frequency', 'Frequency of an operation (seconds)'],
+        ['timeout', 'Timeout of an operation (milliseconds)'],
+        ['no', 'Negate a command'],
+        ['exit', 'Exit from IP SLA configuration mode'],
         ['end', 'Exit to privileged EXEC mode'],
     ],
     'config-std-nacl': [
@@ -232,6 +249,7 @@ export class IosSession {
         // Interfaces of `interface range`, and {name, type} of the named ACL being edited.
         this.rangeIfaces = null;
         this.currentAcl = null;
+        this.currentSla = null;
         this.history = [];
         this.startupConfig = null;
     }
@@ -252,6 +270,8 @@ export class IosSession {
                 return `${host}(config)#`;
             case 'config-if':
                 return this.rangeIfaces ? `${host}(config-if-range)#` : `${host}(config-if)#`;
+            case 'config-ip-sla':
+                return `${host}(config-ip-sla)#`;
             case 'config-std-nacl':
                 return `${host}(config-std-nacl)#`;
             case 'config-ext-nacl':
@@ -487,6 +507,9 @@ export class IosSession {
         if (this.mode === 'config-if') {
             return this.execInterfaceConfig(tokens);
         }
+        if (this.mode === 'config-ip-sla') {
+            return n9Sla(this, tokens);
+        }
         if (this.mode === 'config-std-nacl' || this.mode === 'config-ext-nacl') {
             return n7NamedAcl(this, tokens);
         }
@@ -539,7 +562,7 @@ export class IosSession {
      * @returns {string}
      */
     execPrivileged(tokens) {
-        const extra = execExtra(this, tokens);
+        const extra = execExtra(this, tokens) ?? n9Exec(this, tokens);
         if (extra !== null) {
             return extra;
         }
@@ -645,6 +668,7 @@ export class IosSession {
         this.currentLine = null;
         this.rangeIfaces = null;
         this.currentAcl = null;
+        this.currentSla = null;
         this.sim.converge();
     }
 
@@ -662,7 +686,7 @@ export class IosSession {
             this.sim.converge();
             return security;
         }
-        const extra = n7Global(this, args, negated);
+        const extra = n7Global(this, args, negated) ?? n9Global(this, args, negated);
         if (extra !== null) {
             this.sim.converge();
             return extra;
@@ -1404,6 +1428,10 @@ export class IosSession {
     execLineConfig(tokens) {
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
+        const extra = n9Line(this, args, negated);
+        if (extra !== null) {
+            return extra;
+        }
         const cmd = matchKeyword(args[0], ['password', 'login', 'transport', 'logging', 'exit', 'end']);
         const target = this.currentLine === 'vty' ? this.device.lines.vty : this.device.lines.console;
         if (cmd === 'exit') {
@@ -1453,7 +1481,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args);
+        const extra = showExtra(this, args) ?? n9Show(this, args);
         if (extra !== null) {
             return extra;
         }

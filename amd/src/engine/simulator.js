@@ -1472,7 +1472,14 @@ export class NetworkSimulator {
 
         // Server side: SSH authentication check.
         if (frame.payload?.protocol === 'SSH' && frame.payload.op === 'auth') {
-            const ok = Boolean(dev.sshEnabled && dev.users[frame.payload.username] === frame.payload.password);
+            const blocked = Boolean(dev.lines?.vty?.accessClass)
+                && evaluateAcl(dev, dev.lines.vty.accessClass, frame).action === 'deny';
+            if (blocked) {
+                sendTcp(frame.l3.srcIp, 22, frame.l4.srcPort, ['RST'], {});
+                return;
+            }
+            const ok = Boolean(dev.sshEnabled && dev.rsaKeys !== null
+                && dev.users[frame.payload.username] === frame.payload.password);
             sendTcp(frame.l3.srcIp, 22, frame.l4.srcPort, ['ACK', 'FIN'], {
                 protocol: 'SSH',
                 op: 'auth-result',

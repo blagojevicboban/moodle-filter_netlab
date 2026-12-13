@@ -3,7 +3,7 @@
 Ovde idu svi predlozi i planirane izmene za NetLab (`filter_netlab`, `tiny_netlab`, `qtype_netlab`). Urađena stavka se
 briše odavde i upisuje u CHANGELOG. Kod, README i CHANGELOG na engleskom; novi stringovi idu u `en`, `sr_lt` i `sr_cr`.
 
-Faze N1–N6 po nastavnom planu iz 2024. (issue #4) su urađene. Plan N9–N13 iz poređenja sa Packet Tracerom je na dnu.
+Faze N1–N6 po nastavnom planu iz 2024. (issue #4) su urađene. Plan N10–N13 iz poređenja sa Packet Tracerom je na dnu.
 
 ## Pre nove faze
 
@@ -19,10 +19,7 @@ Ostalo iz N7: `area N stub|nssa`, `distance`, `maximum-paths`, `variance` se sam
 
 Ostalo iz N8: `show vtp status` čeka VTP (N12); `debug all` nije podržan, a debug pokriva icmp, packet, nat, arp i ospf adj; veličine paketa u brojačima su procena (simulator ne modelira dužine); `debug ip routing`, `debug eigrp` i `show ip ospf database` nema.
 
-### N9 Osnove upravljanja
-NTP (`ntp server`, `show ntp status`), SNMP (`snmp-server community`, `show snmp`), `service timestamps`, `clock set`,
-`logging` nivoi, `crypto key generate rsa` za SSH, `aaa new-model` sa lokalnom bazom, `access-class` na vty linijama,
-`ip sla` (icmp-echo).
+Ostalo iz N9: `aaa` liste metoda se samo pamte (ne primenjuju se), `logging trap` i `snmp-server` ne šalju poruke na mrežu (nema SNMP upita ni slanja syslog-a iz dnevnika), `ip sla` sonda se pokreće pri zakazivanju i pri svakom `show ip sla statistics` jer simulator nema pozadinski sat, `clock timezone` se samo ispisuje.
 
 ### N10 WAN: PPP i HDLC
 `encapsulation ppp|hdlc`, `ppp authentication chap|pap`, `show ppp`, `debug ppp authentication`.
@@ -43,5 +40,5 @@ UDLD, `class-map`/`policy-map` (osnovni QoS), IGMP snooping.
 - Activity Wizard za nastavnika: vizuelno zadavanje početne topologije, zaključanih delova i bodova.
 - Daleko: IoT (senzori, aktuatori, SBC/MCU), Multiuser, SDN kontroler, geografski Physical view, skripting API.
 
-Redosled: N9, N10, N11, pa N12 i N13 po potrebi nastave. Svaka faza: jedinični testovi u `tests/js`, nova
+Redosled: N10, N11, pa N12 i N13 po potrebi nastave. Svaka faza: jedinični testovi u `tests/js`, nova
 assertion u `grader.js` i `qtype_netlab` gde ima smisla, stringovi u `en`, `sr_lt`, `sr_cr`.
