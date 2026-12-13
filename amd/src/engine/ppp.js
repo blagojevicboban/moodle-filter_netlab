@@ -21,6 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {logMessage} from './diagnostics';
+
 /**
  * Encapsulation of an interface (`hdlc` is the default of serial interfaces).
  *
@@ -145,4 +147,27 @@ export function pppDebugLines(sim, dev, iface) {
     }
     lines.push(state.ok ? `${name} PPP: Phase is UP` : `${name} PPP: Phase is TERMINATING (${state.failed})`);
     return lines;
+}
+
+/**
+ * After a convergence: log the PPP authentication steps of a serial link when its state changes and
+ * `debug ppp authentication` is on.
+ *
+ * @param {object} sim
+ */
+export function convergePpp(sim) {
+    for (const dev of sim.devices.values()) {
+        for (const iface of dev.interfaces.values()) {
+            if (iface.media !== 'serial') {
+                continue;
+            }
+            const lines = pppDebugLines(sim, dev, iface);
+            const signature = lines.join('|');
+            const changed = iface.lastPppSignature !== undefined && iface.lastPppSignature !== signature;
+            iface.lastPppSignature = signature;
+            if (changed && dev.debugFlags?.has('ppp-auth')) {
+                lines.forEach((text) => logMessage(dev, sim.now, text, true));
+            }
+        }
+    }
 }

@@ -40,7 +40,7 @@ import {
     createUdpFrame,
 } from './packet';
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
-import {serialProtocol} from './ppp';
+import {convergePpp, serialProtocol} from './ppp';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
 import {convergeHsrp} from './protocols/hsrp';
@@ -313,6 +313,7 @@ export class NetworkSimulator {
         convergeCdpLldp(this);
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);
+        convergePpp(this);
         convergeDiagnostics(this);
         return {stp, hsrp, vrrp};
     }
