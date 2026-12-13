@@ -500,6 +500,12 @@ export class TopologyCanvas {
             const guest = dev.vm ? ` [${dev.vm.kind === 'container' ? 'CT' : 'VM'} ${dev.vm.mode}]` : '';
             label.textContent = `${dev.hostname}${guest}`;
             g.appendChild(label);
+            if (dev.locked) {
+                const lock = svgEl('g', {class: 'netlab-lock', transform: 'translate(14,-24)'});
+                lock.appendChild(svgEl('rect', {x: 0, y: 5, width: 10, height: 8, rx: 1.5, fill: '#b45309', stroke: '#0f172a'}));
+                lock.appendChild(svgEl('path', {d: 'M2 5 V3 A3 3 0 0 1 8 3 V5', fill: 'none', stroke: '#0f172a', 'stroke-width': 1.6}));
+                g.appendChild(lock);
+            }
 
             // Show primary IP underneath host/server devices for quick readability.
             const firstIp = Array.from(dev.interfaces.values()).find((i) => i.ip)?.ip;

@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.20.0 - 2026-12-13 (stable)
+
+- Authoring mode of the workspace (option `authoring: true`, used by the activity wizard of qtype_netlab 0.6.0): the right-click menu of a device and of a cable can lock and unlock it. A locked device is drawn with a padlock and students cannot move or delete it; a locked cable cannot be deleted. Locks were already saved in the topology JSON, this adds the way to set them without editing JSON.
+- Not done: a locked device still lets students change its configuration in the CLI.
+
 ## 0.19.0 - 2026-12-13 (stable)
 
 - Home gateway: the `+ Home GW` button places the three boxes of a home router at once, already wired: a router (WAN GigabitEthernet0/0 by DHCP with NAT outside, LAN GigabitEthernet0/1 192.168.1.1/24 with NAT overload and a DHCP pool), a LAN switch and a Wi-Fi access point (SSID = name of the gateway, WPA2 key `changeme123`). Each part is an ordinary device that can be opened and changed. It is a group of existing devices, not a new device type, so a saved topology holds the three parts.

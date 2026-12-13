@@ -851,6 +851,17 @@ export class NetLabWorkspace {
                 this.setStatus(str('ui_powered_converged_stp_ospf_hsrp', {hostname: dev.hostname, state: dev.poweredOn ? 'ON' : 'OFF'}));
             },
         });
+        if (this.options.authoring) {
+            items.push({
+                label: dev.locked ? str('ui_ctx_unlock_device') : str('ui_ctx_lock_device'),
+                run: () => {
+                    this.pushUndo();
+                    dev.locked = !dev.locked;
+                    done();
+                    this.notifyChange();
+                },
+            });
+        }
         if (!dev.locked) {
             items.push({
                 label: str('ui_ctx_delete_device'),
@@ -884,10 +895,22 @@ export class NetLabWorkspace {
         }
         if (ctx.kind === 'link') {
             const link = this.sim.links.get(ctx.id);
-            if (!link || link.locked) {
+            if (!link) {
                 return [];
             }
-            return [{
+            const lock = this.options.authoring ? [{
+                label: link.locked ? str('ui_ctx_unlock_cable') : str('ui_ctx_lock_cable'),
+                run: () => {
+                    this.pushUndo();
+                    link.locked = !link.locked;
+                    done();
+                    this.notifyChange();
+                },
+            }] : [];
+            if (link.locked) {
+                return lock;
+            }
+            return [...lock, {
                 label: str('ui_ctx_delete_cable'),
                 danger: true,
                 run: () => {
