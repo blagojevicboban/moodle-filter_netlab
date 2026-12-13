@@ -65,6 +65,7 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 const DEVICE_SETTINGS = Object.freeze([
     'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
     'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'poeRequired', 'vtp', 'spanSessions', 'udld', 'isakmpPolicies', 'isakmpKeys', 'transformSets', 'cryptoMaps', 'classMaps', 'policyMaps',
+    'telephony', 'phone',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({
@@ -77,6 +78,7 @@ export const DEVICE_TYPES = Object.freeze({
     L3SWITCH: 'l3switch',
     AP: 'ap',
     SNIFFER: 'sniffer',
+    IPPHONE: 'ipphone',
     ROUTER: 'router',
     CLOUD: 'cloud',
     HYPERVISOR: 'hypervisor',
@@ -211,6 +213,7 @@ const DEFAULT_PORTS = {
         {name: 'Wireless0', speed: 54, media: 'wireless'},
     ],
     smartphone: [{name: 'Wireless0', speed: 54, media: 'wireless'}],
+    ipphone: [{name: 'FastEthernet0', speed: 100, media: 'copper'}],
     server: [{name: 'FastEthernet0', speed: 1000, media: 'copper'}],
     ap: [
         {name: 'GigabitEthernet0/0', speed: 1000, media: 'copper', mode: 'access'},
@@ -984,6 +987,7 @@ export class Device {
             || this.type === DEVICE_TYPES.LAPTOP
             || this.type === DEVICE_TYPES.SMARTPHONE
             || this.type === DEVICE_TYPES.SERVER
+            || this.type === DEVICE_TYPES.IPPHONE
             || this.type === DEVICE_TYPES.ATTACKER;
     }
 

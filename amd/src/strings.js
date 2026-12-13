@@ -33,6 +33,7 @@ import {PRESET_TEXTS} from './preset_texts';
 /* eslint-disable max-len */
 export const STR = {
     ...PRESET_TEXTS,
+    'ui_add_ip_phone_to_canvas': 'Add IP phone to canvas',
     'ui_ctx_config': 'Settings (Config)',
     'ui_ctx_cli': 'Open CLI',
     'ui_ctx_desktop': 'Open Desktop',
@@ -61,6 +62,7 @@ export const STR = {
     'ui_inspect_routes': 'IPv4 routing table',
     'ui_inspect_routes6': 'IPv6 routing table',
     'ui_inspect_title': 'Inspect: tables of this device',
+    'ui_ip_phone': '+ IP phone',
     'ui_ready_status': 'Ready: click any device to configure it or use Send PDU to test connectivity.',
     'ui_interfaces': 'Interfaces',
     'ui_go': 'Go',

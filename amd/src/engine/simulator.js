@@ -48,6 +48,7 @@ import {convergeDhcpv6, convergeIPv6Routing} from './protocols/ipv6_n11';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
 import {convergeHsrp} from './protocols/hsrp';
+import {voiceVlanOf, accessPermits, phoneTag} from './protocols/voice';
 import {convergeBgp, convergeRip} from './protocols/rip_bgp';
 import {
     convergeBpduGuard,
@@ -468,6 +469,13 @@ export class NetworkSimulator {
             return;
         }
 
+        const phoneVlan = fromDev.type === DEVICE_TYPES.IPPHONE ? phoneTag(this, fromDev, fromIface) : null;
+        if (phoneVlan !== null) {
+            frame = cloneFrame(frame);
+            frame.l2.vlanId = phoneVlan;
+            keepTag = true;
+        }
+
         // A router that routes a frame out of an untagged port sends it without the 802.1Q tag of the ingress subinterface.
         if (!keepTag && !fromDev.isSwitch() && frame.l2?.vlanId !== null && frame.l2?.vlanId !== undefined) {
             frame = cloneFrame(frame);
@@ -712,7 +720,8 @@ export class NetworkSimulator {
                 return;
             }
         } else {
-            vlan = inIface.accessVlan ?? 1;
+            const voice = voiceVlanOf(inIface);
+            vlan = voice !== null && frame.l2.vlanId === voice ? voice : (inIface.accessVlan ?? 1);
         }
 
         const storm = stormGuard(this, sw, inIface, frame, vlan);
@@ -792,7 +801,7 @@ export class NetworkSimulator {
                 if (outIface && outIface.stpState !== 'blocking' && this.isLinkUp(sw, outIface)) {
                     const permitted = outIface.mode === 'trunk'
                         ? sw.isVlanAllowedOnTrunk(outIface, vlan)
-                        : (outIface.accessVlan ?? 1) === vlan;
+                        : accessPermits(outIface, vlan);
                     if (permitted) {
                         sendOutPort(outIface, frame);
                         return;
@@ -826,7 +835,7 @@ export class NetworkSimulator {
                 if (!sw.isVlanAllowedOnTrunk(outIface, vlan)) {
                     continue;
                 }
-            } else if ((outIface.accessVlan ?? 1) !== vlan) {
+            } else if (!accessPermits(outIface, vlan)) {
                 continue;
             }
             sendOutPort(outIface, frame);

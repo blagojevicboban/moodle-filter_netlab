@@ -1,5 +1,12 @@
 # Changelog — filter_netlab
 
+## 0.16.0 - 2026-12-13 (stable)
+
+- IP phone: new device type (`+ IP phone`, one FastEthernet0 port, treated as a host with the command prompt). It is tagged with the voice VLAN of the switch port it is plugged into (`switchport voice vlan N`), and an access port now carries its access VLAN and its voice VLAN. Shown in `show power inline` as a powered device.
+- Call Manager Express on a router: `telephony-service` (`max-ephones`, `max-dn`, `ip source-address <ip> [port <p>]`), `ephone-dn N` (`number`, `name`), `ephone N` (`mac-address`, `type`, `button 1:1`), `show ephone [registered]`, `show ephone-dn`, `show telephony-service`, `show call history voice brief`, all in running-config and saved with the topology.
+- A phone registers when it has an IP address and link, its call manager (`phone callmanager <ip>` or `phone.callManager` in JSON) is the `ip source-address` of a CME router it can ping, and the router has an ephone with the phone's MAC and a button with an ephone-dn number. Phone commands: `phone`, `phone callmanager <ip>`, `dial <number>`. A call connects when both phones are registered and can ping each other, and is logged.
+- Not done: DHCP option 150, dial peers and calls between two CME routers, call transfer, voice quality (jitter, QoS marking is not applied).
+
 ## 0.15.0 - 2026-12-13 (stable)
 
 - Inspect view: every device has a collapsible "Inspect" block in the right-hand panel with tables of its interfaces (status, protocol, IP, VLAN), ARP cache, MAC address table (switches) and IPv4/IPv6 routing table, without opening the CLI. It shows the state of the simulation at the moment the device is selected or redrawn.

@@ -28,6 +28,7 @@ import {guestsOf} from '../engine/virtualization';
 import {ATTACK_HELP, attackCommand} from './attack_prompt';
 import {SCAN_DEFAULT_PORTS, serviceOf} from '../engine/attack';
 import {listens} from '../engine/protocols/apps';
+import {phoneCommand} from '../engine/protocols/voice';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -202,6 +203,10 @@ export class HostPromptSession {
         this.history.push(line);
         const tokens = splitWords(line);
         const cmd = tokens[0].toLowerCase();
+        const phone = this.device.type === 'ipphone' ? phoneCommand(this.sim, this.device, tokens) : null;
+        if (phone !== null) {
+            return phone;
+        }
         const attack = attackCommand(this.sim, this.device, tokens);
         if (attack !== null) {
             return attack;
@@ -214,6 +219,7 @@ export class HostPromptSession {
                     'Available commands:',
                     '  getmac | netstat [-an|-r] | pathping <ip>',
                     ...(this.device.type === 'attacker' ? ATTACK_HELP : []),
+                    ...(this.device.type === 'ipphone' ? ['  phone [callmanager <ip>] | dial <number>   IP phone'] : []),
                     '  ipconfig [/all | /renew]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',
                     '  tracert <ip>              Trace route to destination',

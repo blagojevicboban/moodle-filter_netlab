@@ -128,6 +128,16 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'ipphone') {
+        g.appendChild(svgEl('rect', {x: -20, y: -8, width: 40, height: 24, rx: 4, fill: '#334155', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('rect', {x: -14, y: -19, width: 28, height: 8, rx: 3, fill: '#475569', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('rect', {x: -14, y: -4, width: 14, height: 7, rx: 1, fill: '#38bdf8'}));
+        [-6, 0, 6].forEach((dx) => {
+            [6, 11].forEach((dy) => g.appendChild(svgEl('circle', {cx: 6 + dx, cy: dy - 4 + 5, r: 1.6, fill: '#94a3b8'})));
+        });
+        return g;
+    }
+
     if (type === 'sniffer') {
         g.appendChild(svgEl('rect', {x: -20, y: -16, width: 40, height: 32, rx: 6, fill: '#7c3aed', stroke: '#0f172a', 'stroke-width': 1.8}));
         g.appendChild(svgEl('circle', {cx: -2, cy: -2, r: 7, fill: 'none', stroke: '#ffffff', 'stroke-width': 2}));

@@ -28,6 +28,7 @@ import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
 import {vtpBlock, vtpTouch} from '../engine/protocols/switchfx';
 import {n12cConfig, n12cGlobal, n12cInterface, n12cPrompt, n12cShow} from './ios_n12c';
+import {n13Config, n13Global, n13Prompt, n13Show} from './ios_n13';
 import {n12bGlobal, n12bInterface, n12bShow} from './ios_n12b';
 import {n12Global, n12Interface, n12RouteMap, n12Router, n12Show} from './ios_n12';
 import {n11Config, n11Global, n11Interface, n11Show} from './ios_n11';
@@ -161,6 +162,18 @@ const MODE_HELP = {
         ['remark', 'Access list entry comment'],
         ['no', 'Negate a command (no <sequence> or no permit ...)'],
         ['exit', 'Exit from access-list configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
+    'config-voice': [
+        ['max-ephones', 'Maximum number of phones'],
+        ['max-dn', 'Maximum number of directory numbers'],
+        ['ip', 'ip source-address <ip> [port <port>]'],
+        ['number', 'Directory number'],
+        ['name', 'Display name'],
+        ['mac-address', 'MAC address of the phone'],
+        ['type', 'Phone model'],
+        ['button', 'Phone buttons (button 1:1)'],
+        ['exit', 'Exit from this configuration mode'],
         ['end', 'Exit to privileged EXEC mode'],
     ],
     'config-n12c': [
@@ -308,6 +321,8 @@ export class IosSession {
                 return `${host}(config-router)#`;
             case 'config-n12c':
                 return `${host}${n12cPrompt(this.n12cContext)}`;
+            case 'config-voice':
+                return `${host}${n13Prompt(this.n13Context)}`;
             case 'config-route-map':
                 return `${host}(config-route-map)#`;
             case 'config-v6':
@@ -550,6 +565,9 @@ export class IosSession {
         if (this.mode === 'config-router') {
             return this.execRouterConfig(tokens);
         }
+        if (this.mode === 'config-voice') {
+            return n13Config(this, tokens);
+        }
         if (this.mode === 'config-n12c') {
             return n12cConfig(this, tokens);
         }
@@ -729,7 +747,7 @@ export class IosSession {
             this.sim.converge();
             return security;
         }
-        const extra = n12cGlobal(this, args, negated) ?? n12bGlobal(this, args, negated) ?? n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
+        const extra = n13Global(this, args, negated) ?? n12cGlobal(this, args, negated) ?? n12bGlobal(this, args, negated) ?? n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
         if (extra !== null) {
             this.sim.converge();
             return extra;
@@ -1539,7 +1557,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args) ?? n12bShow(this, args) ?? n12cShow(this, args)
+        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args) ?? n12bShow(this, args) ?? n12cShow(this, args) ?? n13Show(this, args)
             ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;

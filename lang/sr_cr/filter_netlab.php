@@ -211,6 +211,7 @@ $string['ui_add_firewall_to_canvas'] = 'Додај зонски firewall на п
 $string['ui_add_hub_to_canvas'] = 'Додај хаб на платно';
 $string['ui_add_hypervisor_to_canvas'] = 'Додај рачунар са хипервизором на платно';
 $string['ui_add_inline_packet_sniffer_tap'] = 'Додај снифер између два уређаја на платно';
+$string['ui_add_ip_phone_to_canvas'] = 'Додај IP телефон на платно';
 $string['ui_add_l2_switch_to_canvas'] = 'Додај L2 свич на платно';
 $string['ui_add_l3_switch_to_canvas'] = 'Додај L3 свич на платно';
 $string['ui_add_pc_to_canvas'] = 'Додај рачунар на платно';
@@ -383,6 +384,7 @@ $string['ui_inspect_title'] = 'Преглед: табеле овог уређа�
 $string['ui_installed_in_slot'] = 'Модул {$a->chosen} је инсталиран у слот {$a->s}.';
 $string['ui_interfaces'] = 'Интерфејси';
 $string['ui_invalid_netlab_json_file'] = 'Неисправна NetLab JSON датотека.';
+$string['ui_ip_phone'] = '+ IP телефон';
 $string['ui_ipv4_address'] = 'IPv4 адреса';
 $string['ui_ipv6_failed'] = '✕ IPv6 није успео: {$a->hostname} → {$a->hostname2} ({$a->ipv6})';
 $string['ui_ipv6_successful_rtt_ms_hoplimit'] = '✓ IPv6 успешно: {$a->hostname} → {$a->hostname2} ({$a->ipv6}), RTT={$a->rttMs}ms, HopLimit={$a->ttl}';

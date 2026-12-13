@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'filter_netlab';
-$plugin->version   = 2026121308;
+$plugin->version   = 2026121309;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '0.15.0';
+$plugin->release   = '0.16.0';
 $plugin->source    = 'https://github.com/blagojevicboban/moodle-filter_netlab';
 $plugin->tracker   = 'https://github.com/blagojevicboban/moodle-filter_netlab/issues';
 $plugin->documentation = 'https://github.com/blagojevicboban/moodle-filter_netlab/blob/main/docs/TEACHER_GUIDE.md';

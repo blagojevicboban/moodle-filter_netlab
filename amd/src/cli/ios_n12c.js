@@ -689,7 +689,7 @@ function showPower(session) {
         }
         const peer = peerDevice(session.sim, dev, iface);
         const admin = iface.poe || 'auto';
-        const on = Boolean(peer && admin !== 'never' && (peer.type === 'ap' || peer.poeRequired));
+        const on = Boolean(peer && admin !== 'never' && (peer.type === 'ap' || peer.type === 'ipphone' || peer.poeRequired));
         const watts = on ? 15.4 : 0;
         used += watts;
         const device = on ? peer.type.toUpperCase() : 'n/a';

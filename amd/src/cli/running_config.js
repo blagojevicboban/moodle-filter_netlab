@@ -27,6 +27,7 @@ import {n11GlobalConfig, n11InterfaceConfig} from './ios_n11';
 import {n12GlobalConfig, n12InterfaceConfig} from './ios_n12';
 import {n12bGlobalConfig, n12bInterfaceConfig} from './ios_n12b';
 import {n12cGlobalConfig, n12cInterfaceConfig} from './ios_n12c';
+import {n13GlobalConfig} from './ios_n13';
 import {n7GlobalConfig, n7InterfaceConfig, n7RouterConfig} from './ios_n7';
 import {n9GlobalConfig, n9LineConfig} from './ios_n9';
 
@@ -298,6 +299,7 @@ export function generateRunningConfig(dev) {
         lines.push(`ipv6 route ${r.network}/${r.prefix} ${target}`);
     }
     lines.push(...n11GlobalConfig(dev), ...n12GlobalConfig(dev), ...n12bGlobalConfig(dev), ...n12cGlobalConfig(dev));
+    lines.push(...n13GlobalConfig(dev));
 
     // NAT rules.
     if (dev.nat) {
