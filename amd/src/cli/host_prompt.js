@@ -30,6 +30,7 @@ import {SCAN_DEFAULT_PORTS, serviceOf} from '../engine/attack';
 import {listens} from '../engine/protocols/apps';
 import {phoneCommand} from '../engine/protocols/voice';
 import {wlcCommand} from '../engine/protocols/wlc';
+import {printerCommand} from '../engine/protocols/printer';
 import {parseIPv6} from '../engine/ipv6';
 
 /**
@@ -212,6 +213,10 @@ export class HostPromptSession {
         if (wlc !== null) {
             return wlc;
         }
+        const printing = printerCommand(this.sim, this.device, tokens);
+        if (printing !== null) {
+            return printing;
+        }
         const attack = attackCommand(this.sim, this.device, tokens);
         if (attack !== null) {
             return attack;
@@ -228,6 +233,8 @@ export class HostPromptSession {
                         '  config wlan create|delete|enable|disable|security|vlan ...',
                         '  show wlan summary | ap summary | client summary',
                     ] : []),
+                    '  print <printer ip> [text]   Send a print job',
+                    ...(this.device.type === 'printer' ? ['  jobs | printer online|offline'] : []),
                     ...(this.device.type === 'ipphone' ? ['  phone [callmanager <ip>] | dial <number>   IP phone'] : []),
                     '  ipconfig [/all | /renew]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',

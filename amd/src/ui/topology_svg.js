@@ -128,6 +128,13 @@ function buildDeviceIcon(type) {
         return g;
     }
 
+    if (type === 'printer') {
+        g.appendChild(svgEl('rect', {x: -22, y: -4, width: 44, height: 20, rx: 4, fill: '#475569', stroke: '#0f172a', 'stroke-width': 1.8}));
+        g.appendChild(svgEl('rect', {x: -14, y: -16, width: 28, height: 12, fill: '#f8fafc', stroke: '#0f172a', 'stroke-width': 1.5}));
+        g.appendChild(svgEl('rect', {x: -12, y: 8, width: 24, height: 10, fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 1.5}));
+        return g;
+    }
+
     if (type === 'wlc') {
         g.appendChild(svgEl('rect', {x: -22, y: -10, width: 44, height: 20, rx: 4, fill: '#0e7490', stroke: '#0f172a', 'stroke-width': 1.8}));
         [-12, -4].forEach((x) => g.appendChild(svgEl('rect', {x, y: -4, width: 6, height: 8, rx: 1, fill: '#a5f3fc'})));

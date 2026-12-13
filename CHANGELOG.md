@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.18.0 - 2026-12-13 (stable)
+
+- Network printer: new device type (`+ Printer`, one FastEthernet0 port, a host). Any host sends a job with `print <printer ip> [text]` (needs a ping path and an online printer, answers "refused" otherwise). On the printer: `jobs` lists the received jobs, `printer online|offline`. Jobs are saved with the topology.
+- Not done: spooling and queue states, IPP, printing from a server, toner and paper.
+
 ## 0.17.0 - 2026-12-13 (stable)
 
 - Wireless LAN controller: new device type (`+ WLC`, one FastEthernet0 port, a host with the command prompt). Commands: `config wlan create <id> <ssid>`, `config wlan security <id> open|wep|wpa2 [key]`, `config wlan vlan <id> <vlan>`, `config wlan enable|disable|delete <id>`, `show wlan summary`, `show ap summary`, `show client summary`. WLANs are saved with the topology.
