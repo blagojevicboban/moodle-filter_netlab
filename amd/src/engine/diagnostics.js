@@ -25,7 +25,8 @@
 
 /* eslint-disable complexity */
 const LOG_LIMIT = 200;
-const DEFAULT_BASE = Date.UTC(2026, 0, 1, 0, 0, 0);
+// 2026-01-01 00:00:00 UTC in milliseconds.
+const DEFAULT_BASE = 1767225600000;
 const SEVERITY = {
     emergencies: 0, alerts: 1, critical: 2, errors: 3, warnings: 4, notifications: 5, informational: 6, debugging: 7,
 };
@@ -128,7 +129,10 @@ export function levelNumber(level, fallback) {
     if (level === undefined || level === null) {
         return fallback;
     }
-    return SEVERITY[level] ?? (/^[0-7]$/.test(String(level)) ? Number(level) : fallback);
+    if (SEVERITY[level] !== undefined) {
+        return SEVERITY[level];
+    }
+    return /^[0-7]$/.test(String(level)) ? Number(level) : fallback;
 }
 
 /**
@@ -143,7 +147,8 @@ export function logMessage(dev, simNow, text, debug = false) {
     if (!hasLog(dev) || dev.logging?.buffered === null) {
         return;
     }
-    const severity = debug ? 7 : Number(/%[A-Z0-9_]+-(\d)-/.exec(text)?.[1] ?? 6);
+    const found = /%[A-Z0-9_]+-(\d)-/.exec(text);
+    const severity = debug ? 7 : Number(found ? found[1] : 6);
     if (severity > levelNumber(dev.logging?.buffered?.level, 7)) {
         return;
     }
