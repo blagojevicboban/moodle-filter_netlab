@@ -1,5 +1,13 @@
 # Changelog — filter_netlab
 
+## 0.11.0 - 2026-12-13 (stable)
+
+- DHCPv6: `ipv6 dhcp pool <name>` (`address prefix`, `dns-server`, `domain-name`), `ipv6 dhcp server <pool>` on an interface, `ipv6 address dhcp` on a router interface (a host takes the same service with the interface setting `ipv6Dhcp`). Clients get the same address every time; stateless clients get the DNS server and domain. `show ipv6 dhcp pool|binding`.
+- Router advertisements: `ipv6 nd ra suppress` (SLAAC stops), `ipv6 nd managed-config-flag`, `ipv6 nd other-config-flag`, `ipv6 address autoconfig` on routers.
+- EIGRP for IPv6: `ipv6 router eigrp <as>` (starts shut down, needs `no shutdown`), `router-id`, `ipv6 eigrp <as>` on interfaces, code `D` and distance 90 in `show ipv6 route`, `show ipv6 eigrp neighbors`. The AS number must match.
+- OSPFv3 now has a CLI: `ipv6 router ospf <n>`, `ipv6 ospf <n> area <a>`, `show ipv6 ospf neighbor`. Only interfaces with the command take part (presets without interface commands keep using all interfaces). When both protocols know a prefix, EIGRP wins.
+- `show ipv6 interface [brief|<name>]`; all of the above is kept in running-config and survives saving and loading.
+
 ## 0.10.0 - 2026-12-13 (stable)
 
 - WAN: `encapsulation ppp|hdlc` on serial interfaces (HDLC is the default). The line protocol goes down when the two ends differ, while the interface stays up, as on real routers; routing and ping stop until both ends agree.

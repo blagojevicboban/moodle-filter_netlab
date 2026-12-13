@@ -41,6 +41,7 @@ import {
 } from './packet';
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
 import {convergePpp, serialProtocol} from './ppp';
+import {convergeDhcpv6, convergeIPv6Routing} from './protocols/ipv6_n11';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
 import {convergeHsrp} from './protocols/hsrp';
@@ -310,6 +311,8 @@ export class NetworkSimulator {
         convergeRip(this);
         convergeBgp(this);
         convergeIPv6Ext(this);
+        convergeDhcpv6(this);
+        convergeIPv6Routing(this);
         convergeCdpLldp(this);
         const hsrp = convergeHsrp(this);
         const vrrp = convergeVrrp(this);

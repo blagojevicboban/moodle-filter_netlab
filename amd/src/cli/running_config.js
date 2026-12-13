@@ -23,6 +23,7 @@
 
 import {securityConfig, securityInterfaceConfig} from './ios_security';
 import {n10InterfaceConfig} from './ios_n10';
+import {n11GlobalConfig, n11InterfaceConfig} from './ios_n11';
 import {n7GlobalConfig, n7InterfaceConfig, n7RouterConfig} from './ios_n7';
 import {n9GlobalConfig, n9LineConfig} from './ios_n9';
 
@@ -142,7 +143,7 @@ export function generateRunningConfig(dev) {
             || iface.isSvi || iface.parentInterface || !iface.adminUp
             || iface.channelGroup || iface.hsrp?.virtualIp || iface.portSecurity?.enabled
             || iface.isTunnel || securityInterfaceConfig(iface).length || n7InterfaceConfig(iface).length
-            || n10InterfaceConfig(iface).length
+            || n10InterfaceConfig(iface).length || n11InterfaceConfig(iface).length
         );
         if (!hasConfig && dev.isSwitch()) {
             continue;
@@ -224,7 +225,7 @@ export function generateRunningConfig(dev) {
         if (iface.ospfCost !== null) {
             lines.push(` ip ospf cost ${iface.ospfCost}`);
         }
-        lines.push(...n7InterfaceConfig(iface), ...n10InterfaceConfig(iface));
+        lines.push(...n7InterfaceConfig(iface), ...n10InterfaceConfig(iface), ...n11InterfaceConfig(iface));
         if (!iface.adminUp) {
             lines.push(' shutdown');
         }
@@ -290,6 +291,7 @@ export function generateRunningConfig(dev) {
         const target = r.nextHop ? r.nextHop : r.iface;
         lines.push(`ipv6 route ${r.network}/${r.prefix} ${target}`);
     }
+    lines.push(...n11GlobalConfig(dev));
 
     // NAT rules.
     if (dev.nat) {

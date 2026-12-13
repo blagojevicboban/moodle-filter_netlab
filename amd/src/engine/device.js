@@ -44,6 +44,7 @@ import {hypervisorPorts} from './virtualization';
 const INTERFACE_SETTINGS = Object.freeze([
     'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
     'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled', 'encapsulation', 'pppAuth', 'pppPapSent',
+    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp',
 ]);
 
 /**
@@ -63,7 +64,7 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 /** Device settings saved and restored as they are (plain values, lists and objects). */
 const DEVICE_SETTINGS = Object.freeze([
     'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
-    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla',
+    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({
@@ -381,6 +382,14 @@ export class NetworkInterface {
         this.encapsulation = opts.encapsulation ?? null;
         this.pppAuth = opts.pppAuth ?? null;
         this.pppPapSent = opts.pppPapSent ?? null;
+        // IPv6: DHCPv6 client/server, router advertisements and the routing protocols of the interface.
+        this.ipv6Dhcp = Boolean(opts.ipv6Dhcp);
+        this.raSuppress = Boolean(opts.raSuppress);
+        this.raManaged = Boolean(opts.raManaged);
+        this.raOther = Boolean(opts.raOther);
+        this.dhcpv6Server = opts.dhcpv6Server ?? null;
+        this.ipv6Ospf = opts.ipv6Ospf ?? null;
+        this.ipv6Eigrp = opts.ipv6Eigrp ?? null;
         this.ospfHello = opts.ospfHello ?? null;
         this.ospfDead = opts.ospfDead ?? null;
         this.dhcpClient = Boolean(opts.dhcpClient);

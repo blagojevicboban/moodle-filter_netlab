@@ -25,8 +25,9 @@ Ostalo iz N9: `aaa` liste metoda se samo pamte (ne primenjuju se), `logging trap
 `encapsulation ppp|hdlc`, `ppp authentication chap|pap`, `ppp pap sent-username`, `show ppp all`, `debug ppp authentication`.
 Ostalo: `ppp multilink`, `ppp chap hostname|password`, `keepalive`, Frame Relay (samo ako nastavnik zatraži); debug ispisuje korake samo kad se promeni stanje veze.
 
-### N11 IPv6 dopune
-DHCPv6 (stateless i stateful, `ipv6 dhcp pool`), EIGRP za IPv6, `ipv6 enable`, `ipv6 nd ra suppress`, `show ipv6 interface`.
+### N11 IPv6 dopune (uradjeno u 0.11.0)
+DHCPv6 (stateful i stateless, `ipv6 dhcp pool`), EIGRP za IPv6, OSPFv3 CLI, `ipv6 nd ra suppress`, `show ipv6 interface`.
+Ostalo: DHCPv6 prefix delegation, relay, `ipv6 nd prefix` opcije, `show ipv6 protocols`, `ipv6 unicast-routing` se ne cuva pri snimanju, domaćin nema CLI za DHCPv6 (samo podešavanje `ipv6Dhcp`).
 
 ### N12 Usmeravanje i switch funkcije za viši nivo
 `route-map`, `ip prefix-list`, `distribute-list`, policy-based routing, VRF-lite, IPsec site-to-site

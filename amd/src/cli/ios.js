@@ -26,6 +26,7 @@
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
+import {n11Config, n11Global, n11Interface, n11Show} from './ios_n11';
 import {n10Interface, n10InterfaceLines, n10ShowPpp} from './ios_n10';
 import {n9Exec, n9Global, n9Line, n9Show, n9Sla} from './ios_n9';
 import {drainDebug} from '../engine/diagnostics';
@@ -158,6 +159,15 @@ const MODE_HELP = {
         ['exit', 'Exit from access-list configuration mode'],
         ['end', 'Exit to privileged EXEC mode'],
     ],
+    'config-v6': [
+        ['address', 'Address prefix (DHCPv6 pool)'],
+        ['dns-server', 'DNS server (DHCPv6 pool)'],
+        ['domain-name', 'Domain name (DHCPv6 pool)'],
+        ['router-id', 'Router ID (routing process)'],
+        ['shutdown', 'Shut down the routing process'],
+        ['exit', 'Exit from this configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
     'config-vlan': [
         ['name', 'ASCII name of the VLAN'],
         ['exit', 'Apply changes and exit VLAN mode'],
@@ -279,6 +289,8 @@ export class IosSession {
                 return `${host}(config-ext-nacl)#`;
             case 'config-router':
                 return `${host}(config-router)#`;
+            case 'config-v6':
+                return this.v6Context?.kind === 'pool' ? `${host}(config-dhcpv6)#` : `${host}(config-rtr)#`;
             case 'config-vlan':
                 return `${host}(config-vlan)#`;
             case 'config-dhcp':
@@ -516,6 +528,9 @@ export class IosSession {
         }
         if (this.mode === 'config-router') {
             return this.execRouterConfig(tokens);
+        }
+        if (this.mode === 'config-v6') {
+            return n11Config(this, tokens);
         }
         if (this.mode === 'config-vlan') {
             return this.execVlanConfig(tokens);
@@ -868,7 +883,7 @@ export class IosSession {
         }
 
         if (cmd === 'ipv6') {
-            return this.execGlobalIPv6(args.slice(1), negated);
+            return n11Global(this, args.slice(1), negated) ?? this.execGlobalIPv6(args.slice(1), negated);
         }
 
         if (cmd === 'access-list') {
@@ -1098,7 +1113,8 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated);
+        const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated)
+            ?? n11Interface(this, iface, args, negated);
         if (extra !== null) {
             return extra;
         }
@@ -1482,7 +1498,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args)
+        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args)
             ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;
@@ -1610,7 +1626,7 @@ export class IosSession {
 
         if (sub === 'ipv6' && isPrefix(args[1], 'route')) {
             const dev = this.device;
-            const lines = ['IPv6 Routing Table', 'Codes: C - Connected, S - Static, O - OSPF', ''];
+            const lines = ['IPv6 Routing Table', 'Codes: C - Connected, S - Static, O - OSPF, D - EIGRP', ''];
             for (const iface of dev.interfaces.values()) {
                 if (iface.ipv6 && iface.ipv6Prefix && this.sim.isLinkUp(dev, iface)) {
                     lines.push(`C   ${iface.ipv6}/${iface.ipv6Prefix} is directly connected, ${iface.name}`);

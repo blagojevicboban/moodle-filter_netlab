@@ -29,7 +29,7 @@
 
 /* eslint-disable complexity, max-depth */
 import {sameSubnet, subnetInfo} from '../ip';
-import {macToEui64, parseIPv6, parseIPv6CIDR} from '../ipv6';
+import {macToEui64, parseIPv6CIDR} from '../ipv6';
 
 export const AD_EIGRP = 90;
 export const AD_OSPFV3 = 110;
@@ -42,7 +42,7 @@ export const AD_OSPFV3 = 110;
  * @param {object} iface
  * @returns {Array<{device: object, iface: object}>}
  */
-function findL3Peers(sim, dev, iface) {
+export function findL3Peers(sim, dev, iface) {
     if (!iface.linkId || !sim.isLinkUp(dev, iface)) {
         return [];
     }
@@ -454,14 +454,14 @@ export function convergeOspfExt(sim) {
 }
 
 /**
- * Converge IPv6 SLAAC/RA autoconfiguration and OSPFv3 dynamic IPv6 routing.
+ * Converge IPv6 SLAAC/RA autoconfiguration (OSPFv3 and EIGRP for IPv6 are in ipv6_n11).
  *
  * @param {object} sim
  */
 export function convergeIPv6Ext(sim) {
     // 1. SLAAC / Router Advertisement: hosts with ipv6Autoconfig inherit /64 prefix + EUI-64 + router link-local GW.
     for (const dev of sim.devices.values()) {
-        if (!dev.poweredOn || !dev.isHost()) {
+        if (!dev.poweredOn) {
             continue;
         }
         for (const iface of dev.interfaces.values()) {
@@ -469,7 +469,8 @@ export function convergeIPv6Ext(sim) {
                 continue;
             }
             const peers = findL3Peers(sim, dev, iface);
-            const raRouter = peers.find((p) => p.device.ipv6Routing && p.iface.ipv6 && Number(p.iface.ipv6Prefix) === 64);
+            const raRouter = peers.find((p) => p.device.ipv6Routing && p.iface.ipv6 && Number(p.iface.ipv6Prefix) === 64
+                && !p.iface.raSuppress);
             if (raRouter) {
                 const cidr = parseIPv6CIDR(`${raRouter.iface.ipv6}/64`);
                 if (cidr) {
@@ -479,88 +480,6 @@ export function convergeIPv6Ext(sim) {
                         dev.ipv6DefaultGateway = raRouter.iface.ipv6 || raRouter.iface.ipv6LinkLocal;
                     }
                 }
-            }
-        }
-    }
-
-    // 2. OSPFv3: exchange IPv6 /64 prefixes between OSPFv3-enabled routers.
-    for (const d of sim.devices.values()) {
-        d.ipv6DynamicRoutes = [];
-    }
-    const v6Routers = Array.from(sim.devices.values()).filter(
-        (d) => d.poweredOn && d.ipv6Routing && d.ospfv3
-    );
-    if (v6Routers.length < 2) {
-        return;
-    }
-
-    const tables = new Map();
-    for (const r of v6Routers) {
-        const map = new Map();
-        for (const iface of r.interfaces.values()) {
-            if (!iface.ipv6 || !iface.ipv6Prefix || !sim.isLinkUp(r, iface)) {
-                continue;
-            }
-            const cidr = parseIPv6CIDR(`${iface.ipv6}/${iface.ipv6Prefix}`);
-            if (cidr) {
-                map.set(`${cidr.network}/${cidr.prefix}`, {
-                    type: 'C6',
-                    network: cidr.network,
-                    prefix: cidr.prefix,
-                    nextHop: null,
-                    iface: iface.name,
-                    ad: AD_OSPFV3,
-                    metric: 0,
-                });
-            }
-        }
-        tables.set(r.id, map);
-    }
-
-    for (let iter = 0; iter < v6Routers.length + 1; iter++) {
-        let changed = false;
-        for (const r of v6Routers) {
-            const myMap = tables.get(r.id);
-            for (const iface of r.interfaces.values()) {
-                if (!iface.ipv6 || !sim.isLinkUp(r, iface)) {
-                    continue;
-                }
-                for (const p of findL3Peers(sim, r, iface)) {
-                    if (!p.device.ospfv3 || !p.iface.ipv6) {
-                        continue;
-                    }
-                    const peerMap = tables.get(p.device.id);
-                    const cost = Math.max(1, Math.round(100 / Math.max(1, iface.speed || 100)));
-                    for (const [key, rt] of peerMap.entries()) {
-                        const existing = myMap.get(key);
-                        if (!existing || rt.metric + cost < existing.metric) {
-                            myMap.set(key, {
-                                type: 'O',
-                                network: rt.network,
-                                prefix: rt.prefix,
-                                nextHop: p.iface.ipv6,
-                                iface: iface.name,
-                                ad: AD_OSPFV3,
-                                metric: rt.metric + cost,
-                            });
-                            changed = true;
-                        }
-                    }
-                }
-            }
-        }
-        if (!changed) {
-            break;
-        }
-    }
-
-    for (const r of v6Routers) {
-        for (const rt of tables.get(r.id).values()) {
-            if (rt.type === 'O') {
-                r.ipv6DynamicRoutes.push({
-                    ...rt,
-                    networkBig: parseIPv6(rt.network),
-                });
             }
         }
     }
