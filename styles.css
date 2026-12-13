@@ -678,3 +678,10 @@ html.netlab-noscroll body {
         grid-template-columns: 1fr;
     }
 }
+
+.netlab-inspect { margin: 8px 0; }
+.netlab-inspect > summary { cursor: pointer; font-weight: 600; }
+.netlab-inspect-caption { font-weight: 600; margin: 8px 0 4px; font-size: 0.85em; }
+.netlab-inspect .netlab-table { width: 100%; border-collapse: collapse; font-size: 0.8em; }
+.netlab-inspect .netlab-table th,
+.netlab-inspect .netlab-table td { border: 1px solid rgba(128, 128, 128, 0.35); padding: 2px 5px; text-align: left; }

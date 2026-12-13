@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.15.0 - 2026-12-13 (stable)
+
+- Inspect view: every device has a collapsible "Inspect" block in the right-hand panel with tables of its interfaces (status, protocol, IP, VLAN), ARP cache, MAC address table (switches) and IPv4/IPv6 routing table, without opening the CLI. It shows the state of the simulation at the moment the device is selected or redrawn.
+- pcap export: the sniffer has a "Download pcap" button. The captured frames (Ethernet, 802.1Q, ARP, IPv4, ICMP, UDP, TCP, IPv6, ICMPv6) are written as a classic libpcap file with valid IP/ICMP checksums, so Wireshark opens it. Timestamps start at 2026-01-01 and follow the simulation time. Payloads are not stored by the simulator, so the files carry headers and zero-filled data.
+
 ## 0.14.0 - 2026-12-13 (stable)
 
 - IPsec site-to-site VPN: `crypto isakmp policy N` (`encryption`, `hash`, `authentication pre-share|rsa-sig`, `group`, `lifetime`), `crypto isakmp key <key> address <ip>`, `crypto ipsec transform-set`, `crypto map NAME N ipsec-isakmp` (`set peer`, `set transform-set`, `match address`), `crypto map NAME` on an interface. Traffic that matches the crypto ACL and is routed out of that interface goes through the tunnel when both routers agree on the ISAKMP policy, the pre-shared keys, the transform sets and have a crypto map for each other; otherwise it is dropped and the reason is shown by `show crypto ipsec sa`. `show crypto isakmp sa|policy`, `show crypto ipsec sa|transform-set`, `show crypto map`. Traffic of the router itself is not tunneled.

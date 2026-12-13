@@ -39,6 +39,7 @@ import {buildCablePanel} from './cable_panel';
 import {renderServices} from './services_panel';
 import {renderVm} from './vm_panel';
 import {renderSecurity} from './security_panel';
+import {renderInspect, pcapButton} from './inspect_panel';
 import {groupedPresets} from '../preset_groups';
 
 const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
@@ -1508,8 +1509,11 @@ export class NetLabWorkspace {
             redraw: () => this.renderInspector(),
         });
 
+        renderInspect(container, this.sim, dev);
+
         // Sniffer captured packets panel.
         if (dev.type === 'sniffer') {
+            container.appendChild(pcapButton(dev));
             container.appendChild(el('h4', {className: 'netlab-section-title', text: `Captured Packets (${dev.capturedPackets.length})`}));
             const capPre = el('pre', {
                 className: 'netlab-pdu-detail',
