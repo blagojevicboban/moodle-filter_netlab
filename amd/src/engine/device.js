@@ -43,7 +43,7 @@ import {hypervisorPorts} from './virtualization';
 /** Interface settings that are saved and restored as they are (set by the CLI or by a preset). */
 const INTERFACE_SETTINGS = Object.freeze([
     'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
-    'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled',
+    'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled', 'encapsulation', 'pppAuth', 'pppPapSent',
 ]);
 
 /**
@@ -377,6 +377,10 @@ export class NetworkInterface {
         this.speedAuto = opts.speedAuto !== false;
         this.duplexAuto = opts.duplexAuto !== false;
         this.clockRate = opts.clockRate ?? null;
+        // WAN: `encapsulation ppp` (null = HDLC), `ppp authentication chap|pap` and `ppp pap sent-username`.
+        this.encapsulation = opts.encapsulation ?? null;
+        this.pppAuth = opts.pppAuth ?? null;
+        this.pppPapSent = opts.pppPapSent ?? null;
         this.ospfHello = opts.ospfHello ?? null;
         this.ospfDead = opts.ospfDead ?? null;
         this.dhcpClient = Boolean(opts.dhcpClient);

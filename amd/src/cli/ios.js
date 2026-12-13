@@ -26,6 +26,7 @@
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
 import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {counterLines, execExtra, showExtra} from './ios_show';
+import {n10Interface, n10InterfaceLines, n10ShowPpp} from './ios_n10';
 import {n9Exec, n9Global, n9Line, n9Show, n9Sla} from './ios_n9';
 import {drainDebug} from '../engine/diagnostics';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
@@ -1097,7 +1098,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = n7Interface(this, iface, args, negated);
+        const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated);
         if (extra !== null) {
             return extra;
         }
@@ -1481,7 +1482,8 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args);
+        const extra = showExtra(this, args) ?? n9Show(this, args)
+            ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;
         }
@@ -1535,7 +1537,8 @@ export class IosSession {
             const lines = [];
             for (const iface of list) {
                 const up = this.sim.isLinkUp(this.device, iface);
-                const status = !iface.adminUp ? 'administratively down' : (up ? 'up' : 'down');
+                const physical = this.sim.isLinkUp(this.device, iface, true);
+                const status = !iface.adminUp ? 'administratively down' : (physical ? 'up' : 'down');
                 const proto = up ? 'up' : 'down';
                 lines.push(`${iface.name} is ${status}, line protocol is ${proto}`);
                 lines.push(`  Hardware is ${iface.media === 'serial' ? 'HD64570' : 'NetLab NIC'}, address is ${formatCiscoMac(iface.mac)}`);
@@ -1547,7 +1550,7 @@ export class IosSession {
                 }
                 lines.push(`  MTU ${iface.mtu || 1500} bytes, BW ${iface.bandwidth || (iface.speed || 100) * 1000} Kbit, `
                     + `${iface.duplex === 'half' ? 'Half' : 'Full'}-duplex, ${iface.speed || 100}Mb/s`);
-                lines.push(...counterLines(iface));
+                lines.push(...n10InterfaceLines(this.sim, this.device, iface), ...counterLines(iface));
             }
             return lines.join('\n');
         }
@@ -1644,7 +1647,8 @@ export class IosSession {
                 const lines = ['Interface                  IP-Address      OK? Status                Protocol'];
                 for (const iface of this.device.interfaces.values()) {
                     const up = this.sim.isLinkUp(this.device, iface);
-                    const status = !iface.adminUp ? 'administratively down' : (up ? 'up' : 'down');
+                    const physical = this.sim.isLinkUp(this.device, iface, true);
+                    const status = !iface.adminUp ? 'administratively down' : (physical ? 'up' : 'down');
                     const proto = up ? 'up' : 'down';
                     lines.push(`${iface.name.padEnd(27)}${(iface.ip || 'unassigned').padEnd(16)}YES ${status.padEnd(22)}${proto}`);
                 }

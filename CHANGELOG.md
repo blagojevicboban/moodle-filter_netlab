@@ -1,5 +1,11 @@
 # Changelog — filter_netlab
 
+## 0.10.0 - 2026-12-13 (stable)
+
+- WAN: `encapsulation ppp|hdlc` on serial interfaces (HDLC is the default). The line protocol goes down when the two ends differ, while the interface stays up, as on real routers; routing and ping stop until both ends agree.
+- PPP authentication: `ppp authentication chap|pap [chap|pap]` and `ppp pap sent-username <name> password <pw>`. CHAP needs `username <peer hostname> password <secret>` with the same secret on both routers, PAP needs the sent username and a matching local user on the router that asks. A failed authentication keeps the line protocol down.
+- `show ppp all`, the encapsulation lines of `show interfaces` (LCP state), `debug ppp authentication` (challenge, response and the result when the link changes) and `show debugging`. Settings are kept in running-config and survive saving, loading and the class view.
+
 ## 0.9.0 - 2026-12-13 (stable)
 
 - Time: `ntp server <ip>` and `ntp master [stratum]` (a client is synchronized when the server is reachable and itself synchronized, and takes the server's clock), `show ntp status`, `show ntp associations`, `clock set hh:mm:ss day month year` (also month before day), `clock timezone`, `show clock [detail]`; the `*` in front of the time goes away once the clock is set or synchronized.

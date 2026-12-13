@@ -21,9 +21,9 @@ Ostalo iz N8: `show vtp status` čeka VTP (N12); `debug all` nije podržan, a de
 
 Ostalo iz N9: `aaa` liste metoda se samo pamte (ne primenjuju se), `logging trap` i `snmp-server` ne šalju poruke na mrežu (nema SNMP upita ni slanja syslog-a iz dnevnika), `ip sla` sonda se pokreće pri zakazivanju i pri svakom `show ip sla statistics` jer simulator nema pozadinski sat, `clock timezone` se samo ispisuje.
 
-### N10 WAN: PPP i HDLC
-`encapsulation ppp|hdlc`, `ppp authentication chap|pap`, `show ppp`, `debug ppp authentication`.
-Serijski kabl i HWIC-2T već postoje. Frame Relay samo ako nastavnik zatraži.
+### N10 WAN: PPP i HDLC (uradjeno u 0.10.0)
+`encapsulation ppp|hdlc`, `ppp authentication chap|pap`, `ppp pap sent-username`, `show ppp all`, `debug ppp authentication`.
+Ostalo: `ppp multilink`, `ppp chap hostname|password`, `keepalive`, Frame Relay (samo ako nastavnik zatraži); debug ispisuje korake samo kad se promeni stanje veze.
 
 ### N11 IPv6 dopune
 DHCPv6 (stateless i stateful, `ipv6 dhcp pool`), EIGRP za IPv6, `ipv6 enable`, `ipv6 nd ra suppress`, `show ipv6 interface`.

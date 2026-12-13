@@ -40,6 +40,7 @@ import {
     createUdpFrame,
 } from './packet';
 import {CABLE_TYPES, DEVICE_TYPES, Device, canonicalInterfaceName} from './device';
+import {serialProtocol} from './ppp';
 import {convergeStp} from './protocols/stp';
 import {convergeOspf} from './protocols/ospf';
 import {convergeHsrp} from './protocols/hsrp';
@@ -321,9 +322,10 @@ export class NetworkSimulator {
      *
      * @param {Device} device
      * @param {object} iface
+     * @param {boolean} [physicalOnly] Ignore the line protocol of serial links (HDLC/PPP)
      * @returns {boolean}
      */
-    isLinkUp(device, iface) {
+    isLinkUp(device, iface, physicalOnly = false) {
         if (!device.poweredOn || !iface.adminUp || iface.portSecurity?.errDisabled || iface.bpduErrDisabled) {
             return false;
         }
@@ -377,6 +379,9 @@ export class NetworkSimulator {
             if (!check.valid) {
                 return false;
             }
+        }
+        if (iface.media === 'serial' && !physicalOnly && peerIface.media === 'serial') {
+            return serialProtocol(device, iface, peerDev, peerIface).ok;
         }
         return true;
     }

@@ -24,6 +24,8 @@
  */
 
 /* eslint-disable complexity */
+import {pppDebugLines} from './ppp';
+
 const LOG_LIMIT = 200;
 const DEFAULT_BASE = Date.UTC(2026, 0, 1, 0, 0, 0);
 const SEVERITY = {
@@ -40,6 +42,7 @@ export const DEBUG_FLAGS = Object.freeze({
     'ip ospf adj': 'ospf-adj',
     'ip ospf events': 'ospf-adj',
     arp: 'arp',
+    'ppp authentication': 'ppp-auth',
 });
 
 const pad = (n, width = 2) => String(n).padStart(width, '0');
@@ -274,6 +277,28 @@ export function observeTrace(sim, entry) {
 }
 
 /**
+ * Log the PPP authentication steps of a serial link when its state changes and `debug ppp authentication` is on.
+ *
+ * @param {object} sim
+ * @param {object} dev
+ * @param {object} iface
+ */
+function pppDebug(sim, dev, iface) {
+    if (iface.media !== 'serial') {
+        return;
+    }
+    const lines = pppDebugLines(sim, dev, iface);
+    const signature = lines.join('|');
+    const changed = iface.lastPppSignature !== undefined && iface.lastPppSignature !== signature;
+    iface.lastPppSignature = signature;
+    if (changed && dev.debugFlags?.has('ppp-auth')) {
+        for (const text of lines) {
+            logMessage(dev, sim.now, text, true);
+        }
+    }
+}
+
+/**
  * After a convergence: log link state changes (`%LINK-3-UPDOWN`) and OSPF adjacency changes (`%OSPF-5-ADJCHG`).
  *
  * @param {object} sim
@@ -285,6 +310,7 @@ export function convergeDiagnostics(sim) {
             continue;
         }
         for (const iface of dev.interfaces.values()) {
+            pppDebug(sim, dev, iface);
             const up = Boolean(dev.poweredOn && sim.isLinkUp(dev, iface));
             const was = iface.lastUp;
             iface.lastUp = up;

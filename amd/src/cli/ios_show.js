@@ -452,6 +452,7 @@ function debuggingText(dev) {
     const labels = {
         icmp: 'ICMP packet debugging is on', packet: 'IP packet debugging is on', nat: 'IP NAT debugging is on',
         arp: 'IP ARP debugging is on', 'ospf-adj': 'OSPF adjacency debugging is on',
+        'ppp-auth': 'PPP authentication debugging is on',
     };
     const lines = Object.entries(labels).filter(([flag]) => dev.debugFlags?.has(flag)).map(([, text]) => `  ${text}`);
     return lines.length ? ['', ...lines].join('\n') : '';
@@ -512,7 +513,7 @@ export function execExtra(session, tokens) {
     const flag = DEBUG_FLAGS[path];
     const label = {
         icmp: 'ICMP packet debugging', packet: 'IP packet debugging', nat: 'IP NAT debugging', arp: 'IP ARP',
-        'ospf-adj': 'OSPF adjacency events',
+        'ospf-adj': 'OSPF adjacency events', 'ppp-auth': 'PPP authentication debugging',
     }[flag];
     if (off) {
         dev.debugFlags.delete(flag);
