@@ -46,6 +46,7 @@ import {convergeHsrp} from './protocols/hsrp';
 import {convergeBgp, convergeRip} from './protocols/rip_bgp';
 import {
     convergeBpduGuard,
+    convergeDtp,
     convergeCdpLldp,
     convergeEigrp,
     convergeIPv6Ext,
@@ -298,6 +299,7 @@ export class NetworkSimulator {
     converge() {
         convergeWireless(this);
         convergeVirtualization(this);
+        convergeDtp(this);
         convergeBpduGuard(this);
         const stp = convergeStp(this);
         convergeOspf(this);

@@ -346,6 +346,21 @@ export class NetworkInterface {
             state: 'Init',
             virtualMac: null,
         } : null;
+        // Bandwidth in kbit/s (the `bandwidth` command).
+        this.bandwidth = opts.bandwidth ?? null;
+        this.speedAuto = opts.speedAuto !== false;
+        this.duplexAuto = opts.duplexAuto !== false;
+        this.clockRate = opts.clockRate ?? null;
+        this.ospfHello = opts.ospfHello ?? null;
+        this.ospfDead = opts.ospfDead ?? null;
+        this.dhcpClient = Boolean(opts.dhcpClient);
+        this.ipv6Enabled = Boolean(opts.ipv6Enabled);
+        this.mtu = opts.mtu ?? null;
+        this.guardRoot = Boolean(opts.guardRoot);
+        this.linkType = opts.linkType ?? null;
+        this.dtp = opts.dtp ?? null; // 'desirable' | 'auto' | null
+        this.nonegotiate = Boolean(opts.nonegotiate);
+        this.cdpEnabled = opts.cdpEnabled !== false;
         this.portfast = Boolean(opts.portfast);
         this.bpduGuard = Boolean(opts.bpduGuard);
         this.bpduErrDisabled = false;
@@ -1195,7 +1210,7 @@ export class Device {
     addAclRule(aclId, type, rule) {
         const key = String(aclId);
         if (!this.acls.has(key)) {
-            this.acls.set(key, {id: key, type, rules: [], implicitDenyHits: 0});
+            this.acls.set(key, {id: key, type, rules: [], implicitDenyHits: 0, named: !/^\d+$/.test(key)});
         }
         this.acls.get(key).rules.push({hits: 0, ...rule});
     }

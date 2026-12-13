@@ -22,6 +22,7 @@
  */
 
 import {securityConfig, securityInterfaceConfig} from './ios_security';
+import {n7GlobalConfig, n7InterfaceConfig, n7RouterConfig} from './ios_n7';
 
 /* eslint-disable complexity */
 /**
@@ -74,6 +75,7 @@ export function generateRunningConfig(dev) {
         lines.push(`username ${uname} secret ${shown}`);
     }
     lines.push(...securityConfig(dev));
+    lines.push(...n7GlobalConfig(dev));
     if (dev.syslogServer) {
         lines.push(`logging host ${dev.syslogServer}`);
     }
@@ -137,7 +139,7 @@ export function generateRunningConfig(dev) {
             || iface.natDirection || iface.helperAddress || iface.ospfCost !== null
             || iface.isSvi || iface.parentInterface || !iface.adminUp
             || iface.channelGroup || iface.hsrp?.virtualIp || iface.portSecurity?.enabled
-            || iface.isTunnel || securityInterfaceConfig(iface).length
+            || iface.isTunnel || securityInterfaceConfig(iface).length || n7InterfaceConfig(iface).length
         );
         if (!hasConfig && dev.isSwitch()) {
             continue;
@@ -151,7 +153,9 @@ export function generateRunningConfig(dev) {
             lines.push(` encapsulation dot1Q ${iface.encapsulationVlan}`);
         }
         if (iface.mode === 'trunk') {
-            lines.push(' switchport mode trunk');
+            if (!iface.dtp) {
+                lines.push(' switchport mode trunk');
+            }
             if (iface.nativeVlan && iface.nativeVlan !== 1) {
                 lines.push(` switchport trunk native vlan ${iface.nativeVlan}`);
             }
@@ -159,7 +163,9 @@ export function generateRunningConfig(dev) {
                 lines.push(` switchport trunk allowed vlan ${iface.allowedVlans.join(',')}`);
             }
         } else if (iface.mode === 'access' && iface.accessVlan !== 1) {
-            lines.push(' switchport mode access');
+            if (!iface.dtp) {
+                lines.push(' switchport mode access');
+            }
             lines.push(` switchport access vlan ${iface.accessVlan}`);
         }
         if (iface.channelGroup) {
@@ -215,6 +221,7 @@ export function generateRunningConfig(dev) {
         if (iface.ospfCost !== null) {
             lines.push(` ip ospf cost ${iface.ospfCost}`);
         }
+        lines.push(...n7InterfaceConfig(iface));
         if (!iface.adminUp) {
             lines.push(' shutdown');
         }
@@ -222,7 +229,7 @@ export function generateRunningConfig(dev) {
     }
 
     // OSPFv2.
-    if (dev.ospf && (dev.ospf.networks?.length > 0 || dev.ospf.routerId)) {
+    if (dev.ospf && (dev.ospf.networks?.length > 0 || dev.ospf.routerId || n7RouterConfig(dev.ospf, 'ospf').length)) {
         lines.push(`router ospf ${dev.ospf.processId ?? 1}`);
         if (dev.ospf.routerId) {
             lines.push(` router-id ${dev.ospf.routerId}`);
@@ -233,6 +240,17 @@ export function generateRunningConfig(dev) {
         for (const net of (dev.ospf.networks || [])) {
             lines.push(` network ${net.network} ${net.wildcard} area ${net.area}`);
         }
+        lines.push(...n7RouterConfig(dev.ospf, 'ospf'));
+        lines.push('!');
+    }
+
+    // EIGRP.
+    if (dev.eigrp && Number(dev.eigrp.asNumber) > 0) {
+        lines.push(`router eigrp ${dev.eigrp.asNumber}`);
+        for (const net of (dev.eigrp.networks || [])) {
+            lines.push(` network ${net.network || net}${net.wildcard ? ` ${net.wildcard}` : ''}`);
+        }
+        lines.push(...n7RouterConfig(dev.eigrp, 'eigrp'));
         lines.push('!');
     }
 
@@ -280,18 +298,25 @@ export function generateRunningConfig(dev) {
         }
     }
 
-    // ACLs.
+    // ACLs: numbered ones as `access-list N`, named ones as `ip access-list standard|extended NAME` blocks.
     for (const acl of dev.acls.values()) {
+        const prefix = acl.named ? ' ' : `access-list ${acl.id} `;
+        if (acl.named) {
+            lines.push(`ip access-list ${acl.type} ${acl.id}`);
+        }
         for (const rule of acl.rules) {
             if (acl.type === 'standard') {
-                lines.push(`access-list ${acl.id} ${rule.action} ${formatAclAddr(rule.src)}`);
+                lines.push(`${prefix}${rule.action} ${formatAclAddr(rule.src)}`);
             } else {
                 const portPart = rule.dstPort ? ` ${rule.dstPort.op} ${rule.dstPort.port}` : '';
                 lines.push(
-                    `access-list ${acl.id} ${rule.action} ${rule.protocol || 'ip'} `
+                    `${prefix}${rule.action} ${rule.protocol || 'ip'} `
                     + `${formatAclAddr(rule.src)} ${formatAclAddr(rule.dst)}${portPart}`
                 );
             }
+        }
+        if (acl.named) {
+            lines.push('!');
         }
     }
 

@@ -1,5 +1,13 @@
 # Changelog — filter_netlab
 
+## 0.7.0 - 2026-12-13 (stable)
+
+- IOS CLI: commands students type in CCNA labs that used to answer `% Invalid input`. Interface: `duplex`, `speed`, `bandwidth` (changes the OSPF cost), `clock rate`, `mtu`, `ip mtu`, `ip ospf hello-interval` and `dead-interval` (different timers stop the adjacency), `ip address dhcp` (takes a lease at once), `ipv6 enable`, `cdp enable`. Switch ports: `spanning-tree portfast`, `bpduguard enable`, `guard root`, `link-type`, `switchport mode dynamic desirable|auto` (DTP decides trunk or access from the other end), `switchport nonegotiate`, `switchport trunk encapsulation`.
+- `interface range` (`f0/1 - 4`, `f0/1 - f0/4`, comma lists) with the `(config-if-range)#` prompt.
+- Named ACLs: `ip access-list standard|extended NAME`, sequence numbers, `no <seq>`, `no permit ...`, `remark`; running-config prints them as blocks.
+- Global: `cdp run`, `lldp run`, `no ip domain-lookup`, `ip host`, `ip name-server`, `ip classless`, `ip http server`, `boot system`.
+- Routing processes: `default-information originate [always]` and `redistribute static|connected` (OSPF, EIGRP), `auto-cost reference-bandwidth`, `area N stub|nssa` (stored and shown only), `no auto-summary`, `variance`, `maximum-paths`, `distance`; EIGRP `network` now works in the CLI and EIGRP appears in running-config.
+
 ## 0.6.2 - 2026-12-10 (stable)
 
 - Texts of the 69 built-in topology presets (title and description) moved from the JavaScript source to the language files, in English, Serbian Latin and Serbian Cyrillic (reviewer issue: hard-coded language strings).

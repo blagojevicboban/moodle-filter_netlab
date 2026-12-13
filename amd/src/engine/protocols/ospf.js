@@ -55,8 +55,19 @@ export function ospfInterfaceCost(iface, refBandwidthMbps = 100) {
     if (typeof iface.ospfCost === 'number' && iface.ospfCost > 0) {
         return iface.ospfCost;
     }
-    const speed = iface.speed || 100;
+    const speed = iface.bandwidth > 0 ? iface.bandwidth / 1000 : (iface.speed || 100);
     return Math.max(1, Math.floor(refBandwidthMbps / speed));
+}
+
+/**
+ * OSPF hello and dead timers of an interface (the dead timer defaults to four hello intervals).
+ *
+ * @param {object} iface
+ * @returns {string}
+ */
+function ospfTimers(iface) {
+    const hello = iface.ospfHello || 10;
+    return `${hello}/${iface.ospfDead || (iface.ospfHello ? hello * 4 : 40)}`;
 }
 
 /**
@@ -235,6 +246,10 @@ export function convergeOspf(sim) {
                 }
                 const peerInfo = subnetInfo(peerIface.ip, peerIface.prefix);
                 if (!peerInfo || peerInfo.network !== info.network || peerInfo.prefix !== info.prefix) {
+                    continue;
+                }
+
+                if (ospfTimers(iface) !== ospfTimers(peerIface)) {
                     continue;
                 }
 

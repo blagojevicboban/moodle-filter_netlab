@@ -114,6 +114,37 @@ export function convergeBpduGuard(sim) {
 }
 
 /**
+ * Resolve Dynamic Trunking Protocol: a `dynamic desirable|auto` port becomes a trunk or an access port
+ * depending on the mode of the port at the other end of the cable.
+ *
+ * @param {object} sim
+ */
+export function convergeDtp(sim) {
+    for (const dev of sim.devices.values()) {
+        if (!dev.isSwitch()) {
+            continue;
+        }
+        for (const iface of dev.interfaces.values()) {
+            if (!iface.dtp) {
+                continue;
+            }
+            let trunk = false;
+            const link = iface.linkId ? sim.links.get(iface.linkId) : null;
+            if (link && !iface.nonegotiate) {
+                const end = link.a.deviceId === dev.id && link.a.iface === iface.name ? link.b : link.a;
+                const peer = sim.getDevice(end.deviceId)?.getInterface(end.iface);
+                if (peer && !peer.nonegotiate) {
+                    const peerActive = peer.dtp ? peer.dtp === 'desirable' : peer.mode === 'trunk';
+                    const peerPassive = peer.dtp === 'auto';
+                    trunk = peerActive || (iface.dtp === 'desirable' && peerPassive);
+                }
+            }
+            iface.mode = trunk ? 'trunk' : 'access';
+        }
+    }
+}
+
+/**
  * Compute directly connected CDP and LLDP neighbor tables for all powered-on network devices.
  *
  * @param {object} sim
@@ -125,6 +156,8 @@ export function convergeCdpLldp(sim) {
         if (!dev.poweredOn) {
             continue;
         }
+        const cdpOn = dev.cdpRun !== false;
+        const lldpOn = dev.lldpRun !== false;
         for (const iface of dev.interfaces.values()) {
             if (!iface.linkId || !sim.isLinkUp(dev, iface)) {
                 continue;
@@ -152,8 +185,12 @@ export function convergeCdpLldp(sim) {
                 platform: peer.model || peer.type.toUpperCase(),
                 portId: end.iface,
             };
-            dev.cdpNeighbors.push(entry);
-            dev.lldpNeighbors.push({...entry, holdtime: 120});
+            if (cdpOn && iface.cdpEnabled !== false) {
+                dev.cdpNeighbors.push(entry);
+            }
+            if (lldpOn) {
+                dev.lldpNeighbors.push({...entry, holdtime: 120});
+            }
         }
     }
 }
@@ -329,6 +366,48 @@ export function convergeVrrp(sim) {
 }
 
 /**
+ * Advertise a default route (`default-information originate`) and connected networks (`redistribute connected`)
+ * of an OSPF router to the other OSPF routers as external type 2 routes.
+ *
+ * @param {object} r Redistributing router
+ * @param {Array<object>} ospfRouters
+ */
+function injectOspfExternal(r, ospfRouters) {
+    const external = [];
+    const hasDefault = r.staticRoutes.some((sr) => sr.network === '0.0.0.0' && Number(sr.prefix) === 0);
+    if (r.ospf.defaultOriginate && (r.ospf.defaultAlways || hasDefault)) {
+        external.push({network: '0.0.0.0', prefix: 0, mask: '0.0.0.0'});
+    }
+    if ((r.ospf.redistribute || []).includes('connected')) {
+        for (const iface of r.interfaces.values()) {
+            const info = iface.ip ? subnetInfo(iface.ip, iface.prefix) : null;
+            if (info && iface.adminUp) {
+                external.push({network: info.network, prefix: info.prefix, mask: info.mask});
+            }
+        }
+    }
+    for (const other of ospfRouters) {
+        const direct = (other.ospfNeighbors || []).find((n) => n.deviceId === r.id);
+        let pathToR = other.dynamicRoutes.find((rt) => rt.type === 'O' && rt.nextHop);
+        if (direct) {
+            pathToR = {nextHop: direct.address, iface: direct.iface};
+        }
+        if (other.id === r.id) {
+            pathToR = null;
+        }
+        for (const ext of external) {
+            const known = other.dynamicRoutes.some((rt) => rt.network === ext.network && rt.prefix === ext.prefix)
+                || other.getRoutingTable().some((rt) => rt.network === ext.network && rt.prefix === ext.prefix);
+            if (pathToR && !known) {
+                other.dynamicRoutes.push({
+                    type: 'O E2', ...ext, nextHop: pathToR.nextHop, iface: pathToR.iface, ad: 110, metric: 1,
+                });
+            }
+        }
+    }
+}
+
+/**
  * Enhance OSPF with DR/BDR election per broadcast segment and static redistribution (`O E2`).
  *
  * @param {object} sim
@@ -344,6 +423,7 @@ export function convergeOspfExt(sim) {
             const peerRid = peer?.ospf?.routerId || n.neighborId;
             n.role = myRid > peerRid ? 'BDR' : 'DR';
         }
+        injectOspfExternal(r, ospfRouters);
         if ((r.ospf.redistribute || []).includes('static')) {
             for (const other of ospfRouters) {
                 if (other.id === r.id) {

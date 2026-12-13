@@ -24,6 +24,7 @@
 
 /* eslint-disable complexity, max-len, quote-props, no-nested-ternary */
 import {securityGlobal, securityInterface, securityShow} from './ios_security';
+import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip';
 import {parseIPv6} from '../engine/ipv6';
 import {NetworkInterface, canonicalInterfaceName} from '../engine/device';
@@ -56,11 +57,14 @@ const MODE_HELP = {
         ['banner', 'Define a login banner (banner motd #...#)'],
         ['service', 'Modify use of network based services (password-encryption)'],
         ['vlan', 'Configure VLAN parameters'],
-        ['ip', 'Global IP configuration (route, routing, nat, dhcp, domain-name, default-gateway, ssh)'],
+        ['ip', 'Global IP configuration (route, routing, nat, dhcp, access-list, host, name-server, domain-lookup, domain-name, default-gateway, ssh)'],
         ['ipv6', 'Global IPv6 configuration (unicast-routing, route)'],
         ['router', 'Enable a routing process (router ospf/rip/bgp/eigrp)'],
         ['access-list', 'Add an access list entry'],
         ['spanning-tree', 'Spanning Tree Subsystem (spanning-tree vlan 1 priority <p>)'],
+        ['cdp', 'Global CDP configuration (cdp run)'],
+        ['lldp', 'Global LLDP configuration (lldp run)'],
+        ['boot', 'Modify system boot parameters (boot system flash:<image>)'],
         ['username', 'Establish user name authentication'],
         ['enable', 'Modify enable password parameters'],
         ['logging', 'Modify message logging facilities'],
@@ -83,6 +87,13 @@ const MODE_HELP = {
         ['ip', 'Interface IP configuration (address, access-group, nat, helper-address, ospf)'],
         ['ipv6', 'Interface IPv6 configuration (address)'],
         ['shutdown', 'Shutdown the selected interface'],
+        ['duplex', 'Configure duplex operation (full, half, auto)'],
+        ['speed', 'Configure speed operation (10, 100, 1000, auto)'],
+        ['bandwidth', 'Set bandwidth informational parameter (kbit/s)'],
+        ['clock', 'Configure serial interface clock (clock rate <bps>)'],
+        ['mtu', 'Set the interface Maximum Transmission Unit'],
+        ['spanning-tree', 'Spanning Tree Subsystem (portfast, bpduguard enable, guard root, link-type)'],
+        ['cdp', 'CDP interface subcommands (cdp enable)'],
         ['no', 'Negate a command (no shutdown, no ip address)'],
         ['description', 'Interface specific description'],
         ['encapsulation', 'Set encapsulation type (encapsulation dot1Q <vlan>)'],
@@ -95,8 +106,33 @@ const MODE_HELP = {
         ['router-id', 'Router-id for this OSPF process'],
         ['network', 'Enable routing on an IP network (network <ip> <wildcard> area <id>)'],
         ['passive-interface', 'Suppress routing updates on an interface'],
+        ['default-information', 'Control distribution of default information (originate)'],
+        ['redistribute', 'Redistribute information from another routing protocol (static, connected)'],
+        ['auto-cost', 'Calculate OSPF interface cost (reference-bandwidth <mbit>)'],
+        ['auto-summary', 'Enable automatic network number summarization'],
+        ['maximum-paths', 'Forward packets over multiple paths'],
+        ['variance', 'Control load balancing variance (EIGRP)'],
+        ['distance', 'Define an administrative distance'],
+        ['area', 'OSPF area parameters (area <id> stub|nssa)'],
+        ['no', 'Negate a command'],
         ['do', 'Run privileged EXEC command'],
         ['exit', 'Exit from routing protocol configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
+    'config-std-nacl': [
+        ['permit', 'Specify packets to forward'],
+        ['deny', 'Specify packets to reject'],
+        ['remark', 'Access list entry comment'],
+        ['no', 'Negate a command (no <sequence> or no permit ...)'],
+        ['exit', 'Exit from access-list configuration mode'],
+        ['end', 'Exit to privileged EXEC mode'],
+    ],
+    'config-ext-nacl': [
+        ['permit', 'Specify packets to forward (permit tcp|udp|icmp|ip <src> <dst> [eq <port>])'],
+        ['deny', 'Specify packets to reject'],
+        ['remark', 'Access list entry comment'],
+        ['no', 'Negate a command (no <sequence> or no permit ...)'],
+        ['exit', 'Exit from access-list configuration mode'],
         ['end', 'Exit to privileged EXEC mode'],
     ],
     'config-vlan': [
@@ -188,6 +224,9 @@ export class IosSession {
         this.currentVlan = null;
         this.currentDhcpPool = null;
         this.currentLine = null;
+        // Interfaces of `interface range`, and {name, type} of the named ACL being edited.
+        this.rangeIfaces = null;
+        this.currentAcl = null;
         this.history = [];
         this.startupConfig = null;
     }
@@ -207,7 +246,11 @@ export class IosSession {
             case 'config':
                 return `${host}(config)#`;
             case 'config-if':
-                return `${host}(config-if)#`;
+                return this.rangeIfaces ? `${host}(config-if-range)#` : `${host}(config-if)#`;
+            case 'config-std-nacl':
+                return `${host}(config-std-nacl)#`;
+            case 'config-ext-nacl':
+                return `${host}(config-ext-nacl)#`;
             case 'config-router':
                 return `${host}(config-router)#`;
             case 'config-vlan':
@@ -335,7 +378,7 @@ export class IosSession {
             line: ['console', 'vty'],
             banner: ['motd'],
             service: ['password-encryption'],
-            ip: ['routing', 'route', 'nat', 'dhcp', 'domain-name', 'default-gateway', 'ssh', 'address', 'access-group', 'helper-address', 'ospf'],
+            ip: ['routing', 'route', 'nat', 'dhcp', 'domain-name', 'default-gateway', 'ssh', 'address', 'access-group', 'helper-address', 'ospf', 'access-list', 'host', 'name-server', 'domain-lookup', 'classless', 'http'],
         };
 
         if (tokens.length >= 2) {
@@ -425,6 +468,9 @@ export class IosSession {
         }
         if (this.mode === 'config-if') {
             return this.execInterfaceConfig(tokens);
+        }
+        if (this.mode === 'config-std-nacl' || this.mode === 'config-ext-nacl') {
+            return n7NamedAcl(this, tokens);
         }
         if (this.mode === 'config-router') {
             return this.execRouterConfig(tokens);
@@ -575,6 +621,8 @@ export class IosSession {
         this.currentVlan = null;
         this.currentDhcpPool = null;
         this.currentLine = null;
+        this.rangeIfaces = null;
+        this.currentAcl = null;
         this.sim.converge();
     }
 
@@ -591,6 +639,11 @@ export class IosSession {
         if (security !== null) {
             this.sim.converge();
             return security;
+        }
+        const extra = n7Global(this, args, negated);
+        if (extra !== null) {
+            this.sim.converge();
+            return extra;
         }
         const cmd = matchKeyword(args[0], [
             'hostname', 'interface', 'line', 'banner', 'service', 'vlan', 'ip', 'ipv6', 'router', 'access-list', 'spanning-tree',
@@ -894,9 +947,10 @@ export class IosSession {
      *
      * @param {string[]} args
      * @param {boolean} negated
+     * @param {string|null} [forcedType] `standard` or `extended` for a named ACL
      * @returns {string}
      */
-    execAccessList(args, negated) {
+    execAccessList(args, negated, forcedType = null) {
         const aclId = args[0];
         if (!aclId) {
             return '% Incomplete access-list command';
@@ -906,7 +960,7 @@ export class IosSession {
             return '';
         }
         const num = Number(aclId);
-        const type = num >= 100 ? 'extended' : 'standard';
+        const type = forcedType || (num >= 100 ? 'extended' : 'standard');
         const action = matchKeyword(args[1], ['permit', 'deny']);
         if (!action) {
             return `% Invalid action '${args[1] || ''}'`;
@@ -962,12 +1016,44 @@ export class IosSession {
      * @returns {string}
      */
     execInterfaceConfig(tokens) {
+        if (!this.rangeIfaces) {
+            return this.execInterfaceConfigOne(tokens);
+        }
+        const first = matchKeyword(tokens[0], ['exit', 'end', 'interface', 'router', 'vlan']);
+        if (first) {
+            const out = this.execInterfaceConfigOne(tokens);
+            this.rangeIfaces = null;
+            return out;
+        }
+        const outputs = [];
+        for (const iface of this.rangeIfaces) {
+            this.currentIface = iface;
+            const out = this.execInterfaceConfigOne(tokens);
+            if (out && !outputs.includes(out)) {
+                outputs.push(out);
+            }
+        }
+        this.currentIface = this.rangeIfaces[0];
+        return outputs.join('\n');
+    }
+
+    /**
+     * Handle one Interface Configuration command for `currentIface`.
+     *
+     * @param {string[]} tokens
+     * @returns {string}
+     */
+    execInterfaceConfigOne(tokens) {
         const iface = this.currentIface;
         const negated = tokens[0].toLowerCase() === 'no';
         const args = negated ? tokens.slice(1) : tokens;
         const security = securityInterface(this.device, iface, args, negated);
         if (security !== null) {
             return security;
+        }
+        const extra = n7Interface(this, iface, args, negated);
+        if (extra !== null) {
+            return extra;
         }
         const cmd = matchKeyword(args[0], [
             'ip', 'ipv6', 'shutdown', 'description', 'encapsulation', 'switchport',
@@ -1163,6 +1249,10 @@ export class IosSession {
      * @returns {string}
      */
     execRouterConfig(tokens) {
+        const extra = n7Router(this, tokens);
+        if (extra !== null) {
+            return extra;
+        }
         const cmd = matchKeyword(tokens[0], [
             'router-id', 'network', 'passive-interface', 'version', 'neighbor', 'interface', 'exit', 'end',
         ]);
