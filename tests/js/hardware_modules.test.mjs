@@ -22,8 +22,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Device, DEVICE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
+import {Device, DEVICE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
 
 test('Device model catalog creates Cisco 1941 with 2 Gigabit ports and 2 slots', () => {
     assert.ok(DEVICE_MODELS.router['1941']);

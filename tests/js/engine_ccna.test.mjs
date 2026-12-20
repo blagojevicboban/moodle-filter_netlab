@@ -20,10 +20,10 @@
 import {describe, it, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {resetPacketIds} from '../../amd/src/engine/packet.js';
-import {CABLE_TYPES, DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {formatIPv6, macToEui64, parseIPv6} from '../../amd/src/engine/ipv6.js';
+import {resetPacketIds} from '../../amd/src/engine/packet-lazy.js';
+import {CABLE_TYPES, DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {formatIPv6, macToEui64, parseIPv6} from '../../amd/src/engine/ipv6-lazy.js';
 
 beforeEach(() => {
     resetPacketIds();

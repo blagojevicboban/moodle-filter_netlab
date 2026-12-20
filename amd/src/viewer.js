@@ -24,7 +24,7 @@
 
 import {NetLabWorkspace} from './ui/workspace';
 import {load} from 'filter_netlab/langload';
-import {attach} from './classlive';
+import {attach} from './classlive-lazy';
 
 /**
  * What the class view and follow the teacher need of one topology (see classlive.js).

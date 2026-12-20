@@ -23,7 +23,7 @@
  */
 
 import {get_strings as getStrings} from 'core/str';
-import {STR, setStrings} from 'filter_netlab/strings';
+import {STR, setStrings} from 'filter_netlab/strings-lazy';
 
 let done = null;
 

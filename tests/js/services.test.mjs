@@ -20,10 +20,10 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {HostPromptSession} from '../../amd/src/cli/host_prompt.js';
-import * as configText from '../../amd/src/engine/config_text.js';
-import {queueLoad} from '../../amd/src/engine/loadtest.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {HostPromptSession} from '../../amd/src/cli/host_prompt-lazy.js';
+import * as configText from '../../amd/src/engine/config_text-lazy.js';
+import {queueLoad} from '../../amd/src/engine/loadtest-lazy.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
 

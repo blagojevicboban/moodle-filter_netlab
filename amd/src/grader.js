@@ -25,14 +25,14 @@
  */
 
 /* eslint-disable complexity, max-len */
-import {arpSpoof, scan} from './engine/attack';
-import {isBlocked} from './engine/protocols/security';
-import {ipInSubnet, normalizeMac, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip';
-import {header} from './engine/protocols/web';
-import {ipClass, ipScope, neededPrefix} from './engine/subnet';
-import {NetworkSimulator} from './engine/simulator';
-import {findLink, linkFault, testCable} from './engine/cabling';
-import {generateRunningConfig} from './cli/running_config';
+import {arpSpoof, scan} from './engine/attack-lazy';
+import {isBlocked} from './engine/protocols/security-lazy';
+import {ipInSubnet, normalizeMac, parseCIDR, subnetInfo, subnetsOverlap} from './engine/ip-lazy';
+import {header} from './engine/protocols/web-lazy';
+import {ipClass, ipScope, neededPrefix} from './engine/subnet-lazy';
+import {NetworkSimulator} from './engine/simulator-lazy';
+import {findLink, linkFault, testCable} from './engine/cabling-lazy';
+import {generateRunningConfig} from './cli/running_config-lazy';
 
 /**
  * A ping target may be an address or the id of a device, for exercises where the student chooses the addresses.

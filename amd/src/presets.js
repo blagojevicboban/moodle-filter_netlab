@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {str} from './strings';
+import {str} from './strings-lazy';
 
 /* eslint-disable camelcase, max-len, quote-props */
 export const NETLAB_PRESETS = {

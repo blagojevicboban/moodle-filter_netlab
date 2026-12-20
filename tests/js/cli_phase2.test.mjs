@@ -22,8 +22,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
 
 test('supports line console/vty, banner, domain-name, service password-encryption, show interfaces, and running-config', () => {

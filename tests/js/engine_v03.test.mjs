@@ -20,12 +20,12 @@
 import {describe, it, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {resetPacketIds} from '../../amd/src/engine/packet.js';
-import {resetMacCounter} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
+import {resetPacketIds} from '../../amd/src/engine/packet-lazy.js';
+import {resetMacCounter} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
-import {HostPromptSession} from '../../amd/src/cli/host_prompt.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
+import {HostPromptSession} from '../../amd/src/cli/host_prompt-lazy.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 
 beforeEach(() => {

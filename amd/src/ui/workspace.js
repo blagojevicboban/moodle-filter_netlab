@@ -25,23 +25,23 @@
  */
 
 /* eslint-disable max-len, quote-props, complexity */
-import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device';
-import {NetworkSimulator} from '../engine/simulator';
-import {IosSession} from '../cli/ios';
-import {HostPromptSession} from '../cli/host_prompt';
-import {addHomeGateway} from '../engine/homegw';
+import {CABLE_TYPES, DEVICE_MODELS, HARDWARE_MODULES} from '../engine/device-lazy';
+import {NetworkSimulator} from '../engine/simulator-lazy';
+import {IosSession} from '../cli/ios-lazy';
+import {HostPromptSession} from '../cli/host_prompt-lazy';
+import {addHomeGateway} from '../engine/homegw-lazy';
 import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../presets';
-import {TopologyCanvas, shortPortLabel} from './topology_svg';
-import {str} from '../strings';
-import {fullscreenButton} from '../fullscreen';
-import {themeButton} from '../theme';
-import {buildSubnetPanel} from './subnet_panel';
-import {buildCablePanel} from './cable_panel';
-import {renderServices} from './services_panel';
-import {renderVm} from './vm_panel';
-import {renderSecurity} from './security_panel';
-import {renderInspect, pcapButton} from './inspect_panel';
-import {groupedPresets} from '../preset_groups';
+import {TopologyCanvas, shortPortLabel} from './topology_svg-lazy';
+import {str} from '../strings-lazy';
+import {fullscreenButton} from '../fullscreen-lazy';
+import {themeButton} from '../theme-lazy';
+import {buildSubnetPanel} from './subnet_panel-lazy';
+import {buildCablePanel} from './cable_panel-lazy';
+import {renderServices} from './services_panel-lazy';
+import {renderVm} from './vm_panel-lazy';
+import {renderSecurity} from './security_panel-lazy';
+import {renderInspect, pcapButton} from './inspect_panel-lazy';
+import {groupedPresets} from '../preset_groups-lazy';
 
 const PROTOCOLS = ['ARP', 'ICMP', 'ICMPv6', 'TCP', 'HTTP', 'DHCP', 'DNS', 'SSH', 'GRE', 'SYSLOG', 'TFTP', 'SMTP', 'POP3',
     'FTP', 'IMAP'];

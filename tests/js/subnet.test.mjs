@@ -20,8 +20,8 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {describeSubnet, ipClass, ipScope, neededPrefix, vlsmPlan} from '../../amd/src/engine/subnet.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
+import {describeSubnet, ipClass, ipScope, neededPrefix, vlsmPlan} from '../../amd/src/engine/subnet-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
 

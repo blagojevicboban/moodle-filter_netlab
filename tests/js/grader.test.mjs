@@ -20,8 +20,8 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {DEVICE_TYPES} from '../../amd/src/engine/device.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {DEVICE_TYPES} from '../../amd/src/engine/device-lazy.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 

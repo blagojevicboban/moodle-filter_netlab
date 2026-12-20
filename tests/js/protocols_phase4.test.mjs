@@ -23,9 +23,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEVICE_TYPES} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
+import {DEVICE_TYPES} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
 
 test('EIGRP converges routes across AS 100 and redistributes static routes', () => {
     const sim = new NetworkSimulator();

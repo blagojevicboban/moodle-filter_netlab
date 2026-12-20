@@ -20,12 +20,12 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {arpSpoof, changeMac, crackWireless, listWireless, scan, synFlood, targetsOf} from '../../amd/src/engine/attack.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {arpSpoof, changeMac, crackWireless, listWireless, scan, synFlood, targetsOf} from '../../amd/src/engine/attack-lazy.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
-import {HostPromptSession} from '../../amd/src/cli/host_prompt.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
+import {HostPromptSession} from '../../amd/src/cli/host_prompt-lazy.js';
 
 const port = (ip, extra = {}) => [{name: 'FastEthernet0', ip, mask: '255.255.255.0', ...extra}];
 const cable = (n, id, sw, p) => ({id: `L${n}`, from: `${id}:FastEthernet0`, to: `${sw}:FastEthernet0/${p}`, cable: 'straight'});

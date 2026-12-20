@@ -20,11 +20,11 @@
 import {describe, it, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {resetPacketIds} from '../../amd/src/engine/packet.js';
-import {DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
-import {HostPromptSession} from '../../amd/src/cli/host_prompt.js';
+import {resetPacketIds} from '../../amd/src/engine/packet-lazy.js';
+import {DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
+import {HostPromptSession} from '../../amd/src/cli/host_prompt-lazy.js';
 
 beforeEach(() => {
     resetPacketIds();

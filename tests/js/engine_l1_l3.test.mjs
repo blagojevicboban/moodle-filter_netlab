@@ -31,10 +31,10 @@ import {
     subnetsOverlap,
     normalizeMac,
     formatCiscoMac,
-} from '../../amd/src/engine/ip.js';
-import {resetPacketIds} from '../../amd/src/engine/packet.js';
-import {CABLE_TYPES, DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device.js';
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
+} from '../../amd/src/engine/ip-lazy.js';
+import {resetPacketIds} from '../../amd/src/engine/packet-lazy.js';
+import {CABLE_TYPES, DEVICE_TYPES, resetMacCounter} from '../../amd/src/engine/device-lazy.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
 
 beforeEach(() => {
     resetPacketIds();

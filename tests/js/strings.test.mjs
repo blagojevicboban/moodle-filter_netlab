@@ -22,14 +22,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {STR, str, setStrings} from '../../amd/src/strings.js';
+import {STR, str, setStrings} from '../../amd/src/strings-lazy.js';
 
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 test('every str() key used in the workspace exists in strings.js', () => {
     const used = new Set();
-    for (const file of ['amd/src/ui/workspace.js', 'amd/src/ui/topology_svg.js']) {
+    for (const file of ['amd/src/ui/workspace.js', 'amd/src/ui/topology_svg-lazy.js']) {
         for (const m of read(file).matchAll(/\bstr\('([a-z0-9_]+)'/g)) {
             used.add(m[1]);
         }

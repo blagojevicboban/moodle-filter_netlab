@@ -20,12 +20,12 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
-import {HostPromptSession} from '../../amd/src/cli/host_prompt.js';
-import {IosSession} from '../../amd/src/cli/ios.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
+import {HostPromptSession} from '../../amd/src/cli/host_prompt-lazy.js';
+import {IosSession} from '../../amd/src/cli/ios-lazy.js';
 import {gradeTopology} from '../../amd/src/grader.js';
 import {NETLAB_PRESETS} from '../../amd/src/presets.js';
-import {PRESET_GROUPS, groupedPresets} from '../../amd/src/preset_groups.js';
+import {PRESET_GROUPS, groupedPresets} from '../../amd/src/preset_groups-lazy.js';
 
 const load = (key) => {
     const sim = NetworkSimulator.fromJSON(JSON.parse(JSON.stringify(NETLAB_PRESETS[key].topology)));

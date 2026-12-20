@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.21.1 - 2026-12-20 (stable)
+
+- Faster pages on the whole site: most of the simulator is no longer part of the JavaScript that Moodle loads on every page (first.js). It is loaded only on pages that use NetLab.
+
 ## 0.21.0 - 2026-12-13 (stable)
 
 - A locked device now also keeps its configuration: outside the authoring mode `configure terminal` answers "% This device is locked by the teacher" and the Config and Services tabs of the right-hand panel are disabled with a notice. Show and ping commands still work. The author (wizard) can configure locked devices.

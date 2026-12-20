@@ -20,7 +20,7 @@
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NetworkSimulator} from '../../amd/src/engine/simulator.js';
+import {NetworkSimulator} from '../../amd/src/engine/simulator-lazy.js';
 import {NETLAB_PRESETS, getPresetTitle, getPresetDescription} from '../../amd/src/presets.js';
 
 describe('Built-in CCNA Topology Presets', () => {
