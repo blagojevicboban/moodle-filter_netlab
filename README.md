@@ -1,5 +1,7 @@
 # NetLab Viewer Filter (`filter_netlab`)
 
+**Website:** [NetLab on CodeLab Edu](https://codelabedu.com/netlab-moodle) · [playground](https://codelabedu.com/play-netlab) · [free question packs](https://codelabedu.com/packs)
+
 [![Moodle Plugin CI](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml/badge.svg)](https://github.com/blagojevicboban/moodle-filter_netlab/actions/workflows/ci.yml)
 ![Moodle 4.5 - 5.3](https://img.shields.io/badge/Moodle-4.5%20--%205.3-orange)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4)
