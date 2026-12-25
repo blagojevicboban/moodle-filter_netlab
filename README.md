@@ -51,6 +51,15 @@ Interactive, zero-install, 100% client-side computer networking simulator for Mo
 - [tiny_netlab](https://github.com/blagojevicboban/moodle-tiny_netlab) — TinyMCE plugin for inserting and editing interactive NetLab topologies.
 - [qtype_netlab](https://github.com/blagojevicboban/moodle-qtype_netlab) — Auto-graded network simulation question type with server-side verification.
 
+## Support the project
+
+This plugin is free and open source, and every feature in it stays free. If it is useful in your teaching, you can support its development:
+
+- [Sponsor on GitHub](https://github.com/sponsors/blagojevicboban)
+- [Donate via PayPal](https://paypal.me/blagojevicboban)
+
+A donation is voluntary. It does not unlock features or buy support. Bug reports and ideas are just as welcome in the issue tracker of this repository.
+
 ## License
 
 GNU GPL v3 or later. Copyright 2026 Boban Blagojević.
