@@ -1900,7 +1900,7 @@ export class NetLabWorkspace {
             const active = l.detail !== '-';
             wrap.appendChild(el('div', {
                 className: `netlab-osi-layer${active ? ' is-active' : ''}`,
-                attrs: {style: `padding:3px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;${active ? 'background:#eff6ff;font-weight:500;' : 'color:#94a3b8;'}`},
+                attrs: {style: `padding:3px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;${active ? 'background:#eff6ff;color:#0f172a;font-weight:500;' : 'color:#94a3b8;'}`},
             }, [
                 el('strong', {text: str('ui_layer', {num: l.num, name: l.name})}),
                 el('span', {text: l.detail}),

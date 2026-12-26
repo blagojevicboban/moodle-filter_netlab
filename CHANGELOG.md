@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.21.2 - 2026-12-26 (stable)
+
+- In simulation mode the active OSI layers of an event now have dark text, so they can be read on their light background.
+
 ## 0.21.1 - 2026-12-20 (stable)
 
 - Faster pages on the whole site: most of the simulator is no longer part of the JavaScript that Moodle loads on every page (first.js). It is loaded only on pages that use NetLab.
