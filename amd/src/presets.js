@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {str} from './strings-lazy';
+import {STR, str} from './strings-lazy';
 
 /* eslint-disable camelcase, max-len, quote-props */
 export const NETLAB_PRESETS = {
@@ -181,8 +181,8 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'z1', label: 'Klijenti (DHCP 10.0.1.0/24)', x: 40, y: 110, w: 230, h: 210, color: '#e0f2fe'},
-                {id: 'z2', label: 'Serveri (10.0.2.0/24)', x: 470, y: 110, w: 230, h: 210, color: '#fce7f3'},
+                {id: 'z1', label: 'Clients (DHCP 10.0.1.0/24)', x: 40, y: 110, w: 230, h: 210, color: '#e0f2fe'},
+                {id: 'z2', label: 'Servers (10.0.2.0/24)', x: 470, y: 110, w: 230, h: 210, color: '#fce7f3'},
             ],
             devices: [
                 {id: 'PC1', hostname: 'PC1', type: 'pc', x: 150, y: 220, interfaces: [{name: 'FastEthernet0'}]},
@@ -203,7 +203,7 @@ export const NETLAB_PRESETS = {
                         pools: [{name: 'LAN1', network: '10.0.1.0', mask: '255.255.255.0', defaultRouter: '10.0.1.1', dnsServer: '10.0.2.50'}],
                     },
                     dns: {enabled: true, records: [{name: 'www.tsp.edu.rs', type: 'A', value: '10.0.2.50'}]},
-                    http: {enabled: true, pages: {'/': '<h2>Dobrodošli na TSP NetLab!</h2><p>DNS, TCP 3-way handshake i HTTP rade ispravno.</p>'}},
+                    http: {enabled: true, pages: {'/': '<h2>Welcome to TSP NetLab!</h2><p>DNS, the TCP 3-way handshake and HTTP work correctly.</p>'}},
                 },
             ],
             links: [
@@ -278,9 +278,9 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'zA', label: 'Mreža A: 192.168.10.0/26 (62 hosta)', x: 30, y: 185, w: 245, h: 175, color: '#dbeafe'},
+                {id: 'zA', label: 'Network A: 192.168.10.0/26 (62 hosts)', x: 30, y: 185, w: 245, h: 175, color: '#dbeafe'},
                 {id: 'zW', label: 'WAN: 192.168.10.96/30', x: 280, y: 40, w: 200, h: 120, color: '#fef3c7'},
-                {id: 'zB', label: 'Mreža B: 192.168.10.64/27 (30 hostova)', x: 485, y: 185, w: 245, h: 175, color: '#dcfce7'},
+                {id: 'zB', label: 'Network B: 192.168.10.64/27 (30 hosts)', x: 485, y: 185, w: 245, h: 175, color: '#dcfce7'},
             ],
             devices: [
                 {id: 'PC1', hostname: 'PC-A', type: 'pc', x: 145, y: 290, defaultGateway: '192.168.10.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.10.10', mask: '255.255.255.192'}]},
@@ -315,8 +315,8 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'z1', label: 'Zgrada A (SW1)', x: 40, y: 50, w: 280, h: 300, color: '#e0f2fe'},
-                {id: 'z2', label: 'Zgrada B (SW2)', x: 440, y: 50, w: 280, h: 300, color: '#f3e8ff'},
+                {id: 'z1', label: 'Building A (SW1)', x: 40, y: 50, w: 280, h: 300, color: '#e0f2fe'},
+                {id: 'z2', label: 'Building B (SW2)', x: 440, y: 50, w: 280, h: 300, color: '#f3e8ff'},
             ],
             devices: [
                 {
@@ -384,8 +384,8 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'zIn', label: 'NAT Inside (Privatna mreža)', x: 40, y: 110, w: 250, h: 200, color: '#dcfce7'},
-                {id: 'zOut', label: 'NAT Outside (Javni Internet / ISP)', x: 470, y: 110, w: 250, h: 200, color: '#fee2e2'},
+                {id: 'zIn', label: 'NAT Inside (private network)', x: 40, y: 110, w: 250, h: 200, color: '#dcfce7'},
+                {id: 'zOut', label: 'NAT Outside (public Internet / ISP)', x: 470, y: 110, w: 250, h: 200, color: '#fee2e2'},
             ],
             devices: [
                 {id: 'PC1', hostname: 'PC1', type: 'pc', x: 155, y: 215, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
@@ -439,7 +439,7 @@ export const NETLAB_PRESETS = {
                     id: 'SRV', hostname: 'WebServer', type: 'server', x: 630, y: 205,
                     defaultGateway: '10.0.2.1',
                     interfaces: [{name: 'FastEthernet0', ip: '10.0.2.50', mask: '255.255.255.0'}],
-                    http: {enabled: true, pages: {'/': '<h2>Tajni intranet portal</h2>'}},
+                    http: {enabled: true, pages: {'/': '<h2>Secret intranet portal</h2>'}},
                 },
             ],
             links: [
@@ -674,7 +674,7 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'zAS1', label: 'AS 65001 (Kompanija)', x: 35, y: 110, w: 300, h: 205, color: '#dbeafe'},
+                {id: 'zAS1', label: 'AS 65001 (Company)', x: 35, y: 110, w: 300, h: 205, color: '#dbeafe'},
                 {id: 'zAS2', label: 'AS 65002 (ISP)', x: 425, y: 110, w: 300, h: 205, color: '#fef3c7'},
             ],
             devices: [
@@ -709,7 +709,7 @@ export const NETLAB_PRESETS = {
         topology: {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
-            zones: [{id: 'zISP', label: 'Javni ISP (bez privatnih ruta)', x: 300, y: 120, w: 160, h: 170, color: '#fee2e2'}],
+            zones: [{id: 'zISP', label: 'Public ISP (no private routes)', x: 300, y: 120, w: 160, h: 170, color: '#fee2e2'}],
             devices: [
                 {id: 'PC1', hostname: 'HQ-PC', type: 'pc', x: 80, y: 210, defaultGateway: '10.1.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.1.0.10', mask: '255.255.255.0'}]},
                 {
@@ -837,7 +837,7 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'zLan', label: 'Škola (192.168.1.0/24)', x: 30, y: 110, w: 270, h: 220, color: '#e0f2fe'},
+                {id: 'zLan', label: 'School (192.168.1.0/24)', x: 30, y: 110, w: 270, h: 220, color: '#e0f2fe'},
                 {id: 'zSrv', label: 'Server (10.0.2.0/24)', x: 500, y: 110, w: 220, h: 220, color: '#fce7f3'},
             ],
             devices: [
@@ -855,7 +855,7 @@ export const NETLAB_PRESETS = {
                 {
                     id: 'SRV', hostname: 'Server', type: 'server', x: 610, y: 215, defaultGateway: '10.0.2.1',
                     interfaces: [{name: 'FastEthernet0', ip: '10.0.2.50', mask: '255.255.255.0'}],
-                    http: {enabled: true, pages: {'/': '<h2>Server za administratore</h2>'}},
+                    http: {enabled: true, pages: {'/': '<h2>Server for administrators</h2>'}},
                 },
             ],
             links: [
@@ -880,7 +880,7 @@ export const NETLAB_PRESETS = {
                 {
                     id: 'WEB', hostname: 'WebServer', type: 'server', x: 90, y: 285, defaultGateway: '192.168.1.1',
                     interfaces: [{name: 'FastEthernet0', ip: '192.168.1.50', mask: '255.255.255.0'}],
-                    http: {enabled: true, pages: {'/': '<h2>Skolski veb server (iza statickog NAT-a)</h2>'}},
+                    http: {enabled: true, pages: {'/': '<h2>School web server (behind static NAT)</h2>'}},
                 },
                 {id: 'SW1', hostname: 'SW1', type: 'switch', x: 215, y: 215},
                 {
@@ -1045,7 +1045,7 @@ export const NETLAB_PRESETS = {
             schema: 'netlab/v1',
             settings: {strictCabling: false},
             zones: [
-                {id: 'zS', label: 'Škola', x: 20, y: 90, w: 470, h: 290, color: '#e0f2fe'},
+                {id: 'zS', label: 'School', x: 20, y: 90, w: 470, h: 290, color: '#e0f2fe'},
                 {id: 'zI', label: 'Internet (203.0.113.0/30)', x: 560, y: 90, w: 180, h: 290, color: '#fee2e2'},
             ],
             devices: [
@@ -1054,7 +1054,7 @@ export const NETLAB_PRESETS = {
                 {
                     id: 'SRV', hostname: 'SkolskiServer', type: 'server', x: 70, y: 340, defaultGateway: '10.0.30.1',
                     interfaces: [{name: 'FastEthernet0', ip: '10.0.30.50', mask: '255.255.255.0'}],
-                    http: {enabled: true, pages: {'/': '<h2>Skolski intranet</h2>'}},
+                    http: {enabled: true, pages: {'/': '<h2>School intranet</h2>'}},
                 },
                 {
                     id: 'SW1', hostname: 'SW1', type: 'switch', x: 230, y: 245,
@@ -1850,6 +1850,56 @@ export const NETLAB_PRESETS = {
         },
     },
 };
+
+/**
+ * Zone labels and web pages of the presets. They are written in English above and shown in the language of the page.
+ */
+const PRESET_DATA_KEYS = [
+    'preset_zone_clients',
+    'preset_zone_servers',
+    'preset_zone_net_a',
+    'preset_zone_net_b',
+    'preset_zone_building_a',
+    'preset_zone_building_b',
+    'preset_zone_nat_private',
+    'preset_zone_nat_internet',
+    'preset_zone_as_company',
+    'preset_zone_public_isp',
+    'preset_zone_school_lan',
+    'preset_zone_school',
+    'preset_page_welcome',
+    'preset_page_secret',
+    'preset_page_admins',
+    'preset_page_school_nat',
+    'preset_page_intranet',
+];
+
+/**
+ * Return a copy of a preset topology with the zone labels and web pages in the language of the page.
+ *
+ * @param {object} topology preset topology
+ * @returns {object}
+ */
+function localizedTopology(topology) {
+    const copy = JSON.parse(JSON.stringify(topology));
+    const translated = new Map(PRESET_DATA_KEYS.map((key) => [STR[key], str(key)]));
+    const text = (value) => translated.get(value) ?? value;
+    (copy.zones || []).forEach((zone) => {
+        zone.label = text(zone.label);
+    });
+    (copy.devices || []).forEach((device) => {
+        Object.keys(device.http?.pages || {}).forEach((path) => {
+            device.http.pages[path] = text(device.http.pages[path]);
+        });
+    });
+    return copy;
+}
+
+// The texts are loaded after this module, so every read of a topology translates it again.
+Object.values(NETLAB_PRESETS).forEach((preset) => {
+    const topology = preset.topology;
+    Object.defineProperty(preset, 'topology', {enumerable: true, get: () => localizedTopology(topology)});
+});
 
 /**
  * Return the title of a built-in preset in the language of the page (texts from the language files).

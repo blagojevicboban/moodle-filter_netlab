@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.21.3 - 2026-12-26 (stable)
+
+- The zone labels and web pages of the built-in topologies follow the language of the page. Some were Serbian for everyone.
+
 ## 0.21.2 - 2026-12-26 (stable)
 
 - In simulation mode the active OSI layers of an event now have dark text, so they can be read on their light background.
