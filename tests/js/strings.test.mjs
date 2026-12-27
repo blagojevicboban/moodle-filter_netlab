@@ -29,7 +29,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 test('every str() key used in the workspace exists in strings.js', () => {
     const used = new Set();
-    for (const file of ['amd/src/ui/workspace.js', 'amd/src/ui/topology_svg-lazy.js']) {
+    for (const file of ['amd/src/ui/workspace-lazy.js', 'amd/src/ui/sim_panel-lazy.js', 'amd/src/ui/topology_svg-lazy.js']) {
         for (const m of read(file).matchAll(/\bstr\('([a-z0-9_]+)'/g)) {
             used.add(m[1]);
         }

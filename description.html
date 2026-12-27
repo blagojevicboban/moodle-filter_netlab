@@ -10,9 +10,11 @@
   <p><strong>Live demo:</strong> try NetLab on <a href="https://demo.codelabedu.com" target="_blank" rel="noreferrer noopener">demo.codelabedu.com</a> as a guest. Sign in with <strong>teacher</strong> or <strong>student</strong> (password <strong>Demo-2026</strong>) to edit pages and take the quizzes. The same demo has the CodeLab, Algorithm and AISim plugins. Reset nightly. More about the whole family: <a href="https://codelabedu.com" target="_blank" rel="noreferrer noopener">codelabedu.com</a>.</p>
 
   <hr>
-  <p><strong>What's New in v0.21.3</strong></p>
+  <p><strong>What's New in v0.22.0</strong></p>
   <ul>
-    <li><strong>Examples in your language:</strong> the zone labels and web pages of the built-in topologies follow the language of the page.</li>
+    <li><strong>Faster Moodle pages:</strong> moved presets, workspace and grader to lazy AMD modules (removing ~165 KB from Moodle's global bundle) and deduplicated filter script calls per page.</li>
+    <li><strong>Compact grouped toolbar and native dark theme:</strong> grouped device and cable menus, localized all remaining labels, replaced CSS inversion with native dark and high-contrast themes (keeping the CLI terminal dark), and improved mobile layout.</li>
+    <li><strong>New CLI and protocol features:</strong> VRF-lite, IGMP snooping, OSPF database, IPv6 protocols, UDLD neighbors, routing and EIGRP debugging, host DHCPv6 renew/release, and saved IPv6 unicast-routing state.</li>
   </ul>
 
   <hr>
@@ -33,6 +35,7 @@
     <li><strong><a href="https://marketplace.moodle.com/plugins/filter_netlab" target="_blank" rel="noreferrer noopener">NetLab Viewer</a></strong> (this plugin): runs the simulator in pages, books and quiz text.</li>
     <li><strong><a href="https://marketplace.moodle.com/plugins/tiny_netlab" target="_blank" rel="noreferrer noopener">NetLab for TinyMCE</a></strong>: inserts and edits topologies in the editor.</li>
     <li><strong><a href="https://marketplace.moodle.com/plugins/qtype_netlab" target="_blank" rel="noreferrer noopener">NetLab question type</a></strong>: network lab questions graded with tests.</li>
+    <li><strong><a href="https://marketplace.moodle.com/plugins/assignsubmission_netlab" target="_blank" rel="noreferrer noopener">NetLab network submission</a></strong>: submit a network topology directly in Moodle Assignments.</li>
   </ul>
 
   <hr>
@@ -45,7 +48,7 @@
 
   <hr>
   <p><strong>Privacy</strong></p>
-  <p>The simulator runs in the browser and sends nothing to a server. The filter stores no personal data. Implements the Moodle Privacy API.</p>
+  <p>The simulator runs in the browser and sends nothing outside Moodle. When used inside a course, the filter stores student working copies for the teacher's <em>Class view</em> and live teacher broadcasts for <em>Follow the teacher</em> in Moodle tables, and implements the Moodle Privacy API for data export and deletion.</p>
 
   <hr>
   <p>Developed by <strong>Boban Blagojevi&#263;</strong>. Languages: en, sr_lt, sr_cr.<br>

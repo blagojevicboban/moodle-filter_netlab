@@ -1,5 +1,14 @@
 # Changelog — filter_netlab
 
+## 0.22.0 - 2026-12-27 (stable)
+
+- **Performance (lazy loading):** moved `presets`, `workspace` and `grader` to `-lazy` AMD modules (with tiny compatibility shims), removing ~165 KB from Moodle's global `first.js` on pages without NetLab. Deduplicated `js_call_amd` per `$PAGE` in `text_filter`.
+- **Compact toolbar & localization:** grouped 19 device buttons and 4 cable buttons into categorized `+ Device…` and `Cable…` menus; localized all remaining English labels (`en`, `sr_lt`, `sr_cr`).
+- **True dark & high-contrast themes:** replaced CSS `filter: invert()` with native CSS variables so the CLI terminal stays dark and LED indicators remain crisp; added keyboard `:focus-visible` outlines and mobile (`390×844`) responsive rules.
+- **Topology lock mode (`lockTopology`):** allows locking topology edits (adding/deleting devices and cables) while still allowing device configuration (used by `qtype_netlab` and `assignsubmission_netlab`).
+- **Simulator & CLI additions:** VRF-lite (`ip vrf`, `rd`, `ip vrf forwarding`, `show ip vrf`, `show ip route vrf`), IGMP snooping (`ip igmp snooping [vlan]`, `show ip igmp snooping`), `show ip ospf database`, `show ipv6 protocols`, `show udld neighbors`, `debug ip routing`, `debug eigrp`, host `ipconfig /renew6` and `/release6`, and persisted `ipv6Routing` (`ipv6 unicast-routing`) in `DEVICE_SETTINGS`.
+- **Modularization & tests:** extracted `ui/sim_panel-lazy.js` from `ui/workspace-lazy.js`; added PHPUnit tests for Privacy API, external work services and filter deduplication (`tests/privacy_and_external_test.php`).
+
 ## 0.21.3 - 2026-12-26 (stable)
 
 - The zone labels and web pages of the built-in topologies follow the language of the page. Some were Serbian for everyone.

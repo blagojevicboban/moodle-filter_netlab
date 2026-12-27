@@ -215,4 +215,12 @@ describe('N11 router advertisements', () => {
         const {srv} = lan();
         assert.match(srv.execute('show ipv6 interface g0/1'), /IPv6 is not enabled/);
     });
+
+    it('ipv6 unicast-routing survives saving and reloading topology JSON', () => {
+        const {sim, srv} = lan();
+        run(srv, ['configure terminal', 'ipv6 unicast-routing', 'end']);
+        assert.equal(sim.getDevice('R1').ipv6Routing, true);
+        const copy = NetworkSimulator.fromJSON(JSON.parse(JSON.stringify(sim.toJSON())));
+        assert.equal(copy.getDevice('R1').ipv6Routing, true);
+    });
 });

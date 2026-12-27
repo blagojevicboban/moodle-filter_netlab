@@ -28,6 +28,7 @@ import {n7Global, n7Interface, n7NamedAcl, n7Router} from './ios_n7-lazy';
 import {counterLines, execExtra, showExtra} from './ios_show-lazy';
 import {vtpBlock, vtpTouch} from '../engine/protocols/switchfx-lazy';
 import {n12cConfig, n12cGlobal, n12cInterface, n12cPrompt, n12cShow} from './ios_n12c-lazy';
+import {n12dGlobal, n12dInterface, n12dShow, n12dVrfConfig} from './ios_n12d-lazy';
 import {n13Config, n13Global, n13Prompt, n13Show} from './ios_n13-lazy';
 import {n12bGlobal, n12bInterface, n12bShow} from './ios_n12b-lazy';
 import {n12Global, n12Interface, n12RouteMap, n12Router, n12Show} from './ios_n12-lazy';
@@ -321,6 +322,8 @@ export class IosSession {
                 return `${host}(config-router)#`;
             case 'config-n12c':
                 return `${host}${n12cPrompt(this.n12cContext)}`;
+            case 'config-vrf':
+                return `${host}(config-vrf)#`;
             case 'config-voice':
                 return `${host}${n13Prompt(this.n13Context)}`;
             case 'config-route-map':
@@ -571,6 +574,9 @@ export class IosSession {
         if (this.mode === 'config-n12c') {
             return n12cConfig(this, tokens);
         }
+        if (this.mode === 'config-vrf') {
+            return n12dVrfConfig(this, tokens);
+        }
         if (this.mode === 'config-route-map') {
             return n12RouteMap(this, tokens);
         }
@@ -750,7 +756,7 @@ export class IosSession {
             this.sim.converge();
             return security;
         }
-        const extra = n13Global(this, args, negated) ?? n12cGlobal(this, args, negated) ?? n12bGlobal(this, args, negated) ?? n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
+        const extra = n13Global(this, args, negated) ?? n12dGlobal(this, args, negated) ?? n12cGlobal(this, args, negated) ?? n12bGlobal(this, args, negated) ?? n12Global(this, args, negated) ?? n7Global(this, args, negated) ?? n9Global(this, args, negated);
         if (extra !== null) {
             this.sim.converge();
             return extra;
@@ -1171,7 +1177,8 @@ export class IosSession {
         }
         const extra = n7Interface(this, iface, args, negated) ?? n10Interface(this, iface, args, negated)
             ?? n11Interface(this, iface, args, negated) ?? n12Interface(this, iface, args, negated)
-            ?? n12bInterface(this, iface, args, negated) ?? n12cInterface(this, iface, args, negated);
+            ?? n12bInterface(this, iface, args, negated) ?? n12cInterface(this, iface, args, negated)
+            ?? n12dInterface(this, iface, args, negated);
         if (extra !== null) {
             return extra;
         }
@@ -1560,7 +1567,7 @@ export class IosSession {
         if (security !== null) {
             return security;
         }
-        const extra = showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args) ?? n12bShow(this, args) ?? n12cShow(this, args) ?? n13Show(this, args)
+        const extra = n12dShow(this, args) ?? showExtra(this, args) ?? n9Show(this, args) ?? n11Show(this, args) ?? n12Show(this, args) ?? n12bShow(this, args) ?? n12cShow(this, args) ?? n13Show(this, args)
             ?? (args[0]?.toLowerCase() === 'ppp' ? n10ShowPpp(this, args.slice(1)) : null);
         if (extra !== null) {
             return extra;

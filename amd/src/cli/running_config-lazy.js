@@ -27,6 +27,7 @@ import {n11GlobalConfig, n11InterfaceConfig} from './ios_n11-lazy';
 import {n12GlobalConfig, n12InterfaceConfig} from './ios_n12-lazy';
 import {n12bGlobalConfig, n12bInterfaceConfig} from './ios_n12b-lazy';
 import {n12cGlobalConfig, n12cInterfaceConfig} from './ios_n12c-lazy';
+import {n12dGlobalConfig, n12dInterfaceConfig} from './ios_n12d-lazy';
 import {n13GlobalConfig} from './ios_n13-lazy';
 import {n7GlobalConfig, n7InterfaceConfig, n7RouterConfig} from './ios_n7-lazy';
 import {n9GlobalConfig, n9LineConfig} from './ios_n9-lazy';
@@ -149,7 +150,7 @@ export function generateRunningConfig(dev) {
             || iface.isTunnel || securityInterfaceConfig(iface).length || n7InterfaceConfig(iface).length
             || n10InterfaceConfig(iface).length || n11InterfaceConfig(iface).length
             || n12InterfaceConfig(iface).length || n12bInterfaceConfig(iface).length
-            || n12cInterfaceConfig(iface).length
+            || n12cInterfaceConfig(iface).length || n12dInterfaceConfig(iface).length
         );
         if (!hasConfig && dev.isSwitch()) {
             continue;
@@ -232,7 +233,8 @@ export function generateRunningConfig(dev) {
             lines.push(` ip ospf cost ${iface.ospfCost}`);
         }
         lines.push(...n7InterfaceConfig(iface), ...n10InterfaceConfig(iface), ...n11InterfaceConfig(iface));
-        lines.push(...n12InterfaceConfig(iface), ...n12bInterfaceConfig(iface), ...n12cInterfaceConfig(iface));
+        lines.push(...n12InterfaceConfig(iface), ...n12bInterfaceConfig(iface), ...n12cInterfaceConfig(iface),
+            ...n12dInterfaceConfig(iface));
         if (!iface.adminUp) {
             lines.push(' shutdown');
         }
@@ -298,7 +300,8 @@ export function generateRunningConfig(dev) {
         const target = r.nextHop ? r.nextHop : r.iface;
         lines.push(`ipv6 route ${r.network}/${r.prefix} ${target}`);
     }
-    lines.push(...n11GlobalConfig(dev), ...n12GlobalConfig(dev), ...n12bGlobalConfig(dev), ...n12cGlobalConfig(dev));
+    lines.push(...n11GlobalConfig(dev), ...n12GlobalConfig(dev), ...n12bGlobalConfig(dev), ...n12cGlobalConfig(dev),
+        ...n12dGlobalConfig(dev));
     lines.push(...n13GlobalConfig(dev));
 
     // NAT rules.

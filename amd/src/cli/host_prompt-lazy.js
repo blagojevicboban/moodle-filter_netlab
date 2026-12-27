@@ -236,7 +236,7 @@ export class HostPromptSession {
                     '  print <printer ip> [text]   Send a print job',
                     ...(this.device.type === 'printer' ? ['  jobs | printer online|offline'] : []),
                     ...(this.device.type === 'ipphone' ? ['  phone [callmanager <ip>] | dial <number>   IP phone'] : []),
-                    '  ipconfig [/all | /renew]  Show or renew IP configuration',
+                    '  ipconfig [/all | /renew | /renew6 | /release6]  Show or renew IP configuration',
                     '  ping <ip | hostname>      Send ICMP/ICMPv6 Echo Requests',
                     '  tracert <ip>              Trace route to destination',
                     '  arp -a                    Display ARP cache',
@@ -321,6 +321,23 @@ export class HostPromptSession {
      */
     cmdIpconfig(args) {
         const flag = (args[0] || '').toLowerCase();
+        if (flag === '/renew6' || flag === '/release6') {
+            const iface = Array.from(this.device.interfaces.values())[0];
+            if (!iface) {
+                return 'No network adapter found.';
+            }
+            if (flag === '/release6') {
+                iface.ipv6Dhcp = false;
+                iface.setIPv6(null);
+                this.sim.converge();
+                return 'DHCPv6 lease released.';
+            }
+            iface.ipv6Dhcp = true;
+            this.sim.converge();
+            return iface.ipv6
+                ? `DHCPv6 lease acquired: ${iface.ipv6}/${iface.ipv6Prefix || 64}`
+                : 'DHCPv6 request failed. No DHCPv6 server reachable.';
+        }
         if (flag === '/renew') {
             const res = this.sim.requestDhcp(this.device.id);
             if (!res.success) {

@@ -38,8 +38,10 @@ export const DEBUG_FLAGS = Object.freeze({
     'ip icmp': 'icmp',
     'ip packet': 'packet',
     'ip nat': 'nat',
+    'ip routing': 'routing',
     'ip ospf adj': 'ospf-adj',
     'ip ospf events': 'ospf-adj',
+    eigrp: 'eigrp',
     arp: 'arp',
     'ppp authentication': 'ppp-auth',
 });

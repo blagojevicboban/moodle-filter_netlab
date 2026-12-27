@@ -44,7 +44,7 @@ import {hypervisorPorts} from './virtualization-lazy';
 const INTERFACE_SETTINGS = Object.freeze([
     'portfast', 'bpduGuard', 'guardRoot', 'linkType', 'dtp', 'nonegotiate', 'bandwidth', 'clockRate', 'ospfHello', 'ospfDead',
     'dhcpClient', 'ipv6Enabled', 'mtu', 'speedAuto', 'duplexAuto', 'cdpEnabled', 'encapsulation', 'pppAuth', 'pppPapSent',
-    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute', 'stormControl', 'udldPort', 'cryptoMap', 'servicePolicy', 'voiceVlan', 'poe',
+    'ipv6Autoconfig', 'ipv6Dhcp', 'raSuppress', 'raManaged', 'raOther', 'dhcpv6Server', 'ipv6Ospf', 'ipv6Eigrp', 'policyRoute', 'stormControl', 'udldPort', 'cryptoMap', 'servicePolicy', 'voiceVlan', 'poe', 'vrf',
 ]);
 
 /**
@@ -63,9 +63,11 @@ const INTERFACE_DEFAULT_TRUE = Object.freeze(['speedAuto', 'duplexAuto', 'cdpEna
 
 /** Device settings saved and restored as they are (plain values, lists and objects). */
 const DEVICE_SETTINGS = Object.freeze([
-    'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'httpServer', 'httpsServer', 'bootSystem',
-    'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla', 'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'poeRequired', 'vtp', 'spanSessions', 'udld', 'isakmpPolicies', 'isakmpKeys', 'transformSets', 'cryptoMaps', 'classMaps', 'policyMaps',
-    'telephony', 'phone', 'wlans', 'printer',
+    'cdpRun', 'lldpRun', 'domainLookup', 'hosts', 'nameServers', 'ipClassless', 'ipv6Routing', 'httpServer',
+    'httpsServer', 'bootSystem', 'clockBase', 'ntp', 'snmp', 'timestamps', 'logging', 'rsaKeys', 'aaa', 'ipSla',
+    'ospfv3', 'eigrpv6', 'dhcpv6Pools', 'prefixLists', 'routeMaps', 'poeRequired', 'vtp', 'spanSessions', 'udld',
+    'isakmpPolicies', 'isakmpKeys', 'transformSets', 'cryptoMaps', 'classMaps', 'policyMaps',
+    'telephony', 'phone', 'wlans', 'printer', 'vrfs', 'igmpSnooping',
 ]);
 
 export const DEVICE_TYPES = Object.freeze({

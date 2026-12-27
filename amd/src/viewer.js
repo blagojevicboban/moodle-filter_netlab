@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {NetLabWorkspace} from './ui/workspace';
+import {NetLabWorkspace} from './ui/workspace-lazy';
 import {load} from 'filter_netlab/langload';
 import {attach} from './classlive-lazy';
 

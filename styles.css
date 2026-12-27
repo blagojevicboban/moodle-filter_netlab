@@ -2,11 +2,33 @@
 .netlab-workspace {
     --nl-bg: #f8fafc;
     --nl-surface: #fff;
+    --nl-surface-alt: #f8fafc;
+    --nl-hover: #f1f5f9;
     --nl-border: #cbd5e1;
     --nl-text: #0f172a;
     --nl-muted: #475569;
     --nl-primary: #1d4ed8;
     --nl-primary-bg: #dbeafe;
+    --nl-status-bg: #eff6ff;
+    --nl-status-fg: #1e3a8a;
+    --nl-canvas-bg: #fff;
+    --nl-canvas-dot: #cbd5e1;
+    --nl-svg-stroke: #fff;
+    --nl-svg-label: #0f172a;
+    --nl-svg-muted: #475569;
+    --nl-svg-port: #334155;
+    --nl-badge-up-bg: #dcfce7;
+    --nl-badge-up-fg: #166534;
+    --nl-badge-down-bg: #fee2e2;
+    --nl-badge-down-fg: #991b1b;
+    --nl-drop-bg: #fef2f2;
+    --nl-drop-fg: #b91c1c;
+    --nl-web-bg: #eff6ff;
+    --nl-web-fg: #1e3a8a;
+    --nl-web-border: #93c5fd;
+    --nl-menu-bg: #fff;
+    --nl-menu-hover: #e2e8f0;
+    --nl-danger: #b91c1c;
     --nl-term-bg: #0f172a;
     --nl-term-fg: #e2e8f0;
     position: relative;
@@ -60,10 +82,11 @@
 
 .netlab-btn:hover,
 .netlab-btn-sm:hover {
-    background: #f1f5f9;
+    background: var(--nl-hover);
 }
 
-.netlab-btn.is-active {
+.netlab-btn.is-active,
+.netlab-tool-select.is-active {
     background: var(--nl-primary);
     color: #fff;
     border-color: var(--nl-primary);
@@ -78,8 +101,8 @@
 .netlab-status-bar {
     padding: 6px 12px;
     font-size: 12.5px;
-    background: #eff6ff;
-    color: #1e3a8a;
+    background: var(--nl-status-bg);
+    color: var(--nl-status-fg);
     border-bottom: 1px solid var(--nl-border);
 }
 
@@ -96,7 +119,7 @@
 }
 
 .netlab-canvas-wrap {
-    background: radial-gradient(#cbd5e1 1px, transparent 1px) 0 0 / 20px 20px, #fff;
+    background: radial-gradient(var(--nl-canvas-dot) 1px, transparent 1px) 0 0 / 20px 20px, var(--nl-canvas-bg);
     border-right: 1px solid var(--nl-border);
     position: relative;
 }
@@ -116,28 +139,28 @@
 .netlab-device-label {
     font-size: 12px;
     font-weight: 600;
-    fill: #0f172a;
+    fill: var(--nl-svg-label);
     paint-order: stroke;
-    stroke: #fff;
+    stroke: var(--nl-svg-stroke);
     stroke-width: 3px;
     stroke-linejoin: round;
 }
 
 .netlab-device-ip {
     font-size: 10.5px;
-    fill: #475569;
+    fill: var(--nl-svg-muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     paint-order: stroke;
-    stroke: #fff;
+    stroke: var(--nl-svg-stroke);
     stroke-width: 2.5px;
 }
 
 .netlab-port-label {
     font-size: 9.5px;
-    fill: #334155;
+    fill: var(--nl-svg-port);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     paint-order: stroke;
-    stroke: #fff;
+    stroke: var(--nl-svg-stroke);
     stroke-width: 3px;
 }
 
@@ -160,7 +183,7 @@
 .netlab-zone-label {
     font-size: 11px;
     font-weight: 600;
-    fill: #334155;
+    fill: var(--nl-svg-port);
 }
 
 .netlab-link-line {
@@ -188,7 +211,7 @@
     justify-content: space-between;
     padding: 8px 12px;
     border-bottom: 1px solid var(--nl-border);
-    background: #f8fafc;
+    background: var(--nl-surface-alt);
 }
 
 .netlab-tabs {
@@ -211,7 +234,7 @@
 .netlab-tab.is-active {
     color: var(--nl-primary);
     border-bottom-color: var(--nl-primary);
-    background: #f8fafc;
+    background: var(--nl-surface-alt);
 }
 
 .netlab-inspector-body {
@@ -246,7 +269,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    background: #f8fafc;
+    background: var(--nl-surface-alt);
 }
 
 .netlab-iface-top {
@@ -264,13 +287,13 @@
 }
 
 .netlab-badge.is-up {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--nl-badge-up-bg);
+    color: var(--nl-badge-up-fg);
 }
 
 .netlab-badge.is-down {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--nl-badge-down-bg);
+    color: var(--nl-badge-down-fg);
 }
 
 .netlab-check-row {
@@ -350,9 +373,9 @@
 }
 
 .netlab-web-preview {
-    border: 1px solid #93c5fd;
-    background: #eff6ff;
-    color: #1e3a8a;
+    border: 1px solid var(--nl-web-border);
+    background: var(--nl-web-bg);
+    color: var(--nl-web-fg);
     border-radius: 6px;
     padding: 8px;
     font-size: 12.5px;
@@ -395,22 +418,22 @@
 
 .netlab-event-row {
     padding: 4px 8px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--nl-hover);
     cursor: pointer;
 }
 
 .netlab-event-row:hover {
-    background: #f8fafc;
+    background: var(--nl-surface-alt);
 }
 
 .netlab-event-row.is-current {
-    background: #dbeafe;
+    background: var(--nl-primary-bg);
     font-weight: 600;
 }
 
 .netlab-event-row.is-drop {
-    color: #b91c1c;
-    background: #fef2f2;
+    color: var(--nl-drop-fg);
+    background: var(--nl-drop-bg);
 }
 
 .netlab-pdu-detail {
@@ -434,8 +457,8 @@
     z-index: 30;
     min-width: 11rem;
     padding: 0.25rem;
-    background: #fff;
-    border: 1px solid #cbd5e1;
+    background: var(--nl-menu-bg);
+    border: 1px solid var(--nl-border);
     border-radius: 6px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
 }
@@ -451,17 +474,17 @@
     cursor: pointer;
     font: inherit;
     font-size: 0.85rem;
-    color: #0f172a;
+    color: var(--nl-text);
 }
 
 .netlab-workspace .netlab-context-item:hover,
 .netlab-workspace .netlab-context-item:focus {
-    background: #e2e8f0;
+    background: var(--nl-menu-hover);
     outline: none;
 }
 
 .netlab-workspace .netlab-context-item.is-danger {
-    color: #b91c1c;
+    color: var(--nl-danger);
 }
 
 /* Full screen of the workspace (filter_netlab/fullscreen), when the browser cannot do it itself. */
@@ -584,19 +607,77 @@ html.netlab-noscroll body {
 }
 
 .netlab-field-error {
-    color: #b91c1c;
+    color: var(--nl-danger);
     font-size: 12px;
 }
 
-/* Colour themes (filter_netlab/theme): dark and high contrast turn the colours of the workspace round. */
+/* Colour themes (filter_netlab/theme): native dark and high-contrast palettes keeping CLI terminal dark. */
 .netlab-workspace[data-labtheme="vs-dark"] {
-    background-color: #fff;
-    filter: invert(0.92) hue-rotate(180deg);
+    --nl-bg: #0f172a;
+    --nl-surface: #1e293b;
+    --nl-surface-alt: #162032;
+    --nl-hover: #334155;
+    --nl-border: #334155;
+    --nl-text: #f1f5f9;
+    --nl-muted: #94a3b8;
+    --nl-primary: #3b82f6;
+    --nl-primary-bg: #1e3a8a;
+    --nl-status-bg: #172554;
+    --nl-status-fg: #bfdbfe;
+    --nl-canvas-bg: #0b1220;
+    --nl-canvas-dot: #334155;
+    --nl-svg-stroke: #0b1220;
+    --nl-svg-label: #f8fafc;
+    --nl-svg-muted: #94a3b8;
+    --nl-svg-port: #cbd5e1;
+    --nl-badge-up-bg: #14532d;
+    --nl-badge-up-fg: #bbf7d0;
+    --nl-badge-down-bg: #7f1d1d;
+    --nl-badge-down-fg: #fecaca;
+    --nl-drop-bg: #450a0a;
+    --nl-drop-fg: #fca5a5;
+    --nl-web-bg: #172554;
+    --nl-web-fg: #dbeafe;
+    --nl-web-border: #1d4ed8;
+    --nl-menu-bg: #1e293b;
+    --nl-menu-hover: #334155;
+    --nl-danger: #f87171;
+    --nl-term-bg: #020617;
+    --nl-term-fg: #e2e8f0;
 }
 
 .netlab-workspace[data-labtheme="hc-black"] {
-    background-color: #fff;
-    filter: invert(1) hue-rotate(180deg) contrast(1.5);
+    --nl-bg: #000;
+    --nl-surface: #0a0a0a;
+    --nl-surface-alt: #000;
+    --nl-hover: #262626;
+    --nl-border: #facc15;
+    --nl-text: #fff;
+    --nl-muted: #e5e5e5;
+    --nl-primary: #38bdf8;
+    --nl-primary-bg: #0c4a6e;
+    --nl-status-bg: #000;
+    --nl-status-fg: #facc15;
+    --nl-canvas-bg: #000;
+    --nl-canvas-dot: #525252;
+    --nl-svg-stroke: #000;
+    --nl-svg-label: #fff;
+    --nl-svg-muted: #e5e5e5;
+    --nl-svg-port: #facc15;
+    --nl-badge-up-bg: #052e16;
+    --nl-badge-up-fg: #4ade80;
+    --nl-badge-down-bg: #450a0a;
+    --nl-badge-down-fg: #f87171;
+    --nl-drop-bg: #450a0a;
+    --nl-drop-fg: #fecaca;
+    --nl-web-bg: #000;
+    --nl-web-fg: #fff;
+    --nl-web-border: #38bdf8;
+    --nl-menu-bg: #000;
+    --nl-menu-hover: #262626;
+    --nl-danger: #ff6b6b;
+    --nl-term-bg: #000;
+    --nl-term-fg: #fff;
 }
 
 /* Class view and Follow the teacher (classlive.js). */
@@ -705,4 +786,67 @@ html.netlab-noscroll body {
     border: 1px solid rgba(128, 128, 128, 0.35);
     padding: 2px 5px;
     text-align: left;
+}
+
+.netlab-pdu-scenarios {
+    margin-top: 6px;
+    border-top: 1px solid var(--nl-border);
+    padding-top: 4px;
+}
+
+/* Keyboard focus and mobile (390x844) layout safeguards. */
+.netlab-workspace .netlab-btn:focus-visible,
+.netlab-workspace .netlab-btn-sm:focus-visible,
+.netlab-workspace .netlab-select:focus-visible,
+.netlab-workspace .netlab-input:focus-visible,
+.netlab-workspace .netlab-tab:focus-visible {
+    outline: 2px solid var(--nl-primary);
+    outline-offset: 1px;
+}
+
+.netlab-svg {
+    touch-action: manipulation;
+}
+
+@media (max-width: 480px) {
+    .netlab-workspace {
+        max-width: 100%;
+    }
+
+    .netlab-toolbar {
+        padding: 6px 8px;
+        gap: 4px;
+    }
+
+    .netlab-toolbar .netlab-select,
+    .netlab-toolbar .netlab-btn {
+        max-width: 100%;
+        min-height: 34px;
+        font-size: 12px;
+    }
+
+    .netlab-canvas-wrap {
+        border-right: 0;
+        border-bottom: 1px solid var(--nl-border);
+    }
+
+    .netlab-svg {
+        min-height: 280px;
+    }
+
+    .netlab-inspector {
+        max-height: none;
+    }
+
+    .netlab-tabs {
+        overflow-x: auto;
+    }
+
+    .netlab-row-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .netlab-calc-grid {
+        grid-template-columns: 1fr;
+    }
 }
