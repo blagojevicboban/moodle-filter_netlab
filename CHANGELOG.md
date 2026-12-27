@@ -1,5 +1,10 @@
 # Changelog — filter_netlab
 
+## 0.22.1 - 2026-12-27 (stable)
+
+- Fixed: `end` in the VRF mode (`ip vrf NAME`) returns to privileged mode (`R1#`). It returned to `R1>`, where the next `show` command was refused.
+- Dark and high-contrast themes: cables are light and the coloured zones are faint, so the addresses and names on them can be read.
+
 ## 0.22.0 - 2026-12-27 (stable)
 
 - **Performance (lazy loading):** moved `presets`, `workspace` and `grader` to `-lazy` AMD modules (with tiny compatibility shims), removing ~165 KB from Moodle's global `first.js` on pages without NetLab. Deduplicated `js_call_amd` per `$PAGE` in `text_filter`.

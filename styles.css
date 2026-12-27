@@ -680,6 +680,17 @@ html.netlab-noscroll body {
     --nl-term-fg: #fff;
 }
 
+/* The drawing keeps the light colours as attributes (also for the SVG export); a dark page needs lighter cables and faint zones. */
+.netlab-workspace[data-labtheme="vs-dark"] .netlab-link-line.is-up,
+.netlab-workspace[data-labtheme="hc-black"] .netlab-link-line.is-up {
+    stroke: #e2e8f0;
+}
+
+.netlab-workspace[data-labtheme="vs-dark"] .netlab-zone rect,
+.netlab-workspace[data-labtheme="hc-black"] .netlab-zone rect {
+    fill-opacity: 0.16;
+}
+
 /* Class view and Follow the teacher (classlive.js). */
 .filter_netlab-live {
     display: flex;

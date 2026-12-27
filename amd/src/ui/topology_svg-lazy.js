@@ -445,7 +445,7 @@ export class TopologyCanvas {
             const line = svgEl('line', {
                 x1: devA.x, y1: devA.y, x2: devB.x, y2: devB.y,
                 stroke: strokeColor, 'stroke-width': 2.6, 'stroke-dasharray': dash,
-                class: 'netlab-link-line',
+                class: `netlab-link-line${up && link.cable !== 'serial' ? ' is-up' : ''}`,
             });
             line.addEventListener('contextmenu', (evt) => this.fireContext(evt, 'link', link.id));
             line.addEventListener('click', (evt) => {

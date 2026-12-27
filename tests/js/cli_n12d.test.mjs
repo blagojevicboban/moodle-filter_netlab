@@ -37,7 +37,11 @@ describe('N12d VRF-lite and IGMP snooping', () => {
         const cli = new IosSession(sim, r1);
         run(cli, [
             'enable', 'configure terminal',
-            'ip vrf CUSTA', 'rd 65001:100', 'exit',
+            'ip vrf CUSTA', 'rd 65001:100', 'end',
+        ]);
+        assert.equal(cli.getPrompt(), 'R1#');
+        run(cli, [
+            'configure terminal',
             'interface g0/0', 'ip vrf forwarding CUSTA', 'ip address 10.10.1.1 255.255.255.0', 'no shutdown',
             'end',
         ]);
