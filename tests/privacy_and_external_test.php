@@ -102,12 +102,10 @@ final class privacy_and_external_test extends \advanced_testcase {
         $filter = new text_filter(\context_system::instance(), []);
         $embed = '<div class="netlab-embed" data-netlab="1" data-preset="basic_lan"></div>';
         $filter->filter($embed);
-        $afterfirst = $PAGE->requires->get_end_code();
-        $this->assertStringContainsString('filter_netlab/viewer', $afterfirst);
+        $filter->filter($embed);
+        $filter->filter($embed);
 
-        $filter->filter($embed);
-        $filter->filter($embed);
-        $afterthree = $PAGE->requires->get_end_code();
-        $this->assertSame($afterfirst, $afterthree);
+        $js = $PAGE->requires->get_end_code();
+        $this->assertSame(1, substr_count($js, "require(['filter_netlab/viewer']"));
     }
 }
