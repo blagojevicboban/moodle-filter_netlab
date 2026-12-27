@@ -63,7 +63,7 @@ export const NETLAB_PRESETS = {
                 },
                 {
                     id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 185,
-                    vlans: [{id: 10, name: 'UCENICI'}, {id: 20, name: 'NASTAVNICI'}],
+                    vlans: [{id: 10, name: 'STUDENTS'}, {id: 20, name: 'TEACHERS'}],
                     interfaces: [
                         {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
                         {name: 'FastEthernet0/2', mode: 'access', accessVlan: 20},
@@ -321,7 +321,7 @@ export const NETLAB_PRESETS = {
             devices: [
                 {
                     id: 'SW1', hostname: 'SW1', type: 'switch', x: 220, y: 130,
-                    vlans: [{id: 10, name: 'RACUNOVODSTVO'}, {id: 20, name: 'RAZVOJ'}],
+                    vlans: [{id: 10, name: 'ACCOUNTING'}, {id: 20, name: 'DEVELOPMENT'}],
                     interfaces: [
                         {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
                         {name: 'GigabitEthernet0/1', mode: 'trunk', nativeVlan: 1, allowedVlans: 'all'},
@@ -329,7 +329,7 @@ export const NETLAB_PRESETS = {
                 },
                 {
                     id: 'SW2', hostname: 'SW2', type: 'switch', x: 540, y: 130,
-                    vlans: [{id: 10, name: 'RACUNOVODSTVO'}, {id: 20, name: 'RAZVOJ'}],
+                    vlans: [{id: 10, name: 'ACCOUNTING'}, {id: 20, name: 'DEVELOPMENT'}],
                     interfaces: [
                         {name: 'GigabitEthernet0/1', mode: 'trunk', nativeVlan: 1, allowedVlans: 'all'},
                         {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
@@ -984,7 +984,7 @@ export const NETLAB_PRESETS = {
                 },
                 {
                     id: 'SW1', hostname: 'SW1', type: 'switch', x: 370, y: 185,
-                    vlans: [{id: 10, name: 'UCENICI'}, {id: 20, name: 'NASTAVNICI'}],
+                    vlans: [{id: 10, name: 'STUDENTS'}, {id: 20, name: 'TEACHERS'}],
                     interfaces: [
                         {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
                         {name: 'FastEthernet0/2', mode: 'access', accessVlan: 20},
@@ -1049,7 +1049,7 @@ export const NETLAB_PRESETS = {
                 {id: 'zI', label: 'Internet (203.0.113.0/30)', x: 560, y: 90, w: 180, h: 290, color: '#fee2e2'},
             ],
             devices: [
-                {id: 'STU1', hostname: 'Ucenik1', type: 'pc', x: 70, y: 160, interfaces: [{name: 'FastEthernet0'}]},
+                {id: 'STU1', hostname: 'Student1', type: 'pc', x: 70, y: 160, interfaces: [{name: 'FastEthernet0'}]},
                 {id: 'TEA1', hostname: 'Nastavnik1', type: 'pc', x: 70, y: 255, interfaces: [{name: 'FastEthernet0'}]},
                 {
                     id: 'SRV', hostname: 'SkolskiServer', type: 'server', x: 70, y: 340, defaultGateway: '10.0.30.1',
@@ -1058,7 +1058,7 @@ export const NETLAB_PRESETS = {
                 },
                 {
                     id: 'SW1', hostname: 'SW1', type: 'switch', x: 230, y: 245,
-                    vlans: [{id: 10, name: 'UCENICI'}, {id: 20, name: 'NASTAVNICI'}, {id: 30, name: 'SERVERI'}],
+                    vlans: [{id: 10, name: 'STUDENTS'}, {id: 20, name: 'TEACHERS'}, {id: 30, name: 'SERVERS'}],
                     interfaces: [
                         {name: 'FastEthernet0/1', mode: 'access', accessVlan: 10},
                         {name: 'FastEthernet0/2', mode: 'access', accessVlan: 20},
@@ -1080,8 +1080,8 @@ export const NETLAB_PRESETS = {
                         enabled: true,
                         excludedAddresses: ['10.0.10.1', '10.0.20.1'],
                         pools: [
-                            {name: 'UCENICI', network: '10.0.10.0', mask: '255.255.255.0', defaultRouter: '10.0.10.1'},
-                            {name: 'NASTAVNICI', network: '10.0.20.0', mask: '255.255.255.0', defaultRouter: '10.0.20.1'},
+                            {name: 'STUDENTS', network: '10.0.10.0', mask: '255.255.255.0', defaultRouter: '10.0.10.1'},
+                            {name: 'TEACHERS', network: '10.0.20.0', mask: '255.255.255.0', defaultRouter: '10.0.20.1'},
                         ],
                     },
                     acls: [

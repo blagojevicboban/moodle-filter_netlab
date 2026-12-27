@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.22.2 - 2026-12-28 (stable)
+
+- The names of VLANs, DHCP pools and one computer in the built-in topologies are in English (`STUDENTS`, `TEACHERS`, `SERVERS`, `ACCOUNTING`, `DEVELOPMENT`, `Student1`). They were Serbian for everyone.
+
 ## 0.22.1 - 2026-12-27 (stable)
 
 - Fixed: `end` in the VRF mode (`ip vrf NAME`) returns to privileged mode (`R1#`). It returned to `R1>`, where the next `show` command was refused.
