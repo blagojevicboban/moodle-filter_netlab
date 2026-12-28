@@ -92,8 +92,11 @@ export function renderInspect(container, sim, dev) {
     summary.textContent = str('ui_inspect_title');
     details.appendChild(summary);
     details.appendChild(table(str('ui_inspect_interfaces'), [
-        ['name', str('ui_inspect_col_interface')], ['status', str('ui_inspect_col_status')], ['protocol', 'Protocol'],
-        ['ip', str('ui_inspect_col_ip')], ['vlan', str('ui_inspect_col_vlan')],
+        ['name', str('ui_inspect_col_interface')], ['status', str('ui_inspect_col_status')],
+        ['protocol', str('ui_inspect_col_protocol')],
+        ['ip', str('ui_inspect_col_ip')],
+        ...(tables.interfaces.some((i) => i.ipv6) ? [['ipv6', str('ui_ipv6_address')]] : []),
+        ['vlan', str('ui_inspect_col_vlan')],
     ], tables.interfaces));
     details.appendChild(table(str('ui_inspect_arp'), [['ip', str('ui_inspect_col_ip')], ['mac', str('ui_inspect_col_mac')],
         ['iface', str('ui_inspect_col_interface')]], tables.arp));

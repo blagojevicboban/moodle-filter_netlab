@@ -1,5 +1,17 @@
 # Changelog — filter_netlab
 
+## 0.22.3 - 2026-12-28 (stable)
+
+- Fixed: a new cable in a loaded topology could replace a cable that was already there, so another device lost its connection. This also made some quiz questions that ask for a new cable impossible to solve.
+- Fixed: Class view always said that the copies could not be loaded. The server now also returns the students who have not started, and with separate groups the teacher gets the newest copies of their own groups.
+- Fixed: a command typed in the Desktop tab (for example `ipconfig /renew`) is saved with the work, also in quiz answers and assignments.
+- Simulation mode: the packets of commands typed in the CLI and Desktop tabs, of the web browser and of DHCP Renew are shown in the event list.
+- The Config tab and the Inspect tables show the IPv6 address of an interface.
+- `show access-lists` prints addresses, wildcards and ports; the running configuration keeps `established`; the columns of `show cdp neighbors`, `show lldp neighbors` and `show ip nat translations` no longer run together; the legend of `show ip route` lists RIP, BGP and EIGRP.
+- The port picker can be read in the dark and high-contrast themes, the mask field stays inside its card, and the labels of the Config tab are above their fields in a quiz.
+- Opening the CLI or Desktop tab puts the cursor in the command line.
+- The remaining Serbian device names in the built-in topologies are in English, and the remaining English labels are language strings.
+
 ## 0.22.2 - 2026-12-28 (stable)
 
 - The names of VLANs, DHCP pools and one computer in the built-in topologies are in English (`STUDENTS`, `TEACHERS`, `SERVERS`, `ACCOUNTING`, `DEVELOPMENT`, `Student1`). They were Serbian for everyone.

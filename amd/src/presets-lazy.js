@@ -842,7 +842,7 @@ export const NETLAB_PRESETS = {
             ],
             devices: [
                 {id: 'PC1', hostname: 'PC1-Admin', type: 'pc', x: 90, y: 160, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.10', mask: '255.255.255.0'}]},
-                {id: 'PC2', hostname: 'PC2-Ucenik', type: 'pc', x: 90, y: 275, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}]},
+                {id: 'PC2', hostname: 'PC2-Student', type: 'pc', x: 90, y: 275, defaultGateway: '192.168.1.1', interfaces: [{name: 'FastEthernet0', ip: '192.168.1.20', mask: '255.255.255.0'}]},
                 {id: 'SW1', hostname: 'SW1', type: 'switch', x: 215, y: 215},
                 {
                     id: 'R1', hostname: 'R1', type: 'router', x: 380, y: 215,
@@ -909,15 +909,15 @@ export const NETLAB_PRESETS = {
             zones: [],
             devices: [
                 {
-                    id: 'R1', hostname: 'R1-Direkcija', type: 'router', x: 120, y: 120,
+                    id: 'R1', hostname: 'R1-HQ', type: 'router', x: 120, y: 120,
                     interfaces: [{name: 'GigabitEthernet0/0', ip: '10.0.0.1', mask: '255.255.255.0', adminUp: true}],
                 },
                 {
-                    id: 'R2', hostname: 'R2-Filijala', type: 'router', x: 620, y: 120,
+                    id: 'R2', hostname: 'R2-Branch', type: 'router', x: 620, y: 120,
                     interfaces: [{name: 'GigabitEthernet0/0', ip: '10.0.0.2', mask: '255.255.255.0', adminUp: true}],
                 },
-                {id: 'SW1', hostname: 'SW1-Centralni', type: 'switch', x: 370, y: 215},
-                {id: 'SW2', hostname: 'SW2-Pristup', type: 'switch', x: 370, y: 330},
+                {id: 'SW1', hostname: 'SW1-Core', type: 'switch', x: 370, y: 215},
+                {id: 'SW2', hostname: 'SW2-Access', type: 'switch', x: 370, y: 330},
                 {id: 'PC1', hostname: 'PC1', type: 'pc', x: 190, y: 330, defaultGateway: '10.0.0.1', interfaces: [{name: 'FastEthernet0', ip: '10.0.0.10', mask: '255.255.255.0'}]},
             ],
             links: [
@@ -1050,9 +1050,9 @@ export const NETLAB_PRESETS = {
             ],
             devices: [
                 {id: 'STU1', hostname: 'Student1', type: 'pc', x: 70, y: 160, interfaces: [{name: 'FastEthernet0'}]},
-                {id: 'TEA1', hostname: 'Nastavnik1', type: 'pc', x: 70, y: 255, interfaces: [{name: 'FastEthernet0'}]},
+                {id: 'TEA1', hostname: 'Teacher1', type: 'pc', x: 70, y: 255, interfaces: [{name: 'FastEthernet0'}]},
                 {
-                    id: 'SRV', hostname: 'SkolskiServer', type: 'server', x: 70, y: 340, defaultGateway: '10.0.30.1',
+                    id: 'SRV', hostname: 'SchoolServer', type: 'server', x: 70, y: 340, defaultGateway: '10.0.30.1',
                     interfaces: [{name: 'FastEthernet0', ip: '10.0.30.50', mask: '255.255.255.0'}],
                     http: {enabled: true, pages: {'/': '<h2>School intranet</h2>'}},
                 },
@@ -1067,7 +1067,7 @@ export const NETLAB_PRESETS = {
                     ],
                 },
                 {
-                    id: 'R1', hostname: 'R1-Skola', type: 'router', x: 410, y: 245,
+                    id: 'R1', hostname: 'R1-School', type: 'router', x: 410, y: 245,
                     interfaces: [
                         {name: 'GigabitEthernet0/0', adminUp: true},
                         {name: 'GigabitEthernet0/0.10', ip: '10.0.10.1', mask: '255.255.255.0', encapsulationVlan: 10, adminUp: true, natDirection: 'inside'},

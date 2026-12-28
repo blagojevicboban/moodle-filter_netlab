@@ -305,8 +305,39 @@
 
 .netlab-row-2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 6px;
+}
+
+.netlab-workspace .netlab-row-2 > *,
+.netlab-workspace .netlab-field .netlab-input,
+.netlab-workspace .netlab-field .netlab-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+/* In a quiz, Moodle makes every label inline. */
+.netlab-workspace .netlab-field {
+    display: flex;
+}
+
+.netlab-iface-ipv6 {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.netlab-port-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+    padding: 8px 10px;
+    background: var(--nl-surface-alt);
+    color: var(--nl-text);
+    border: 1px solid var(--nl-border);
+    border-radius: 6px;
 }
 
 .netlab-row-flex {

@@ -39,7 +39,16 @@ import {drainDebug} from '../engine/diagnostics-lazy';
 import {formatCiscoMac, isValidMask, parseIPv4} from '../engine/ip-lazy';
 import {parseIPv6} from '../engine/ipv6-lazy';
 import {NetworkInterface, canonicalInterfaceName} from '../engine/device-lazy';
-import {generateRunningConfig} from './running_config-lazy';
+import {formatAclRule, generateRunningConfig} from './running_config-lazy';
+
+/**
+ * A table column: the text padded to the width, always with a space before the next column.
+ *
+ * @param {string} text
+ * @param {number} width
+ * @returns {string}
+ */
+const column = (text, width) => `${String(text)} `.padEnd(width);
 
 const MODE_HELP = {
     user: [
@@ -1592,11 +1601,11 @@ export class IosSession {
 
         if (sub === 'cdp' || sub === 'lldp') {
             const list = sub === 'cdp' ? (this.device.cdpNeighbors || []) : (this.device.lldpNeighbors || []);
-            const lines = ['Device ID        Local Intrfce     Holdtme    Capability  Platform     Port ID'];
+            const lines = ['Device ID        Local Intrfce         Holdtme    Capability  Platform     Port ID'];
             for (const n of list) {
                 lines.push(
-                    `${n.deviceId.padEnd(17)}${n.localIface.padEnd(18)}${String(n.holdtime).padEnd(11)}`
-                    + `${n.capability.padEnd(12)}${n.platform.padEnd(13)}${n.portId}`
+                    `${column(n.deviceId, 17)}${column(n.localIface, 22)}${String(n.holdtime).padEnd(11)}`
+                    + `${column(n.capability, 12)}${column(n.platform, 13)}${n.portId}`
                 );
             }
             return lines.join('\n');
@@ -1741,7 +1750,7 @@ export class IosSession {
             }
             if (sub2 === 'route') {
                 const routes = this.device.getRoutingTable((d, i) => this.sim.isLinkUp(d, i));
-                const lines = ['Codes: C - connected, S - static, O - OSPF', ''];
+                const lines = ['Codes: C - connected, S - static, R - RIP, B - BGP, D - EIGRP, O - OSPF', ''];
                 for (const r of routes) {
                     if (r.type === 'C') {
                         lines.push(`C    ${r.network}/${r.prefix} is directly connected, ${r.iface}`);
@@ -1760,13 +1769,13 @@ export class IosSession {
                 return lines.join('\n');
             }
             if (sub2 === 'nat' && isPrefix(args[2], 'translations')) {
-                const lines = ['Pro Inside global      Inside local       Outside local      Outside global'];
+                const lines = ['Pro  Inside global          Inside local           Outside local      Outside global'];
                 for (const e of (this.device.natTable || [])) {
                     lines.push(
-                        `${e.protocol.padEnd(4)}`
-                        + `${`${e.insideGlobal}:${e.globalPort}`.padEnd(19)}`
-                        + `${`${e.insideLocal}:${e.localPort}`.padEnd(19)}`
-                        + `${e.outsideLocal.padEnd(19)}${e.outsideGlobal}`
+                        `${column(e.protocol, 5)}`
+                        + `${column(`${e.insideGlobal}:${e.globalPort}`, 23)}`
+                        + `${column(`${e.insideLocal}:${e.localPort}`, 23)}`
+                        + `${column(e.outsideLocal, 19)}${e.outsideGlobal}`
                     );
                 }
                 return lines.join('\n');
@@ -1826,7 +1835,7 @@ export class IosSession {
             for (const acl of this.device.acls.values()) {
                 lines.push(`${acl.type === 'extended' ? 'Extended' : 'Standard'} IP access list ${acl.id}`);
                 acl.rules.forEach((r, idx) => {
-                    lines.push(`    ${(idx + 1) * 10} ${r.action} ${r.protocol || 'ip'} (${r.hits || 0} matches)`);
+                    lines.push(`    ${(idx + 1) * 10} ${formatAclRule(acl.type, r)} (${r.hits || 0} matches)`);
                 });
             }
             return lines.join('\n') || 'No access lists configured.';

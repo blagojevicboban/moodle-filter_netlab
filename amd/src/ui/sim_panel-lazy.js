@@ -94,11 +94,11 @@ export function renderSimulationPanel(ws, {el, protocols, eventDetail}) {
     ]);
 
     const devList = ws.sim ? Array.from(ws.sim.devices.values()) : [];
-    const pduSrcSel = el('select', {className: 'netlab-select', attrs: {'aria-label': 'Complex PDU source'}});
+    const pduSrcSel = el('select', {className: 'netlab-select', attrs: {'aria-label': str('ui_pdu_source')}});
     devList.forEach((d) => pduSrcSel.appendChild(el('option', {text: d.hostname, attrs: {value: d.id}})));
-    const pduProtoSel = el('select', {className: 'netlab-select', attrs: {'aria-label': 'Complex PDU protocol'}});
+    const pduProtoSel = el('select', {className: 'netlab-select', attrs: {'aria-label': str('ui_pdu_protocol')}});
     ['ICMP', 'HTTP', 'DNS', 'DHCP'].forEach((p) => pduProtoSel.appendChild(el('option', {text: p, attrs: {value: p}})));
-    const pduDstInput = el('input', {className: 'netlab-input', attrs: {type: 'text', placeholder: 'Dest IP or hostname', style: 'width:140px;'}});
+    const pduDstInput = el('input', {className: 'netlab-input', attrs: {type: 'text', placeholder: str('ui_pdu_destination'), style: 'width:140px;'}});
     const pduTtlInput = el('input', {className: 'netlab-input', attrs: {type: 'number', value: '64', min: '1', max: '255', title: 'TTL', style: 'width:58px;'}});
     const sendPduBtn = el('button', {
         className: 'netlab-btn-sm is-active',
@@ -119,7 +119,7 @@ export function renderSimulationPanel(ws, {el, protocols, eventDetail}) {
                 if (proto === 'DHCP') {
                     const r = ws.sim.requestDhcp(srcId);
                     ok = r.success;
-                    detail = r.lease?.ip || 'No lease';
+                    detail = r.lease?.ip || str('ui_no_lease');
                 } else if (proto === 'DNS' && dst) {
                     const r = ws.sim.dnsLookup(srcId, dst);
                     ok = r.found;
@@ -131,11 +131,11 @@ export function renderSimulationPanel(ws, {el, protocols, eventDetail}) {
                 } else if (dst) {
                     const r = ws.sim.ping(srcId, dst, {count: 1, ttl});
                     ok = r.success;
-                    detail = r.success ? `TTL=${r.replies[0].ttl}` : 'Failed';
+                    detail = r.success ? `TTL=${r.replies[0].ttl}` : str('ui_pdu_failed');
                 }
                 ws.playbackEvents = [...ws.sim.trace];
                 ws.playbackIndex = 0;
-                ws.pduScenarios.push({src: srcId, dst: dst || 'Broadcast', type: proto, status: ok ? 'Successful' : 'Failed', detail});
+                ws.pduScenarios.push({src: srcId, dst: dst || str('ui_broadcast'), type: proto, status: ok ? 'Successful' : 'Failed', detail});
                 ws.renderSimPanel();
                 ws.playSimulation();
             },
@@ -220,7 +220,7 @@ export function renderSimulationPanel(ws, {el, protocols, eventDetail}) {
             ]),
             ...ws.pduScenarios.map((s, i) => el('div', {
                 className: 'netlab-event-row',
-                text: `#${i + 1} | ${s.status} | ${s.type} | ${s.src} -> ${s.dst} (${s.detail})`,
+                text: `#${i + 1} | ${s.status === 'Successful' ? str('ui_pdu_successful') : str('ui_pdu_failed')} | ${s.type} | ${s.src} -> ${s.dst} (${s.detail})`,
             })),
         ]);
         ws.simPanelEl.appendChild(pduTable);

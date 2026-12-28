@@ -1342,7 +1342,7 @@ export class NetLabWorkspace {
             const sel = el('select', {className: 'netlab-select'});
             for (const p of ports) {
                 const opt = el('option', {
-                    text: `${p.name}${p.linkId ? ' (in use)' : ''}`,
+                    text: p.linkId ? str('ui_port_in_use', {port: p.name}) : p.name,
                     attrs: {value: p.name, ...(p.linkId ? {disabled: 'disabled'} : {})},
                 });
                 if (p.name === preselect.name) {
@@ -1384,7 +1384,6 @@ export class NetLabWorkspace {
             attrs: {
                 role: 'dialog',
                 'aria-label': str('ui_select_ports_to_connect'),
-                style: 'position:relative;padding:8px 10px;margin:4px 0;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;',
             },
         }, [
             el('strong', {text: str('ui_cable', {cable})}),
@@ -1471,6 +1470,8 @@ export class NetLabWorkspace {
                 click: () => {
                     this.inspectorTab = t.id;
                     this.renderInspector();
+                    // The command line is ready for typing as soon as its tab is opened.
+                    this.inspectorEl.querySelector('.netlab-terminal-input')?.focus({preventScroll: true});
                 },
             },
         })));
@@ -1668,7 +1669,7 @@ export class NetLabWorkspace {
         // Sniffer captured packets panel.
         if (dev.type === 'sniffer') {
             container.appendChild(pcapButton(dev));
-            container.appendChild(el('h4', {className: 'netlab-section-title', text: `Captured Packets (${dev.capturedPackets.length})`}));
+            container.appendChild(el('h4', {className: 'netlab-section-title', text: str('ui_captured_packets', {count: dev.capturedPackets.length})}));
             const capPre = el('pre', {
                 className: 'netlab-pdu-detail',
                 text: dev.capturedPackets.length === 0
@@ -1689,7 +1690,7 @@ export class NetLabWorkspace {
                 }));
             }
             if (dev.tftp && Object.keys(dev.tftp.files).length > 0) {
-                container.appendChild(el('h4', {className: 'netlab-section-title', text: 'TFTP Files'}));
+                container.appendChild(el('h4', {className: 'netlab-section-title', text: str('ui_tftp_files')}));
                 container.appendChild(el('pre', {
                     className: 'netlab-pdu-detail',
                     text: Object.keys(dev.tftp.files).join('\n'),
@@ -1729,7 +1730,7 @@ export class NetLabWorkspace {
                     },
                 },
             });
-            card.appendChild(el('label', {className: 'netlab-check-row'}, [upChk, ' Port Status (no shutdown)']));
+            card.appendChild(el('label', {className: 'netlab-check-row'}, [upChk, ` ${str('ui_port_status')}`]));
 
             if (!dev.isSwitch() || iface.isSvi) {
                 const ipInput = el('input', {
@@ -1780,8 +1781,38 @@ export class NetLabWorkspace {
                 card.appendChild(el('div', {className: 'netlab-row-2'}, [modeSel, vlanIn]));
             }
 
+            if (iface.ipv6) {
+                card.appendChild(el('div', {
+                    className: 'netlab-iface-ipv6',
+                    text: `${str('ui_ipv6_address')}: ${iface.ipv6}/${iface.ipv6Prefix}`,
+                }));
+            }
+
             container.appendChild(card);
         }
+    }
+
+    /**
+     * Run a command typed on a device: its packets go to the event list in Simulation Mode, and the change is saved.
+     *
+     * @param {Function} command returns the output
+     * @returns {*} the output
+     */
+    runDeviceCommand(command) {
+        const simulation = this.simMode === 'simulation';
+        if (simulation) {
+            this.sim.clearTrace();
+        }
+        const out = command();
+        this.canvas.render(this.sim);
+        this.notifyChange();
+        if (simulation && this.sim.trace.length) {
+            this.playbackEvents = [...this.sim.trace];
+            this.playbackIndex = 0;
+            this.renderSimPanel();
+            this.playSimulation();
+        }
+        return out;
     }
 
     /**
@@ -1824,7 +1855,7 @@ export class NetLabWorkspace {
         let histIdx = session.history.length;
         const runCmd = (raw) => {
             const promptBefore = session.getPrompt();
-            const out = session.execute(raw);
+            const out = this.runDeviceCommand(() => session.execute(raw));
             log.push(`${promptBefore} ${raw}`);
             if (out) {
                 log.push(out);
@@ -1834,8 +1865,6 @@ export class NetLabWorkspace {
             promptSpan.textContent = session.getPrompt();
             cmdInput.value = '';
             histIdx = session.history.length;
-            this.canvas.render(this.sim);
-            this.notifyChange();
         };
 
         cmdInput.addEventListener('keydown', (evt) => {
@@ -1903,7 +1932,7 @@ export class NetLabWorkspace {
                     }
                     const [hostPart, ...rest] = raw.split('/');
                     const path = '/' + rest.join('/');
-                    const res = this.sim.httpGet(dev.id, hostPart, path);
+                    const res = this.runDeviceCommand(() => this.sim.httpGet(dev.id, hostPart, path));
                     webBox.classList.remove('is-hidden');
                     webBox.textContent = res.success
                         ? str('ui_http_from', {status: res.status, serverIp: res.serverIp, body: res.body.replace(/<[^>]+>/g, ' ').trim()})
@@ -1918,11 +1947,9 @@ export class NetLabWorkspace {
             attrs: {type: 'button'},
             on: {
                 click: () => {
-                    const out = host.execute('ipconfig /renew');
+                    const out = this.runDeviceCommand(() => host.execute('ipconfig /renew'));
                     log.push(`${host.getPrompt()}ipconfig /renew`, out);
                     outputPre.textContent = log.join('\n');
-                    this.canvas.render(this.sim);
-                    this.notifyChange();
                 },
             },
         });
@@ -1941,7 +1968,7 @@ export class NetLabWorkspace {
                     }
                     evt.preventDefault();
                     const raw = cmdInput.value;
-                    const out = host.execute(raw);
+                    const out = this.runDeviceCommand(() => host.execute(raw));
                     log.push(`${host.getPrompt()}${raw}`);
                     if (out) {
                         log.push(out);
@@ -1949,7 +1976,6 @@ export class NetLabWorkspace {
                     outputPre.textContent = log.join('\n');
                     outputPre.scrollTop = outputPre.scrollHeight;
                     cmdInput.value = '';
-                    this.canvas.render(this.sim);
                 },
             },
         });
