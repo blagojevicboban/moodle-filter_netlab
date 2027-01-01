@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Strings for component 'filter_netlab', language 'en'.
+ * Strings for component 'filter_netlab', language 'es'.
  *
  * @package    filter_netlab
  * @copyright  2026 Boban Blagojevic
