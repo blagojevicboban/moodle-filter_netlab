@@ -1,5 +1,9 @@
 # Changelog — filter_netlab
 
+## 0.23.0 - 2027-01-01 (stable)
+
+- Optional Lab Tutor: with the plugin `local_labtutor` installed and switched on, a tutor character beside an exercise gives three levels of hints, never the solution. Without that plugin nothing changes.
+
 ## 0.22.3 - 2026-12-28 (stable)
 
 - Fixed: a new cable in a loaded topology could replace a cable that was already there, so another device lost its connection. This also made some quiz questions that ask for a new cable impossible to solve.
