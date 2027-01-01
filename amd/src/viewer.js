@@ -60,11 +60,68 @@ function adapterFor(workspace, editable) {
 }
 
 /**
+ * Plain-text statement before a NetLab embed.
+ *
+ * @param {HTMLElement} node
+ * @returns {string}
+ */
+function taskOf(node) {
+    const before = node.previousElementSibling;
+    return before && /^(P|H[1-6]|DIV)$/.test(before.tagName) && !before.querySelector('[data-netlab]')
+        ? before.textContent.trim().slice(0, 1500) : '';
+}
+
+/**
+ * Mount the optional Lab Tutor character (local_labtutor) beside an editable NetLab simulator.
+ *
+ * @param {HTMLElement} node
+ * @param {NetLabWorkspace} workspace
+ * @param {boolean} readOnly
+ * @param {?object} tutor
+ */
+async function addTutor(node, workspace, readOnly, tutor) {
+    if (!tutor || readOnly || !workspace || !workspace.root) {
+        return;
+    }
+    const task = taskOf(node);
+    try {
+        const {mount: mountTutor} = await import('local_labtutor/avatar');
+        await mountTutor(workspace.root, {
+            contextid: tutor.contextid,
+            kind: 'netlab',
+            name: tutor.name,
+            ai: tutor.ai,
+            openquiz: tutor.openquiz || '',
+            speech: Boolean(tutor.speech),
+            speechlang: tutor.speechlang || '',
+            lang: () => 'Cisco IOS / Networking',
+            getTask: () => task,
+            getWork: () => {
+                try {
+                    return JSON.stringify(workspace.getTopologyJSON()).slice(0, 5000);
+                } catch (e) {
+                    return '';
+                }
+            },
+            getProblem: () => {
+                const el = workspace.root.querySelector('.netlab-cli-output, .netlab-events, .alert-danger');
+                const text = el ? el.textContent.trim() : '';
+                return text.length > 1000 ? text.slice(-1000) : text;
+            },
+            getOutcome: () => (workspace.root.querySelector('.alert-danger, .netlab-drop') ? 'error' : ''),
+        });
+    } catch (e) {
+        // Optional companion plugin: without local_labtutor the simulator works as before.
+    }
+}
+
+/**
  * Initialize all unmounted NetLab simulator widgets in the document.
  *
  * @param {object} [work] the class view and follow the teacher: {contextid, share, view, broadcast, follow}
+ * @param {?object} [tutor] Lab Tutor config (local_labtutor), null when off
  */
-export async function init(work = {}) {
+export async function init(work = {}, tutor = null) {
     await load();
     const nodes = document.querySelectorAll('[data-netlab]:not([data-netlab-mounted])');
     for (const node of nodes) {
@@ -90,6 +147,7 @@ export async function init(work = {}) {
 
         // Mount interactive simulator.
         const workspace = new NetLabWorkspace(node, {topology, preset, readOnly, showPresets});
+        addTutor(node, workspace, readOnly, tutor);
         // An exercise (a topology or a fixed preset) gets the class view and follow the teacher.
         if (work && work.contextid && (topology || node.dataset.preset)) {
             attach({adapter: adapterFor(workspace, !readOnly), work}).catch(() => null);
